@@ -44,7 +44,7 @@ Future<void> onStartBackgroundGps(ServiceInstance service) async {
           await client.from('worker_profiles').update({
             'lat': pos.latitude,
             'lng': pos.longitude,
-            'location': 'POINT(${pos.longitude} ${pos.latitude})',
+            'location': 'SRID=4326;POINT(${pos.longitude} ${pos.latitude})',
             'updated_at': DateTime.now().toIso8601String(),
           }).eq('id', uid);
         }

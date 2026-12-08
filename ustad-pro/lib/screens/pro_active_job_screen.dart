@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../models/pro_models.dart';
 import '../services/pro_supabase_service.dart';
+import '../theme/pro_theme.dart';
 
 class ProActiveJobScreen extends StatefulWidget {
-  final String? jobId;
-  final String? customerPhone;
-  final double? destLat;
-  final double? destLng;
+  final ProJobItem? job;
+  final bool isUrdu;
+  final VoidCallback? onJobChanged;
 
   const ProActiveJobScreen({
     super.key,
-    this.jobId,
-    this.customerPhone,
-    this.destLat,
-    this.destLng,
+    this.job,
+    this.isUrdu = false,
+    this.onJobChanged,
   });
 
   @override
@@ -23,6 +23,7 @@ class ProActiveJobScreen extends StatefulWidget {
 class _ProActiveJobScreenState extends State<ProActiveJobScreen> {
   final TextEditingController _pinCtrl = TextEditingController();
   bool _verifying = false;
+  bool _completing = false;
 
   @override
   void dispose() {
@@ -32,7 +33,8 @@ class _ProActiveJobScreenState extends State<ProActiveJobScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.jobId == null) {
+    final job = widget.job;
+    if (job == null) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -44,76 +46,264 @@ class _ProActiveJobScreenState extends State<ProActiveJobScreen> {
       );
     }
 
+    final pinVerified = job.pinVerifiedAt != null || job.workerProgressPct >= 75;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
       children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: ProTheme.obsidian,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: ProTheme.emerald.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      pinVerified ? 'WORK IN PROGRESS' : 'EN ROUTE TO CUSTOMER',
+                      style: const TextStyle(
+                        color: ProTheme.emerald,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'Rs. ${job.offerPricePkr ?? 1200}',
+                    style: const TextStyle(
+                      color: ProTheme.amber,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                widget.isUrdu ? job.titleUr : job.titleEn,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${job.customerName} · ${job.addressNote}',
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white24),
+                      ),
+                      onPressed: () {
+                        final uri = Uri.parse(
+                          'https://www.google.com/maps/dir/?api=1&destination=${job.lat},${job.lng}',
+                        );
+                        launchUrl(uri, mode: LaunchMode.externalApplication);
+                      },
+                      icon: const Icon(Icons.navigation_rounded, size: 18),
+                      label: const Text('Navigate'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: ProTheme.emerald,
+                        side: const BorderSide(color: ProTheme.emeraldDark),
+                      ),
+                      onPressed: () {
+                        final tel = job.customerPhone.replaceAll(RegExp(r'\s+'), '');
+                        if (tel.isNotEmpty) {
+                          launchUrl(Uri.parse('tel:$tel'));
+                        }
+                      },
+                      icon: const Icon(Icons.call_rounded, size: 18),
+                      label: const Text('Call'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         Card(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Enter Customer 4-Digit Arrival PIN',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  'Live Arrival Milestones',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
-                TextField(
-                  controller: _pinCtrl,
-                  keyboardType: TextInputType.number,
-                  maxLength: 4,
-                  decoration: const InputDecoration(
-                    labelText: '4-Digit Start PIN',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                FilledButton(
-                  onPressed: _verifying
-                      ? null
-                      : () async {
-                          setState(() => _verifying = true);
-                          await ProSupabaseService.instance.verifyStartPin(
-                            jobId: widget.jobId!,
-                            pin: _pinCtrl.text,
-                          );
-                          if (mounted) setState(() => _verifying = false);
-                        },
-                  child: Text(_verifying ? 'Verifying...' : 'Verify Arrival PIN'),
+                Wrap(
+                  spacing: 8,
+                  children: [25, 50, 75].map((pct) {
+                    final active = job.workerProgressPct >= pct;
+                    return ChoiceChip(
+                      label: Text(
+                        pct == 25
+                            ? 'On Way (25%)'
+                            : pct == 50
+                                ? 'Arrived (50%)'
+                                : 'Fixing (75%)',
+                      ),
+                      selected: active,
+                      onSelected: (_) async {
+                        await ProSupabaseService.instance
+                            .updateJobProgress(job.id, pct);
+                        widget.onJobChanged?.call();
+                      },
+                    );
+                  }).toList(),
                 ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 12),
-        if (widget.destLat != null && widget.destLng != null)
-          OutlinedButton.icon(
-            onPressed: () {
-              final uri = Uri.parse(
-                'https://www.google.com/maps/dir/?api=1&destination=${widget.destLat},${widget.destLng}',
-              );
-              launchUrl(uri, mode: LaunchMode.externalApplication);
-            },
-            icon: const Icon(Icons.navigation_rounded),
-            label: const Text('Open Google Maps Turn-by-Turn'),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      pinVerified ? Icons.verified_rounded : Icons.pin_rounded,
+                      color:
+                          pinVerified ? ProTheme.emeraldDark : ProTheme.amber,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        pinVerified
+                            ? '4-Digit Start PIN Verified'
+                            : 'Enter Customer 4-Digit Arrival PIN',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (ProSupabaseService.instance.isDemoMode && !pinVerified)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Sandbox Demo PIN: 4829',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: ProTheme.emeraldDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                if (!pinVerified) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _pinCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 4,
+                    decoration: const InputDecoration(
+                      labelText: '4-Digit Start PIN',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _verifying
+                          ? null
+                          : () async {
+                              setState(() => _verifying = true);
+                              final res = await ProSupabaseService.instance
+                                  .verifyStartPin(
+                                jobId: job.id,
+                                pin: _pinCtrl.text,
+                              );
+                              if (!context.mounted) return;
+                              setState(() => _verifying = false);
+                              if (!res.ok) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      res.error ?? 'Invalid 4-digit PIN.',
+                                    ),
+                                  ),
+                                );
+                              } else {
+                                widget.onJobChanged?.call();
+                              }
+                            },
+                      child: Text(
+                        _verifying ? 'Verifying...' : 'Verify Arrival PIN',
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-        const SizedBox(height: 12),
-        FilledButton(
+        ),
+        const SizedBox(height: 14),
+        FilledButton.icon(
           style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            backgroundColor: const Color(0xFF059669),
+            minimumSize: const Size.fromHeight(54),
+            backgroundColor: ProTheme.emeraldDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
           ),
-          onPressed: () async {
-            await ProSupabaseService.instance.completeJob(widget.jobId!);
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Job Completed — 100% Cash Collected!')),
-            );
-          },
-          child: const Text(
-            'Job Completed — Collect 100% Cash',
-            style: TextStyle(fontWeight: FontWeight.w800),
+          onPressed: _completing
+              ? null
+              : () async {
+                  setState(() => _completing = true);
+                  final res =
+                      await ProSupabaseService.instance.completeJob(job.id);
+                  if (!context.mounted) return;
+                  setState(() => _completing = false);
+                  if (res.ok) {
+                    widget.onJobChanged?.call();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content:
+                            Text('Job Completed — 100% Cash Kept (0% Cut)!'),
+                      ),
+                    );
+                  }
+                },
+          icon: const Icon(Icons.payments_rounded),
+          label: Text(
+            _completing
+                ? 'Completing...'
+                : 'Job Done — Collect Rs. ${job.offerPricePkr ?? 1200} Cash',
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
         ),
       ],
