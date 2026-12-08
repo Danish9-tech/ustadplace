@@ -60,7 +60,10 @@ jobs:
           set -o pipefail
           flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || (python3 -c "print('::error::' + ' | '.join(open('analyze.log').read().splitlines())[:3500])" && exit 1)
       - run: flutter test
-      - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+      - name: Build Android Release APK
+        run: |
+          set -o pipefail
+          flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} 2>&1 | tee apk.log || (python3 -c "print('::error::' + ' | '.join(open('apk.log').read().splitlines()[-35:])[:3500])" && exit 1)
       - uses: actions/upload-artifact@v4
         with:
           name: UstadPlace-Customer-Android-APK
@@ -89,7 +92,10 @@ jobs:
           set -o pipefail
           flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || (python3 -c "print('::error::' + ' | '.join(open('analyze.log').read().splitlines())[:3500])" && exit 1)
       - run: flutter test
-      - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+      - name: Build Android Release APK
+        run: |
+          set -o pipefail
+          flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} 2>&1 | tee apk.log || (python3 -c "print('::error::' + ' | '.join(open('apk.log').read().splitlines()[-35:])[:3500])" && exit 1)
       - uses: actions/upload-artifact@v4
         with:
           name: UstadPlace-Pro-Android-APK
