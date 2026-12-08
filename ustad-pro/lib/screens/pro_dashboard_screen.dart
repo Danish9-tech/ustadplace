@@ -198,8 +198,10 @@ class _ProDashboardScreenState extends State<ProDashboardScreen> {
                       etaMinutes: etaMins,
                       note: noteCtrl.text,
                     );
-                    if (!ctx.mounted) return;
-                    Navigator.of(ctx).pop();
+                    if (ctx.mounted) {
+                      Navigator.of(ctx).pop();
+                    }
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Bid Rs. $bidPkr sent (0% commission)!'),

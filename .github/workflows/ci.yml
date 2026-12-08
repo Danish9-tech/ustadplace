@@ -53,10 +53,11 @@ jobs:
         with:
           channel: 'stable'
       - run: flutter create . --org pk.ustadplace --project-name ustadplace_customer
+      - run: python3 ../scripts/configure_flutter_android.py . customer
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co
+      - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: UstadPlace-Customer-Android-APK
@@ -78,10 +79,11 @@ jobs:
         with:
           channel: 'stable'
       - run: flutter create . --org pk.ustadplace --project-name ustadplace_pro
+      - run: python3 ../scripts/configure_flutter_android.py . pro
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co
+      - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: UstadPlace-Pro-Android-APK
