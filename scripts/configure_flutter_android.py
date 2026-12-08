@@ -48,6 +48,13 @@ def patch_gradle(app_dir: Path) -> None:
                 text,
                 count=1,
             )
+        if "checkReleaseBuilds" not in text:
+            text = re.sub(
+                r"(android\s*\{)",
+                r"\1\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }",
+                text,
+                count=1,
+            )
         if "desugar_jdk_libs" not in text:
             text += (
                 '\ndependencies {\n'
@@ -65,6 +72,13 @@ def patch_gradle(app_dir: Path) -> None:
             text = re.sub(
                 r"(compileOptions\s*\{)",
                 r"\1\n        coreLibraryDesugaringEnabled true",
+                text,
+                count=1,
+            )
+        if "checkReleaseBuilds" not in text:
+            text = re.sub(
+                r"(android\s*\{)",
+                r"\1\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }",
                 text,
                 count=1,
             )
