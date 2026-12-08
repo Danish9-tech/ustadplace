@@ -55,7 +55,10 @@ jobs:
       - run: flutter create . --org pk.ustadplace --project-name ustadplace_customer
       - run: python3 ../scripts/configure_flutter_android.py . customer
       - run: flutter pub get
-      - run: flutter analyze
+      - name: Analyze Customer Flutter code
+        run: |
+          set -o pipefail
+          flutter analyze 2>&1 | tee analyze.log || (python3 -c "print('::error::' + open('analyze.log').read().replace('\n', ' | ')[:1500])" && exit 1)
       - run: flutter test
       - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
       - uses: actions/upload-artifact@v4
@@ -81,7 +84,10 @@ jobs:
       - run: flutter create . --org pk.ustadplace --project-name ustadplace_pro
       - run: python3 ../scripts/configure_flutter_android.py . pro
       - run: flutter pub get
-      - run: flutter analyze
+      - name: Analyze Pro Flutter code
+        run: |
+          set -o pipefail
+          flutter analyze 2>&1 | tee analyze.log || (python3 -c "print('::error::' + open('analyze.log').read().replace('\n', ' | ')[:1500])" && exit 1)
       - run: flutter test
       - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
       - uses: actions/upload-artifact@v4

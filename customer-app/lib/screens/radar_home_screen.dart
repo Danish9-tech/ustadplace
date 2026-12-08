@@ -234,8 +234,8 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
   Widget build(BuildContext context) {
     final visible = _visibleWorkers;
     final tileUrl = widget.isDark
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+        ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
     return Scaffold(
       body: Stack(
@@ -250,7 +250,6 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
             children: [
               TileLayer(
                 urlTemplate: tileUrl,
-                subdomains: const ['a', 'b', 'c'],
                 userAgentPackageName: AppConfig.bundleId,
               ),
               MarkerLayer(
