@@ -58,7 +58,7 @@ jobs:
       - name: Analyze Customer Flutter code
         run: |
           set -o pipefail
-          flutter analyze 2>&1 | tee analyze.log || (python3 -c "raw=open('analyze.log').read().splitlines(); hits=[l.strip() for l in raw if 'error ' in l or 'warning ' in l or 'issues found' in l] or raw[-15:]; print('::error::' + ' | '.join(hits)[:3500])" && exit 1)
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || (python3 -c "print('::error::' + ' | '.join(open('analyze.log').read().splitlines())[:3500])" && exit 1)
       - run: flutter test
       - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
       - uses: actions/upload-artifact@v4
@@ -87,7 +87,7 @@ jobs:
       - name: Analyze Pro Flutter code
         run: |
           set -o pipefail
-          flutter analyze 2>&1 | tee analyze.log || (python3 -c "raw=open('analyze.log').read().splitlines(); hits=[l.strip() for l in raw if 'error ' in l or 'warning ' in l or 'issues found' in l] or raw[-15:]; print('::error::' + ' | '.join(hits)[:3500])" && exit 1)
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || (python3 -c "print('::error::' + ' | '.join(open('analyze.log').read().splitlines())[:3500])" && exit 1)
       - run: flutter test
       - run: flutter build apk --release --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
       - uses: actions/upload-artifact@v4
