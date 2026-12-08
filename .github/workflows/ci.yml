@@ -58,7 +58,7 @@ jobs:
       - name: Analyze Customer Flutter code
         run: |
           set -o pipefail
-          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || (python3 -c "print('::error::' + ' | '.join(open('analyze.log').read().splitlines())[:3500])" && exit 1)
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || (python3 -c "lines=[l.strip() for l in open('analyze.log').read().splitlines() if not l.lstrip().startswith('info ')]; print('::error::' + ' | '.join(lines)[:3500])" && exit 1)
       - run: flutter test
       - name: Build Android Release APK
         run: |
@@ -90,7 +90,7 @@ jobs:
       - name: Analyze Pro Flutter code
         run: |
           set -o pipefail
-          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || (python3 -c "print('::error::' + ' | '.join(open('analyze.log').read().splitlines())[:3500])" && exit 1)
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || (python3 -c "lines=[l.strip() for l in open('analyze.log').read().splitlines() if not l.lstrip().startswith('info ')]; print('::error::' + ' | '.join(lines)[:3500])" && exit 1)
       - run: flutter test
       - name: Build Android Release APK
         run: |

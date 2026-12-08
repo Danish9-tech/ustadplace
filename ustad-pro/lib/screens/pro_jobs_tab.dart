@@ -474,17 +474,17 @@ class _ProJobsTabState extends State<ProJobsTab> {
                         ),
                         const SizedBox(height: 6),
                         if (openJobs.isEmpty)
-                          Card(
+                          const Card(
                             child: Padding(
-                              padding: const EdgeInsets.all(20),
+                              padding: EdgeInsets.all(20),
                               child: Column(
                                 children: [
-                                  const Text(
+                                  Text(
                                     'No open requests in your trade right now.',
                                     style: TextStyle(fontWeight: FontWeight.w700),
                                   ),
-                                  const SizedBox(height: 6),
-                                  const Text(
+                                  SizedBox(height: 6),
+                                  Text(
                                     'Keep your bottom-left Active ON switch enabled to get 10s lock-screen rings.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
