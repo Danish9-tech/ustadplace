@@ -20,7 +20,6 @@ class ProDashboardScreen extends StatefulWidget {
 }
 
 class _ProDashboardScreenState extends State<ProDashboardScreen> {
-  static const Color _emerald = Color(0xFF10B981);
   static const Color _emeraldDark = Color(0xFF059669);
   static const Color _obsidian = Color(0xFF09090B);
   static const Color _amber = Color(0xFFF59E0B);
