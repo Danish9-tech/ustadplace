@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --canvas-bg: #F8FAFC;
+  --canvas-fg: #09090B;
+}
+
+.dark {
+  --canvas-bg: #09090B;
+  --canvas-fg: #F8FAFC;
+}
+
+html {
+  font-family: "Plus Jakarta Sans", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  background-color: var(--canvas-bg);
+  color: var(--canvas-fg);
+  scroll-behavior: smooth;
+}
+
+.font-urdu {
+  font-family: "Noto Sans Arabic", "Noto Nastaliq Urdu", sans-serif;
+  line-height: 1.85;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

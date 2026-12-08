@@ -1,0 +1,40 @@
+{
+  "name": "UstadPlace — استاد پلیس | Verified Karachi Technicians",
+  "short_name": "UstadPlace",
+  "description": "Book CNIC-verified plumbers, electricians, AC technicians, carpenters, sanitary workers & painters on live Karachi radar with 0% worker commission.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090D16",
+  "theme_color": "#09090B",
+  "categories": ["utilities", "lifestyle", "business"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Find a Technician",
+      "short_name": "Radar Map",
+      "url": "/customer/home",
+      "icons": [{ "src": "/icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Technician Mode",
+      "short_name": "Mistri App",
+      "url": "/worker/dashboard",
+      "icons": [{ "src": "/icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
+    }
+  ]
+}

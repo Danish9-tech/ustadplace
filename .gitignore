@@ -1,0 +1,17 @@
+node_modules/
+landing-web/node_modules/
+landing-web/.next/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.aistudio/
+customer-app/.dart_tool/
+customer-app/build/
+customer-app/.flutter-plugins*
+ustad-pro/.dart_tool/
+ustad-pro/build/
+ustad-pro/.flutter-plugins*

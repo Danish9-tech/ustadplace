@@ -1,0 +1,6 @@
+{
+  "name": "KarachiUstad",
+  "description": "Hyperlocal real-time radar map and zero-commission bidding marketplace connecting Karachi homeowners directly with CNIC-verified plumbers, electricians, AC technicians, carpenters, sanitary workers, and painters.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
