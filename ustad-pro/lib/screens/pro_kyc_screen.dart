@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../config/pro_config.dart';
@@ -33,9 +33,9 @@ class _ProKycScreenState extends State<ProKycScreen> {
 
   late String _trade;
   late String _zoneId;
-  String? _frontPath;
-  String? _backPath;
-  String? _selfiePath;
+  Uint8List? _frontBytes;
+  Uint8List? _backBytes;
+  Uint8List? _selfieBytes;
   bool _submitting = false;
 
   @override
@@ -70,11 +70,13 @@ class _ProKycScreenState extends State<ProKycScreen> {
       imageQuality: 80,
       maxWidth: 1400,
     );
-    if (file == null || !mounted) return;
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
     setState(() {
-      if (kind == 'front') _frontPath = file.path;
-      if (kind == 'back') _backPath = file.path;
-      if (kind == 'selfie') _selfiePath = file.path;
+      if (kind == 'front') _frontBytes = bytes;
+      if (kind == 'back') _backBytes = bytes;
+      if (kind == 'selfie') _selfieBytes = bytes;
     });
   }
 
@@ -94,19 +96,19 @@ class _ProKycScreenState extends State<ProKycScreen> {
       String backUrl = widget.worker.cnicBackUrl ?? 'verified-on-file';
       String selfieUrl = widget.worker.selfieUrl ?? 'verified-on-file';
 
-      if (_frontPath != null) {
+      if (_frontBytes != null) {
         frontUrl = await ProSupabaseService.instance
-                .uploadKycImage(kind: 'cnic_front', filePath: _frontPath!) ??
+                .uploadKycImage(kind: 'cnic_front', bytes: _frontBytes!) ??
             frontUrl;
       }
-      if (_backPath != null) {
+      if (_backBytes != null) {
         backUrl = await ProSupabaseService.instance
-                .uploadKycImage(kind: 'cnic_back', filePath: _backPath!) ??
+                .uploadKycImage(kind: 'cnic_back', bytes: _backBytes!) ??
             backUrl;
       }
-      if (_selfiePath != null) {
+      if (_selfieBytes != null) {
         selfieUrl = await ProSupabaseService.instance
-                .uploadKycImage(kind: 'selfie', filePath: _selfiePath!) ??
+                .uploadKycImage(kind: 'selfie', bytes: _selfieBytes!) ??
             selfieUrl;
       }
 
@@ -207,7 +209,7 @@ class _ProKycScreenState extends State<ProKycScreen> {
             children: [
               _PhotoTile(
                 label: 'CNIC Front',
-                localPath: _frontPath,
+                localBytes: _frontBytes,
                 hasRemote: (widget.worker.cnicFrontUrl ?? '').isNotEmpty,
                 onPick: () => _pickPhoto('front', ImageSource.gallery),
                 onCamera: () => _pickPhoto('front', ImageSource.camera),
@@ -215,7 +217,7 @@ class _ProKycScreenState extends State<ProKycScreen> {
               const SizedBox(width: 10),
               _PhotoTile(
                 label: 'CNIC Back',
-                localPath: _backPath,
+                localBytes: _backBytes,
                 hasRemote: (widget.worker.cnicBackUrl ?? '').isNotEmpty,
                 onPick: () => _pickPhoto('back', ImageSource.gallery),
                 onCamera: () => _pickPhoto('back', ImageSource.camera),
@@ -223,7 +225,7 @@ class _ProKycScreenState extends State<ProKycScreen> {
               const SizedBox(width: 10),
               _PhotoTile(
                 label: 'Live Selfie',
-                localPath: _selfiePath,
+                localBytes: _selfieBytes,
                 hasRemote: (widget.worker.selfieUrl ?? '').isNotEmpty,
                 onPick: () => _pickPhoto('selfie', ImageSource.gallery),
                 onCamera: () => _pickPhoto('selfie', ImageSource.camera),
@@ -355,14 +357,14 @@ class _ProKycScreenState extends State<ProKycScreen> {
 
 class _PhotoTile extends StatelessWidget {
   final String label;
-  final String? localPath;
+  final Uint8List? localBytes;
   final bool hasRemote;
   final VoidCallback onPick;
   final VoidCallback onCamera;
 
   const _PhotoTile({
     required this.label,
-    required this.localPath,
+    required this.localBytes,
     required this.hasRemote,
     required this.onPick,
     required this.onCamera,
@@ -370,7 +372,7 @@ class _PhotoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ready = localPath != null || hasRemote;
+    final ready = localBytes != null || hasRemote;
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(10),
@@ -385,11 +387,11 @@ class _PhotoTile extends StatelessWidget {
         ),
         child: Column(
           children: [
-            if (localPath != null)
+            if (localBytes != null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.file(
-                  File(localPath!),
+                child: Image.memory(
+                  localBytes!,
                   height: 54,
                   width: double.infinity,
                   fit: BoxFit.cover,

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UstadPlace · Live App Preview Hub</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111827;
+      --border: rgba(255, 255, 255, 0.12);
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --amber: #f59e0b;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #064e3b 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 36px 20px 60px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(28px, 4vw, 44px); font-weight: 900; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); margin-top: 10px; font-size: 16px; line-height: 1.55; max-width: 720px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      margin-top: 28px;
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      backdrop-filter: blur(12px);
+    }
+    .card h2 { font-size: 22px; font-weight: 800; }
+    .pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .pill-cust { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .pill-pro { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    ul { padding-left: 18px; color: #d1d5db; font-size: 14px; line-height: 1.65; }
+    .btn {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      padding: 14px 18px;
+      border-radius: 16px;
+      font-weight: 800;
+      font-size: 15px;
+      transition: transform 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--emerald); color: #09090b; }
+    .btn-dark { background: #ffffff; color: #09090b; }
+    .tips {
+      margin-top: 28px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 24px;
+      font-size: 14px;
+      line-height: 1.65;
+      color: #d1d5db;
+    }
+    .tips a { color: #6ee7b7; font-weight: 700; }
+    code {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">LIVE GITHUB PAGES SANDBOX · NO INSTALL REQUIRED</span>
+    <h1>UstadPlace Interactive App Preview</h1>
+    <p class="sub">
+      Test both mobile applications directly in your browser from GitHub — toggle Urdu RTL, drag the Yango-style sheets, test 10s ring alerts, bidding, and the 4-digit Start PIN flow before installing APKs.
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <div>
+          <span class="pill pill-cust">CUSTOMER APP · pk.ustadplace.app</span>
+          <h2>UstadPlace</h2>
+          <ul>
+            <li>Full-bleed interactive OpenStreetMap neighborhood radar</li>
+            <li>Draggable Yango-style bottom sheet & 6 trade filter chips</li>
+            <li>30s Voice/Text Composer + AI PKR estimator</li>
+            <li>Live PKR bidding room, 4-Digit Start PIN (<code>4829</code>), Family Safety Card & 5★ review</li>
+            <li>1-tap EN / اردو (RTL) + Daylight / Dark Obsidian theme</li>
+          </ul>
+        </div>
+        <a class="btn btn-primary" href="./customer/">Launch Customer App →</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <span class="pill pill-pro">TECHNICIAN APP · pk.ustadplace.pro</span>
+          <h2>UstadPlace Pro</h2>
+          <ul>
+            <li>Yango Pro 5-tab layout (<code>Jobs</code>, <code>Radar</code>, <code>Money</code>, <code>Inbox</code>, <code>Profile</code>)</li>
+            <li>Persistent bottom-left <strong>Active ON / OFF</strong> duty pill</li>
+            <li>Phone OTP / Email login + <strong>Explore Live Demo Sandbox</strong></li>
+            <li><strong>Test 10s Ring</strong> alert, 1-tap quoting, Active Job PIN pad (<code>4829</code>) & Cash Collect</li>
+            <li>Today's PKR counter, 7-day bars, Pro Pass wallet & Photo Check KYC</li>
+          </ul>
+        </div>
+        <a class="btn btn-dark" href="./pro/">Launch UstadPlace Pro →</a>
+      </div>
+    </div>
+
+    <div class="tips">
+      <strong>Quick Browser Testing Notes:</strong>
+      <br />• Tip: Open in mobile device width (or phone Chrome/Safari) for the exact native mobile layout.
+      <br />• In <strong>UstadPlace Pro</strong>, tap <strong>Next</strong> on permissions → tap <strong>Explore Live Demo Sandbox</strong> → test <strong>Active ON/OFF</strong>, <strong>Test 10s Ring</strong>, <strong>Place 1-Tap Bid</strong>, and PIN <code>4829</code>.
+      <br />• Need the Android installables? Download APKs from <a href="https://github.com/Danish9-tech/ustadplace/actions">GitHub Actions Artifacts</a>.
+    </div>
+  </div>
+</body>
+</html>

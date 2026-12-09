@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import '../models/marketplace_models.dart';
+import '../services/file_reader.dart';
 import '../services/supabase_service.dart';
 import '../theme/ustad_theme.dart';
 import 'live_bidding_screen.dart';
@@ -63,7 +64,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       final path = await _recorder.stop();
       setState(() => _recording = false);
       if (path != null) {
-        final bytes = await File(path).readAsBytes();
+        final bytes = await readRecordedAudioBytes(path);
         _recordedAudioBase64 = base64Encode(bytes);
         await _runAiEstimator();
       }
@@ -71,8 +72,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
     }
 
     if (await _recorder.hasPermission()) {
-      final dir = await getTemporaryDirectory();
-      final outPath = '${dir.path}/ustad_voice.m4a';
+      final outPath = kIsWeb
+          ? ''
+          : '${(await getTemporaryDirectory()).path}/ustad_voice.m4a';
       await _recorder.start(const RecordConfig(), path: outPath);
       setState(() => _recording = true);
     }

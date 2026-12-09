@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/pro_config.dart';
@@ -576,13 +575,12 @@ class ProSupabaseService extends ChangeNotifier {
 
   Future<String?> uploadKycImage({
     required String kind,
-    required String filePath,
+    required Uint8List bytes,
   }) async {
-    if (_demoMode) return filePath;
+    if (_demoMode) return 'demo://$kind.jpg';
     final db = _client;
     final uid = currentUserId;
     if (db == null || uid == null) return null;
-    final bytes = await File(filePath).readAsBytes();
     final objectPath = '$uid/${kind}_${DateTime.now().millisecondsSinceEpoch}.jpg';
     await db.storage.from('kyc-documents').uploadBinary(
           objectPath,

@@ -1,0 +1,64 @@
+name: Deploy UstadPlace Apps to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Customer & Pro Flutter Web Previews
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Build Customer Flutter Web App
+        working-directory: customer-app
+        run: |
+          flutter create . --platforms=web --org pk.ustadplace --project-name ustadplace_customer
+          flutter pub get
+          flutter build web --release --base-href "/ustadplace/customer/" --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Build UstadPlace Pro Flutter Web App
+        working-directory: ustad-pro
+        run: |
+          flutter create . --platforms=web --org pk.ustadplace --project-name ustadplace_pro
+          flutter pub get
+          flutter build web --release --base-href "/ustadplace/pro/" --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Assemble GitHub Pages Site
+        run: |
+          mkdir -p public_site
+          cp scripts/pages_hub.html public_site/index.html
+          cp -r customer-app/build/web public_site/customer
+          cp -r ustad-pro/build/web public_site/pro
+          touch public_site/.nojekyll
+
+      - name: Upload GitHub Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public_site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
