@@ -247,7 +247,7 @@ class ProSupabaseService extends ChangeNotifier {
       return const ProAuthResult(ok: false, error: 'Supabase not configured.');
     }
     try {
-      final res = await db.auth.verifyOtp(
+      final res = await db.auth.verifyOTP(
         phone: e164,
         token: token.trim(),
         type: OtpType.sms,
