@@ -39,6 +39,7 @@ class ProShellScreen extends StatefulWidget {
 class _ProShellScreenState extends State<ProShellScreen> {
   int _tabIndex = 0; // 0: Jobs, 1: Radar, 2: Money, 3: Inbox, 4: Profile
   bool _loading = true;
+  bool _togglingDuty = false;
   ProWorkerProfile? _worker;
   ProJobItem? _activeJob;
   int _todayEarningsPkr = 0;
@@ -154,14 +155,20 @@ class _ProShellScreenState extends State<ProShellScreen> {
 
   Future<void> _toggleDuty() async {
     final current = _worker;
-    if (current == null) return;
+    if (current == null || _togglingDuty) return;
     final nextOnline = !current.isOnline;
+
+    setState(() {
+      _togglingDuty = true;
+      _worker = current.copyWith(isOnline: nextOnline);
+    });
 
     double? lat;
     double? lng;
     if (nextOnline) {
       try {
-        final pos = await Geolocator.getCurrentPosition();
+        final pos = await Geolocator.getCurrentPosition()
+            .timeout(const Duration(seconds: 3));
         lat = pos.latitude;
         lng = pos.longitude;
       } catch (_) {}
@@ -173,20 +180,30 @@ class _ProShellScreenState extends State<ProShellScreen> {
       lng: lng,
     );
     await BackgroundGpsController.instance.setDutyTracking(nextOnline);
-    await _loadDashboardData();
+
+    if (res.ok) {
+      await _loadDashboardData();
+    } else if (mounted) {
+      setState(() => _worker = current);
+    }
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          res.ok
-              ? (nextOnline
-                  ? 'Active ON — Background GPS & 10s Ring Dispatch enabled.'
-                  : 'Offline — Incoming repair alerts paused.')
-              : (res.error ?? 'Could not update duty status.'),
+    setState(() => _togglingDuty = false);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 78),
+          content: Text(
+            res.ok
+                ? (nextOnline
+                    ? 'Active ON — Receiving nearby requests & 10s alerts.'
+                    : 'Offline — Incoming repair alerts paused.')
+                : (res.error ?? 'Could not update duty status.'),
+          ),
         ),
-      ),
-    );
+      );
   }
 
   Future<void> _centerGps() async {
@@ -511,9 +528,11 @@ class _ProShellScreenState extends State<ProShellScreen> {
             left: 14,
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: GestureDetector(
-                onTap: _toggleDuty,
-                child: Container(
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: _toggleDuty,
+                  child: Container(
                   padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                   decoration: BoxDecoration(
                     color: _activeJob != null
@@ -602,6 +621,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
                   ),
                 ),
               ),
+            ),
             ),
           ),
         ],

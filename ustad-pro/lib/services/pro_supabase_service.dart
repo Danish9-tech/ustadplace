@@ -479,6 +479,45 @@ class ProSupabaseService extends ChangeNotifier {
     return rows.map(ProPassTransaction.fromJson).toList();
   }
 
+  Future<void> _ensureStarterWorkerRow({
+    required String uid,
+    required bool isOnline,
+    String trade = 'electrician',
+    String? neighborhoodId,
+    int startingRatePkr = 700,
+    int experienceYears = 1,
+    String? bioEn,
+    double? lat,
+    double? lng,
+  }) async {
+    final db = _client;
+    if (db == null) return;
+    await _ensureWorkerBaseProfile(uid: uid);
+    final zone = ProConfig.pilotZones.firstWhere(
+      (z) => z.id == neighborhoodId,
+      orElse: () => ProConfig.pilotZones.first,
+    );
+    final safeLat = lat ?? zone.lat;
+    final safeLng = lng ?? zone.lng;
+    await db.from('worker_profiles').insert({
+      'id': uid,
+      'trade': trade,
+      'cnic_number': 'PENDING-${uid.substring(0, 8)}',
+      'kyc_status': 'pending',
+      'is_online': isOnline,
+      'neighborhood_id': zone.id,
+      'starting_rate_pkr': startingRatePkr.clamp(300, 50000),
+      'experience_years': experienceYears.clamp(0, 60),
+      'bio_en': (bioEn != null && bioEn.trim().isNotEmpty)
+          ? bioEn.trim()
+          : 'Complete CNIC Photo Check to go verified.',
+      'lat': safeLat,
+      'lng': safeLng,
+      'location': 'SRID=4326;POINT($safeLng $safeLat)',
+      'updated_at': DateTime.now().toIso8601String(),
+    });
+  }
+
   Future<ProAuthResult> toggleDuty({
     required bool isOnline,
     double? lat,
@@ -508,7 +547,21 @@ class ProSupabaseService extends ChangeNotifier {
         patch['lng'] = lng;
         patch['location'] = 'SRID=4326;POINT($lng $lat)';
       }
-      await db.from('worker_profiles').update(patch).eq('id', uid);
+      final updated = await db
+          .from('worker_profiles')
+          .update(patch)
+          .eq('id', uid)
+          .select('id, is_online')
+          .maybeSingle();
+
+      if (updated == null) {
+        await _ensureStarterWorkerRow(
+          uid: uid,
+          isOnline: isOnline,
+          lat: lat,
+          lng: lng,
+        );
+      }
       return const ProAuthResult(ok: true);
     } catch (e) {
       return ProAuthResult(ok: false, error: e.toString());
@@ -555,18 +608,35 @@ class ProSupabaseService extends ChangeNotifier {
         'full_name': fullName.trim(),
       }).eq('id', uid);
 
-      await db.from('worker_profiles').update({
-        'full_name_ur': fullName.trim(),
-        'trade': trade,
-        'neighborhood_id': zone.id,
-        'lat': zone.lat,
-        'lng': zone.lng,
-        'location': 'SRID=4326;POINT(${zone.lng} ${zone.lat})',
-        'starting_rate_pkr': startingRatePkr.clamp(300, 50000),
-        'experience_years': experienceYears.clamp(0, 60),
-        'bio_en': bioEn.trim(),
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', uid);
+      final updated = await db
+          .from('worker_profiles')
+          .update({
+            'full_name_ur': fullName.trim(),
+            'trade': trade,
+            'neighborhood_id': zone.id,
+            'lat': zone.lat,
+            'lng': zone.lng,
+            'location': 'SRID=4326;POINT(${zone.lng} ${zone.lat})',
+            'starting_rate_pkr': startingRatePkr.clamp(300, 50000),
+            'experience_years': experienceYears.clamp(0, 60),
+            'bio_en': bioEn.trim(),
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', uid)
+          .select('id')
+          .maybeSingle();
+
+      if (updated == null) {
+        await _ensureStarterWorkerRow(
+          uid: uid,
+          isOnline: false,
+          trade: trade,
+          neighborhoodId: zone.id,
+          startingRatePkr: startingRatePkr,
+          experienceYears: experienceYears,
+          bioEn: bioEn,
+        );
+      }
       return const ProAuthResult(ok: true);
     } catch (e) {
       return ProAuthResult(ok: false, error: e.toString());
