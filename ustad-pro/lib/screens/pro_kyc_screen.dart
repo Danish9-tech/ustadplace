@@ -1,8 +1,10 @@
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../config/pro_config.dart';
 import '../models/pro_models.dart';
+import '../services/live_camera_capture.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
 
@@ -65,14 +67,28 @@ class _ProKycScreenState extends State<ProKycScreen> {
   }
 
   Future<void> _pickPhoto(String kind, ImageSource source) async {
-    final file = await _picker.pickImage(
-      source: source,
-      imageQuality: 80,
-      maxWidth: 1400,
-    );
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
+    Uint8List? bytes;
+    if (kIsWeb && source == ImageSource.camera) {
+      bytes = await openLiveWebCameraDialog(
+        context,
+        title: kind == 'selfie'
+            ? 'Live Selfie Camera'
+            : (kind == 'front' ? 'CNIC Front Camera' : 'CNIC Back Camera'),
+        frontCamera: kind == 'selfie',
+      );
+    } else {
+      final file = await _picker.pickImage(
+        source: source,
+        preferredCameraDevice:
+            kind == 'selfie' ? CameraDevice.front : CameraDevice.rear,
+        imageQuality: 80,
+        maxWidth: 1400,
+      );
+      if (file != null) {
+        bytes = await file.readAsBytes();
+      }
+    }
+    if (bytes == null || !mounted) return;
     setState(() {
       if (kind == 'front') _frontBytes = bytes;
       if (kind == 'back') _backBytes = bytes;

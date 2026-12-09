@@ -704,14 +704,42 @@ class ProSupabaseService extends ChangeNotifier {
     }
 
     try {
-      await db.from('profiles').update({
-        'full_name': fullName.trim(),
-        'phone': toE164Pakistan(phone) ?? phone.trim(),
-        'role': 'worker',
-      }).eq('id', uid);
+      final existingProfile = await db
+          .from('profiles')
+          .select('id, phone')
+          .eq('id', uid)
+          .maybeSingle();
 
-      await db.from('worker_profiles').upsert({
-        'id': uid,
+      if (existingProfile == null) {
+        await db.from('profiles').insert({
+          'id': uid,
+          'full_name': fullName.trim().isNotEmpty
+              ? fullName.trim()
+              : 'Karachi Technician',
+          'phone': phone.trim().isNotEmpty
+              ? (toE164Pakistan(phone) ?? phone.trim())
+              : 'user-${uid.substring(0, 8)}',
+          'role': 'worker',
+        });
+      } else {
+        final profilePatch = <String, dynamic>{
+          if (fullName.trim().isNotEmpty) 'full_name': fullName.trim(),
+        };
+        if (phone.trim().isNotEmpty) {
+          profilePatch['phone'] = toE164Pakistan(phone) ?? phone.trim();
+        }
+        if (profilePatch.isNotEmpty) {
+          await db.from('profiles').update(profilePatch).eq('id', uid);
+        }
+      }
+
+      final existingWorker = await db
+          .from('worker_profiles')
+          .select('id')
+          .eq('id', uid)
+          .maybeSingle();
+
+      final workerFields = <String, dynamic>{
         'full_name_ur': fullName.trim(),
         'trade': trade,
         'experience_years': experienceYears,
@@ -720,7 +748,6 @@ class ProSupabaseService extends ChangeNotifier {
         'cnic_back_url': cnicBackUrl,
         'selfie_url': selfieUrl,
         'avatar_url': selfieUrl,
-        'kyc_status': 'pending',
         'neighborhood_id': zone.id,
         'starting_rate_pkr': startingRatePkr.clamp(300, 50000),
         'bio_en': bioEn.trim(),
@@ -728,7 +755,17 @@ class ProSupabaseService extends ChangeNotifier {
         'lng': zone.lng,
         'location': 'SRID=4326;POINT(${zone.lng} ${zone.lat})',
         'updated_at': DateTime.now().toIso8601String(),
-      }, onConflict: 'id');
+      };
+
+      if (existingWorker == null) {
+        await db.from('worker_profiles').insert({
+          'id': uid,
+          'kyc_status': 'pending',
+          ...workerFields,
+        });
+      } else {
+        await db.from('worker_profiles').update(workerFields).eq('id', uid);
+      }
 
       return const ProAuthResult(ok: true);
     } catch (e) {
