@@ -25,6 +25,9 @@ FLAVOR_PERMISSIONS = {
         "android.permission.WAKE_LOCK",
         "android.permission.VIBRATE",
     ],
+    "admin": [
+        *BASE_PERMISSIONS,
+    ],
 }
 
 PRO_SERVICE_XML = (

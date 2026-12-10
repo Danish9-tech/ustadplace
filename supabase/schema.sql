@@ -1935,3 +1935,45 @@ CREATE POLICY "Users delete own push tokens"
   ON public.device_push_tokens FOR DELETE
   TO authenticated
   USING ((SELECT auth.uid()) = user_id);
+
+
+-- ============================================================================
+-- Admin Full Control Suite (Platform Settings, Worker Editing, Zones & Reviews)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.platform_settings (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  auto_dispatch_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  dispatch_turn_seconds INTEGER NOT NULL DEFAULT 10 CHECK (dispatch_turn_seconds BETWEEN 5 AND 60),
+  require_kyc_for_bidding BOOLEAN NOT NULL DEFAULT TRUE,
+  require_pass_for_bidding BOOLEAN NOT NULL DEFAULT FALSE,
+  maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
+  weekly_pass_price_pkr INTEGER NOT NULL DEFAULT 499 CHECK (weekly_pass_price_pkr >= 100),
+  monthly_pass_price_pkr INTEGER NOT NULL DEFAULT 1499 CHECK (monthly_pass_price_pkr >= 100),
+  trial_pass_days INTEGER NOT NULL DEFAULT 30 CHECK (trial_pass_days BETWEEN 0 AND 90),
+  pilot_banner_text TEXT NOT NULL DEFAULT 'Active in Karachi Pilot Blocks · 0% Commission',
+  nayapay_number TEXT NOT NULL DEFAULT '03362377416',
+  support_whatsapp TEXT NOT NULL DEFAULT '+92 336-2377416',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.platform_settings (id) VALUES ('default') ON CONFLICT (id) DO NOTHING;
+
+GRANT SELECT ON public.platform_settings TO anon, authenticated;
+GRANT INSERT, UPDATE ON public.platform_settings TO authenticated;
+
+ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Platform settings readable by all" ON public.platform_settings;
+CREATE POLICY "Platform settings readable by all"
+  ON public.platform_settings FOR SELECT TO anon, authenticated USING (TRUE);
+
+DROP POLICY IF EXISTS "Admins manage platform settings" ON public.platform_settings;
+CREATE POLICY "Admins manage platform settings"
+  ON public.platform_settings FOR ALL TO authenticated
+  USING (((SELECT auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK (((SELECT auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin');
+
+DROP POLICY IF EXISTS "Admins delete reviews" ON public.reviews;
+CREATE POLICY "Admins delete reviews"
+  ON public.reviews FOR DELETE TO authenticated
+  USING (((SELECT auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin');

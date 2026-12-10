@@ -187,6 +187,31 @@ export interface NeighborhoodZoneConfig extends KarachiNeighborhood {
   updatedAt?: string;
 }
 
+export interface PlatformSettings {
+  id: string;
+  autoDispatchEnabled: boolean;
+  dispatchTurnSeconds: number;
+  requireKycForBidding: boolean;
+  requirePassForBidding: boolean;
+  maintenanceMode: boolean;
+  weeklyPassPricePkr: number;
+  monthlyPassPricePkr: number;
+  trialPassDays: number;
+  pilotBannerText: string;
+  nayapayNumber: string;
+  supportWhatsapp: string;
+  updatedAt?: string;
+}
+
+export interface AppUserAccount {
+  id: string;
+  fullName: string;
+  phone: string;
+  role: UserRole;
+  preferredLanguage: Language;
+  createdAt: string;
+}
+
 export interface MarketplaceState {
   language: Language;
   authUser: AuthUser | null;
@@ -201,6 +226,8 @@ export interface MarketplaceState {
   passTransactions?: PassTransaction[];
   adminAuditLogs?: AdminAuditLog[];
   neighborhoodZones?: NeighborhoodZoneConfig[];
+  platformSettings?: PlatformSettings;
+  userAccounts?: AppUserAccount[];
 }
 
 export interface AiJobAnalysisResult {

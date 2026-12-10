@@ -38,12 +38,20 @@ jobs:
           flutter pub get
           flutter build web --release --base-href "/ustadplace/pro/" --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
+      - name: Build UstadPlace Admin Flutter Web App
+        working-directory: admin-app
+        run: |
+          flutter create . --platforms=web --org pk.ustadplace --project-name ustadplace_admin
+          flutter pub get
+          flutter build web --release --base-href "/ustadplace/admin/" --dart-define=SUPABASE_URL=https://ioyturmuiesolchebaly.supabase.co --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
       - name: Assemble GitHub Pages Site
         run: |
           mkdir -p public_site
           cp scripts/pages_hub.html public_site/index.html
           cp -r customer-app/build/web public_site/customer
           cp -r ustad-pro/build/web public_site/pro
+          cp -r admin-app/build/web public_site/admin
           touch public_site/.nojekyll
 
       - name: Upload GitHub Pages Artifact

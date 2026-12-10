@@ -1,6 +1,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type {
   AdminAuditLog,
+  AppUserAccount,
   JobBid,
   JobRequest,
   JobStatus,
@@ -9,6 +10,7 @@ import type {
   KycStatus,
   NeighborhoodZoneConfig,
   PassTransaction,
+  PlatformSettings,
   Review,
   SupportTicket,
   TradeCategory,
@@ -359,6 +361,46 @@ export interface MarketplaceSnapshot {
   passTransactions: PassTransaction[];
   adminAuditLogs: AdminAuditLog[];
   neighborhoodZones: NeighborhoodZoneConfig[];
+  platformSettings?: PlatformSettings;
+  userAccounts: AppUserAccount[];
+}
+
+export function mapPlatformSettingsRow(
+  row: Record<string, unknown>
+): PlatformSettings {
+  return {
+    id: String(row.id || 'default'),
+    autoDispatchEnabled: row.auto_dispatch_enabled !== false,
+    dispatchTurnSeconds: Number(row.dispatch_turn_seconds) || 10,
+    requireKycForBidding: row.require_kyc_for_bidding !== false,
+    requirePassForBidding: row.require_pass_for_bidding === true,
+    maintenanceMode: row.maintenance_mode === true,
+    weeklyPassPricePkr: Number(row.weekly_pass_price_pkr) || 499,
+    monthlyPassPricePkr: Number(row.monthly_pass_price_pkr) || 1499,
+    trialPassDays: Number(row.trial_pass_days) || 30,
+    pilotBannerText: String(
+      row.pilot_banner_text || 'Active in Karachi Pilot Blocks · 0% Commission'
+    ),
+    nayapayNumber: String(row.nayapay_number || '03362377416'),
+    supportWhatsapp: String(row.support_whatsapp || '+92 336-2377416'),
+    updatedAt: typeof row.updated_at === 'string' ? row.updated_at : undefined,
+  };
+}
+
+export function mapProfileRowToUserAccount(
+  row: Record<string, unknown>
+): AppUserAccount {
+  return {
+    id: String(row.id),
+    fullName: String(row.full_name || 'UstadPlace User'),
+    phone: String(row.phone || ''),
+    role: (row.role as UserRole) || 'customer',
+    preferredLanguage: row.preferred_language === 'ur' ? 'ur' : 'en',
+    createdAt:
+      typeof row.created_at === 'string'
+        ? row.created_at
+        : new Date().toISOString(),
+  };
 }
 
 export async function fetchMarketplaceSnapshot(params: {
@@ -371,22 +413,31 @@ export async function fetchMarketplaceSnapshot(params: {
 
   const workerMap = new Map<string, WorkerProfile>();
 
-  // 1. Public spatial discovery + reviews + active zones
-  const [{ data: nearbyRows }, { data: reviewRows }, { data: zoneRows }] =
-    await Promise.all([
-      supabase.rpc('get_nearby_workers', {
-        user_lat: params.centerLat,
-        user_lng: params.centerLng,
-        radius_km: 50.0,
-        trade_filter: null,
-      }),
-      supabase
-        .from('reviews')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(200),
-      supabase.from('neighborhood_zones').select('*').order('id'),
-    ]);
+  // 1. Public spatial discovery + reviews + active zones + platform settings
+  const [
+    { data: nearbyRows },
+    { data: reviewRows },
+    { data: zoneRows },
+    { data: settingsRow },
+  ] = await Promise.all([
+    supabase.rpc('get_nearby_workers', {
+      user_lat: params.centerLat,
+      user_lng: params.centerLng,
+      radius_km: 50.0,
+      trade_filter: null,
+    }),
+    supabase
+      .from('reviews')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200),
+    supabase.from('neighborhood_zones').select('*').order('id'),
+    supabase
+      .from('platform_settings')
+      .select('*')
+      .eq('id', 'default')
+      .maybeSingle(),
+  ]);
 
   if (Array.isArray(nearbyRows)) {
     for (const r of nearbyRows) {
@@ -405,6 +456,10 @@ export async function fetchMarketplaceSnapshot(params: {
       )
     : [];
 
+  const platformSettings = settingsRow
+    ? mapPlatformSettingsRow(settingsRow as Record<string, unknown>)
+    : undefined;
+
   if (!params.userId) {
     return {
       workers: Array.from(workerMap.values()),
@@ -416,6 +471,8 @@ export async function fetchMarketplaceSnapshot(params: {
       passTransactions: [],
       adminAuditLogs: [],
       neighborhoodZones,
+      platformSettings,
+      userAccounts: [],
     };
   }
 
@@ -427,6 +484,7 @@ export async function fetchMarketplaceSnapshot(params: {
     { data: ticketRows },
     { data: txRows },
     { data: auditRows },
+    { data: accountRows },
   ] = await Promise.all([
     supabase
       .from('job_requests')
@@ -459,6 +517,13 @@ export async function fetchMarketplaceSnapshot(params: {
           .order('created_at', { ascending: false })
           .limit(100)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    params.role === 'admin'
+      ? supabase
+          .from('profiles')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
   ]);
 
   const reviewedJobIds = new Set(reviews.map((r) => r.jobId));
@@ -481,6 +546,11 @@ export async function fetchMarketplaceSnapshot(params: {
     : [];
   const adminAuditLogs = Array.isArray(auditRows)
     ? auditRows.map((r) => mapAuditLogRow(r as Record<string, unknown>))
+    : [];
+  const userAccounts = Array.isArray(accountRows)
+    ? accountRows.map((r) =>
+        mapProfileRowToUserAccount(r as Record<string, unknown>)
+      )
     : [];
 
   const kycApplications: KycApplication[] = [];
@@ -568,6 +638,8 @@ export async function fetchMarketplaceSnapshot(params: {
     passTransactions,
     adminAuditLogs,
     neighborhoodZones,
+    platformSettings,
+    userAccounts,
   };
 }
 
@@ -1117,6 +1189,88 @@ export async function adminUpdateZoneConfigInSupabase(
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 
+export async function adminUpdateWorkerDetailsRpc(
+  workerId: string,
+  patch: {
+    fullName?: string;
+    trade?: TradeCategory;
+    startingRatePkr?: number;
+    experienceYears?: number;
+    neighborhoodId?: string;
+    isOnline?: boolean;
+    bioEn?: string;
+  }
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isUuid(workerId)) return { ok: false };
+  const { error } = await supabase.rpc('admin_update_worker_details', {
+    p_worker_id: workerId,
+    p_full_name: patch.fullName ?? null,
+    p_trade: patch.trade ?? null,
+    p_starting_rate_pkr: patch.startingRatePkr ?? null,
+    p_experience_years: patch.experienceYears ?? null,
+    p_neighborhood_id: patch.neighborhoodId ?? null,
+    p_is_online: patch.isOnline ?? null,
+    p_bio_en: patch.bioEn ?? null,
+  });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function adminUpsertZoneRpc(input: {
+  id: string;
+  nameEn: string;
+  nameUr: string;
+  zone: string;
+  lat: number;
+  lng: number;
+  isActive?: boolean;
+  surgeMultiplier?: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !input.id) return { ok: false };
+  const { error } = await supabase.rpc('admin_upsert_zone', {
+    p_id: input.id,
+    p_name_en: input.nameEn,
+    p_name_ur: input.nameUr,
+    p_zone: input.zone,
+    p_lat: input.lat,
+    p_lng: input.lng,
+    p_is_active: input.isActive ?? true,
+    p_surge_multiplier: input.surgeMultiplier ?? 1.0,
+  });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function adminDeleteReviewRpc(
+  reviewId: string,
+  reason?: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isUuid(reviewId)) return { ok: false };
+  const { error } = await supabase.rpc('admin_delete_review', {
+    p_review_id: reviewId,
+    p_reason: reason ?? 'Removed by admin',
+  });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function adminUpdatePlatformSettingsRpc(
+  settings: PlatformSettings
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false };
+  const { error } = await supabase.rpc('admin_update_platform_settings', {
+    p_auto_dispatch_enabled: settings.autoDispatchEnabled,
+    p_dispatch_turn_seconds: settings.dispatchTurnSeconds,
+    p_require_kyc_for_bidding: settings.requireKycForBidding,
+    p_require_pass_for_bidding: settings.requirePassForBidding,
+    p_maintenance_mode: settings.maintenanceMode,
+    p_weekly_pass_price_pkr: settings.weeklyPassPricePkr,
+    p_monthly_pass_price_pkr: settings.monthlyPassPricePkr,
+    p_trial_pass_days: settings.trialPassDays,
+    p_pilot_banner_text: settings.pilotBannerText,
+    p_nayapay_number: settings.nayapayNumber,
+    p_support_whatsapp: settings.supportWhatsapp,
+  });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
 export function subscribeToMarketplaceRealtime(
   onChange: () => void
 ): () => void {
@@ -1166,6 +1320,11 @@ export function subscribeToMarketplaceRealtime(
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'neighborhood_zones' },
+      scheduleSync
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'platform_settings' },
       scheduleSync
     )
     .on(

@@ -7,7 +7,9 @@ import type {
   KycApplication,
   Language,
   MarketplaceState,
+  NeighborhoodZoneConfig,
   PassTransaction,
+  PlatformSettings,
   SupportTicket,
   TradeCategory,
   UserRole,
@@ -29,11 +31,15 @@ import { createInitialSeedState } from './seedData';
 import { isSupabaseConfigured, SUPABASE_CONFIG } from './supabase';
 import {
   acceptBidInSupabase,
+  adminDeleteReviewRpc,
   adminGrantWorkerPassRpc,
   adminOverrideJobRpc,
   adminReviewKycRpc,
   adminSetWorkerSuspensionRpc,
+  adminUpdatePlatformSettingsRpc,
+  adminUpdateWorkerDetailsRpc,
   adminUpdateZoneConfigInSupabase,
+  adminUpsertZoneRpc,
   adminVerifyPassTransactionRpc,
   createJobInSupabase,
   createSupportTicketInSupabase,
@@ -285,6 +291,9 @@ class KarachiUstadStore {
         snapshot.neighborhoodZones.length > 0
           ? snapshot.neighborhoodZones
           : this.state.neighborhoodZones;
+      const platformSettings =
+        snapshot.platformSettings ?? this.state.platformSettings;
+      const userAccounts = snapshot.userAccounts;
 
       const hasOwnWorkerProfile =
         isUuid(userId) && snapshot.workers.some((w) => w.id === userId);
@@ -304,6 +313,8 @@ class KarachiUstadStore {
         passTransactions,
         adminAuditLogs,
         neighborhoodZones,
+        platformSettings,
+        userAccounts,
       });
 
       this.setSyncMeta({
@@ -1270,6 +1281,83 @@ class KarachiUstadStore {
 
     if (isSupabaseConfigured()) {
       void adminUpdateZoneConfigInSupabase(zoneId, patch).then((res) =>
+        this.reportSyncResult(res)
+      );
+    }
+  };
+
+  adminUpdateWorkerDetails = (
+    workerId: string,
+    patch: {
+      fullName?: string;
+      trade?: TradeCategory;
+      startingRatePkr?: number;
+      experienceYears?: number;
+      neighborhoodId?: string;
+      isOnline?: boolean;
+      bioEn?: string;
+    }
+  ) => {
+    const workers = this.state.workers.map((w) =>
+      w.id === workerId
+        ? {
+            ...w,
+            fullName: patch.fullName?.trim() || w.fullName,
+            trade: patch.trade ?? w.trade,
+            startingRatePkr: patch.startingRatePkr ?? w.startingRatePkr,
+            experienceYears: patch.experienceYears ?? w.experienceYears,
+            neighborhoodId: patch.neighborhoodId ?? w.neighborhoodId,
+            isOnline: patch.isOnline ?? w.isOnline,
+            bioEn: patch.bioEn ?? w.bioEn,
+          }
+        : w
+    );
+    this.persist({ ...this.state, workers });
+    this.appendLocalAuditLog('worker_updated', 'worker_profile', workerId, patch);
+    if (isSupabaseConfigured() && isUuid(workerId)) {
+      void adminUpdateWorkerDetailsRpc(workerId, patch).then((res) =>
+        this.reportSyncResult(res)
+      );
+    }
+  };
+
+  adminUpsertZone = (input: NeighborhoodZoneConfig) => {
+    const existing = this.state.neighborhoodZones ?? [];
+    const next = existing.some((z) => z.id === input.id)
+      ? existing.map((z) => (z.id === input.id ? input : z))
+      : [...existing, input];
+    this.persist({ ...this.state, neighborhoodZones: next });
+    this.appendLocalAuditLog('zone_upserted', 'neighborhood_zone', input.id, {
+      nameEn: input.nameEn,
+    });
+    if (isSupabaseConfigured()) {
+      void adminUpsertZoneRpc(input).then((res) => this.reportSyncResult(res));
+    }
+  };
+
+  adminDeleteReview = (reviewId: string, reason?: string) => {
+    const reviews = this.state.reviews.filter((r) => r.id !== reviewId);
+    this.persist({ ...this.state, reviews });
+    this.appendLocalAuditLog('review_deleted', 'review', reviewId, {
+      reason: reason || '',
+    });
+    if (isSupabaseConfigured() && isUuid(reviewId)) {
+      void adminDeleteReviewRpc(reviewId, reason).then((res) =>
+        this.reportSyncResult(res)
+      );
+    }
+  };
+
+  adminUpdatePlatformSettings = (settings: PlatformSettings) => {
+    this.persist({ ...this.state, platformSettings: settings });
+    this.appendLocalAuditLog(
+      'platform_settings_updated',
+      'platform_settings',
+      'default',
+      { autoDispatchEnabled: settings.autoDispatchEnabled }
+    );
+    if (isSupabaseConfigured()) {
+      void adminUpdatePlatformSettingsRpc(settings).then((res) =>
         this.reportSyncResult(res)
       );
     }

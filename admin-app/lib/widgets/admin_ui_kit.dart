@@ -1,0 +1,359 @@
+import 'package:flutter/material.dart';
+import '../services/admin_supabase_service.dart';
+import '../theme/admin_theme.dart';
+
+class AdminCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const AdminCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AdminPalette.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AdminPalette.hairline, width: 1),
+      ),
+      child: child,
+    );
+  }
+}
+
+class AdminStatusPill extends StatelessWidget {
+  final String label;
+  final Color textColor;
+  final Color bgColor;
+  final Color? borderColor;
+
+  const AdminStatusPill({
+    super.key,
+    required this.label,
+    required this.textColor,
+    required this.bgColor,
+    this.borderColor,
+  });
+
+  factory AdminStatusPill.emerald(String label) => AdminStatusPill(
+        label: label,
+        textColor: AdminPalette.emerald,
+        bgColor: AdminPalette.emeraldSoft,
+        borderColor: AdminPalette.emeraldBorder,
+      );
+
+  factory AdminStatusPill.amber(String label) => AdminStatusPill(
+        label: label,
+        textColor: AdminPalette.amber,
+        bgColor: AdminPalette.amberSoft,
+        borderColor: const Color(0xFFFDE68A),
+      );
+
+  factory AdminStatusPill.sky(String label) => AdminStatusPill(
+        label: label,
+        textColor: AdminPalette.sky,
+        bgColor: AdminPalette.skySoft,
+        borderColor: const Color(0xFFBFDBFE),
+      );
+
+  factory AdminStatusPill.rose(String label) => AdminStatusPill(
+        label: label,
+        textColor: AdminPalette.rose,
+        bgColor: AdminPalette.roseSoft,
+        borderColor: const Color(0xFFFECACA),
+      );
+
+  factory AdminStatusPill.neutral(String label) => AdminStatusPill(
+        label: label,
+        textColor: AdminPalette.mutedInk,
+        bgColor: AdminPalette.subtleSurface,
+        borderColor: AdminPalette.hairline,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(999),
+        border: borderColor != null ? Border.all(color: borderColor!, width: 1) : null,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: textColor,
+        ),
+      ),
+    );
+  }
+}
+
+class AdminOnOffRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final bool busy;
+  final ValueChanged<bool> onChanged;
+
+  const AdminOnOffRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    this.busy = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AdminPalette.canvas,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AdminPalette.hairline),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AdminPalette.card,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AdminPalette.hairline),
+            ),
+            child: Icon(icon, size: 17, color: AdminPalette.mutedInk),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 11, color: AdminPalette.mutedInk),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: busy ? null : () => onChanged(!value),
+            borderRadius: BorderRadius.circular(10),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: value ? AdminPalette.emeraldSoft : AdminPalette.subtleSurface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: value ? AdminPalette.emeraldBorder : AdminPalette.hairline,
+                ),
+              ),
+              child: Text(
+                value ? 'On' : 'Off',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: value ? AdminPalette.emerald : AdminPalette.mutedInk,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class StoragePhotoTile extends StatefulWidget {
+  final String label;
+  final String? rawUrl;
+
+  const StoragePhotoTile({
+    super.key,
+    required this.label,
+    required this.rawUrl,
+  });
+
+  @override
+  State<StoragePhotoTile> createState() => _StoragePhotoTileState();
+}
+
+class _StoragePhotoTileState extends State<StoragePhotoTile> {
+  String? _resolved;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant StoragePhotoTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rawUrl != widget.rawUrl) {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final raw = widget.rawUrl;
+    if (raw == null || raw.isEmpty) {
+      setState(() => _resolved = null);
+      return;
+    }
+    setState(() => _loading = true);
+    final url = await AdminSupabaseService.instance.resolveStorageUrl(raw);
+    if (!mounted) return;
+    setState(() {
+      _resolved = url;
+      _loading = false;
+    });
+  }
+
+  void _openPreview(BuildContext context) {
+    if (_resolved == null) return;
+    showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        backgroundColor: AdminPalette.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    widget.label,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 420),
+                  child: Image.network(
+                    _resolved!,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('Unable to render image'),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: _resolved != null ? () => _openPreview(context) : null,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: 86,
+        decoration: BoxDecoration(
+          color: AdminPalette.canvas,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AdminPalette.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (_loading)
+              const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+            else if (_resolved != null)
+              Image.network(
+                _resolved!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const Center(
+                  child: Icon(Icons.broken_image_outlined, size: 22, color: AdminPalette.mutedInk),
+                ),
+              )
+            else
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.photo_camera_outlined, size: 18, color: AdminPalette.mutedInk),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.rawUrl != null && widget.rawUrl!.isNotEmpty ? 'Uploaded' : 'None',
+                      style: const TextStyle(fontSize: 10, color: AdminPalette.mutedInk),
+                    ),
+                  ],
+                ),
+              ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                color: Colors.black54,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+void showAdminFeedback(BuildContext context, AdminActionResult result) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: result.ok ? AdminPalette.ink : AdminPalette.rose,
+      content: Text(
+        result.ok ? (result.message ?? 'Updated successfully.') : (result.error ?? 'Operation failed.'),
+        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+      ),
+    ),
+  );
+}
