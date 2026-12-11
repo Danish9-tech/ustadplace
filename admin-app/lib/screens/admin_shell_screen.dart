@@ -114,9 +114,9 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: svc.isDemoMode
-                ? AdminStatusPill.amber('DEMO')
-                : AdminStatusPill.emerald('LIVE'),
+            child: svc.isLive
+                ? AdminStatusPill.emerald('LIVE')
+                : AdminStatusPill.amber(svc.isDemoMode ? 'DEMO' : 'OFFLINE'),
           ),
           if (pendingAlerts > 0)
             Padding(

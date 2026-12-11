@@ -34,6 +34,7 @@ class AdminSupabaseService extends ChangeNotifier {
   bool _loading = false;
   String? _lastError;
   DateTime? _lastSyncAt;
+  bool _lastQuerySuccess = false;
   RealtimeChannel? _channel;
   Timer? _debounce;
 
@@ -41,7 +42,9 @@ class AdminSupabaseService extends ChangeNotifier {
   bool get isLoading => _loading;
   String? get lastError => _lastError;
   DateTime? get lastSyncAt => _lastSyncAt;
+  bool get lastQuerySuccess => _lastQuerySuccess;
   bool get isSupabaseConfigured => AdminConfig.supabaseAnonKey.isNotEmpty;
+  bool get isLive => !_demoMode && _initialized && hasAdminSession && _lastQuerySuccess;
 
   SupabaseClient? get _client {
     if (!isSupabaseConfigured || !_initialized) return null;
@@ -74,14 +77,18 @@ class AdminSupabaseService extends ChangeNotifier {
 
   Future<void> initialize() async {
     if (_initialized) return;
-    if (isSupabaseConfigured) {
-      await Supabase.initialize(
-        url: AdminConfig.supabaseUrl,
-        anonKey: AdminConfig.supabaseAnonKey,
-      );
+    if (!isSupabaseConfigured) {
+      _initialized = true;
+      _lastError = 'Supabase keys not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY via --dart-define at build time.';
+      notifyListeners();
+      return;
     }
+    await Supabase.initialize(
+      url: AdminConfig.supabaseUrl,
+      anonKey: AdminConfig.supabaseAnonKey,
+    );
     _initialized = true;
-    if (hasAdminSession && !_demoMode) {
+    if (hasAdminSession) {
       await refreshSnapshot();
       subscribeRealtime();
     }
@@ -90,6 +97,7 @@ class AdminSupabaseService extends ChangeNotifier {
   void enterDemoSandbox() {
     _demoMode = true;
     _lastError = null;
+    _lastQuerySuccess = true;
     _seedDemoData();
     notifyListeners();
   }
@@ -140,6 +148,7 @@ class AdminSupabaseService extends ChangeNotifier {
       _demoMode = false;
       await refreshSnapshot();
       subscribeRealtime();
+      _lastQuerySuccess = true;
       return const AdminAuthResult(ok: true);
     } catch (e) {
       return AdminAuthResult(ok: false, error: e.toString());
@@ -161,6 +170,7 @@ class AdminSupabaseService extends ChangeNotifier {
       _demoMode = false;
       await refreshSnapshot();
       subscribeRealtime();
+      _lastQuerySuccess = true;
       return const AdminAuthResult(ok: true);
     } catch (e) {
       return AdminAuthResult(ok: false, error: e.toString());
@@ -195,11 +205,19 @@ class AdminSupabaseService extends ChangeNotifier {
   Future<void> refreshSnapshot() async {
     if (_demoMode) {
       _lastSyncAt = DateTime.now();
+      _lastQuerySuccess = true;
+      _lastError = null;
       notifyListeners();
       return;
     }
     final client = _client;
-    if (client == null || !hasAdminSession) return;
+    if (client == null || !hasAdminSession) {
+      _lastError = 'No admin session. Please sign in again.';
+      _lastQuerySuccess = false;
+      _loading = false;
+      notifyListeners();
+      return;
+    }
 
     _loading = true;
     _lastError = null;
@@ -279,8 +297,11 @@ class AdminSupabaseService extends ChangeNotifier {
       }
       auditLogs = auditRows.map(_mapAudit).toList();
       _lastSyncAt = DateTime.now();
+      _lastQuerySuccess = true;
+      _lastError = null;
     } catch (e) {
       _lastError = e.toString();
+      _lastQuerySuccess = false;
     } finally {
       _loading = false;
       notifyListeners();

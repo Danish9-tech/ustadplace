@@ -52,6 +52,38 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
         .fold<int>(0, (sum, j) => sum + (j.finalPricePkr ?? j.offerPricePkr));
     final activeZonesCount = svc.zones.where((z) => z.isActive).length;
 
+    // Error banner with retry
+    final errorBanner = svc.lastError != null
+        ? Container(
+            width: double.infinity,
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AdminPalette.roseSoft,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AdminPalette.rose),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline, color: AdminPalette.rose, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Failed to load live data: ${svc.lastError}',
+                    style: const TextStyle(fontSize: 12, color: AdminPalette.rose, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                TextButton(
+                  onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
+                  child: svc.isLoading
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Text('Retry', style: TextStyle(color: AdminPalette.rose, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          )
+        : const SizedBox.shrink();
+
     final checklistItems = [
       _ChecklistRowData(
         step: 1,
@@ -109,6 +141,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        errorBanner,
         LayoutBuilder(
           builder: (context, constraints) {
             final crossCount = constraints.maxWidth > 780 ? 4 : 2;
