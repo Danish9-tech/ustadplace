@@ -52,37 +52,49 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
         .fold<int>(0, (sum, j) => sum + (j.finalPricePkr ?? j.offerPricePkr));
     final activeZonesCount = svc.zones.where((z) => z.isActive).length;
 
-    // Error banner with retry
-    final errorBanner = svc.lastError != null
-        ? Container(
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AdminPalette.roseSoft,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AdminPalette.rose),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.error_outline, color: AdminPalette.rose, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Failed to load live data: ${svc.lastError}',
-                    style: const TextStyle(fontSize: 12, color: AdminPalette.rose, fontWeight: FontWeight.w600),
+    // Per-section error banners — one banner per failed section
+    final overviewSections = {
+      'worker_profiles': 'Technicians',
+      'job_requests': 'Jobs',
+      'job_bids': 'Bids',
+      'profiles': 'Customers',
+      'pass_transactions': 'Passes',
+      'support_tickets': 'SOS Tickets',
+      'reviews': 'Reviews',
+      'neighborhood_zones': 'Zones',
+      'platform_settings': 'Controls',
+      'admin_audit_logs': 'Audit Log',
+    };
+    final sectionBanners = svc.sectionErrors.entries
+        .where((e) => overviewSections.containsKey(e.key))
+        .map((e) => Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AdminPalette.roseSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AdminPalette.rose),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline, color: AdminPalette.rose, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${overviewSections[e.key]} failed: ${e.value}',
+                      style: const TextStyle(fontSize: 12, color: AdminPalette.rose, fontWeight: FontWeight.w600),
+                    ),
                   ),
-                ),
-                TextButton(
-                  onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
-                  child: svc.isLoading
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Retry', style: TextStyle(color: AdminPalette.rose, fontWeight: FontWeight.w700)),
-                ),
-              ],
-            ),
-          )
-        : const SizedBox.shrink();
+                  TextButton(
+                    onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
+                    child: svc.isLoading
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Retry', style: TextStyle(color: AdminPalette.rose, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+            ));
 
     final checklistItems = [
       _ChecklistRowData(
@@ -141,7 +153,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        errorBanner,
+        ...sectionBanners,
         LayoutBuilder(
           builder: (context, constraints) {
             final crossCount = constraints.maxWidth > 780 ? 4 : 2;

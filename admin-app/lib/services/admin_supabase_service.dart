@@ -35,6 +35,7 @@ class AdminSupabaseService extends ChangeNotifier {
   String? _lastError;
   DateTime? _lastSyncAt;
   bool _lastQuerySuccess = false;
+  final Map<String, String> _sectionErrors = {};
   RealtimeChannel? _channel;
   Timer? _debounce;
 
@@ -43,8 +44,9 @@ class AdminSupabaseService extends ChangeNotifier {
   String? get lastError => _lastError;
   DateTime? get lastSyncAt => _lastSyncAt;
   bool get lastQuerySuccess => _lastQuerySuccess;
+  Map<String, String> get sectionErrors => Map.unmodifiable(_sectionErrors);
   bool get isSupabaseConfigured => AdminConfig.supabaseAnonKey.isNotEmpty;
-  bool get isLive => !_demoMode && _initialized && hasAdminSession && _lastQuerySuccess;
+  bool get isLive => !_demoMode && _initialized && hasAdminSession && _lastQuerySuccess && _sectionErrors.isEmpty;
 
   SupabaseClient? get _client {
     if (!isSupabaseConfigured || !_initialized) return null;
@@ -98,6 +100,7 @@ class AdminSupabaseService extends ChangeNotifier {
     _demoMode = true;
     _lastError = null;
     _lastQuerySuccess = true;
+    _sectionErrors.clear();
     _seedDemoData();
     notifyListeners();
   }
@@ -207,6 +210,7 @@ class AdminSupabaseService extends ChangeNotifier {
       _lastSyncAt = DateTime.now();
       _lastQuerySuccess = true;
       _lastError = null;
+      _sectionErrors.clear();
       notifyListeners();
       return;
     }
@@ -214,6 +218,7 @@ class AdminSupabaseService extends ChangeNotifier {
     if (client == null || !hasAdminSession) {
       _lastError = 'No admin session. Please sign in again.';
       _lastQuerySuccess = false;
+      _sectionErrors.clear();
       _loading = false;
       notifyListeners();
       return;
@@ -221,65 +226,101 @@ class AdminSupabaseService extends ChangeNotifier {
 
     _loading = true;
     _lastError = null;
+    _sectionErrors.clear();
     notifyListeners();
 
+    final workerNameMap = <String, String>{};
+
+    // Load each table independently so one failing table does not blank the others.
+    final results = await Future.wait([
+      _loadWorkers(client, workerNameMap),
+      _loadJobs(client),
+      _loadBids(client, workerNameMap),
+      _loadProfiles(client),
+      _loadPassTransactions(client, workerNameMap),
+      _loadSupportTickets(client),
+      _loadReviews(client),
+      _loadZones(client),
+      _loadSettings(client),
+      _loadAuditLogs(client),
+    ]);
+
+    _lastQuerySuccess = results.every((ok) => ok);
+    _lastSyncAt = DateTime.now();
+    _loading = false;
+    notifyListeners();
+  }
+
+  Future<bool> _loadWorkers(SupabaseClient client, Map<String, String> nameMap) async {
     try {
-      final results = await Future.wait([
-        client.from('worker_profiles').select('*').order('created_at', ascending: false),
-        client.from('job_requests').select('*').order('created_at', ascending: false),
-        client.from('job_bids').select('*').order('created_at', ascending: false),
-        client.from('profiles').select('*').order('created_at', ascending: false),
-        client.from('pass_transactions').select('*').order('created_at', ascending: false),
-        client.from('support_tickets').select('*').order('created_at', ascending: false),
-        client.from('reviews').select('*').order('created_at', ascending: false),
-        client.from('neighborhood_zones').select('*').order('name_en', ascending: true),
-        client.from('platform_settings').select('*').eq('id', 'default').maybeSingle(),
-        client
-            .from('admin_audit_logs')
-            .select('*')
-            .order('created_at', ascending: false)
-            .limit(40),
-      ]);
-
-      final workerRows = (results[0] as List<dynamic>).cast<Map<String, dynamic>>();
-      final jobRows = (results[1] as List<dynamic>).cast<Map<String, dynamic>>();
-      final bidRows = (results[2] as List<dynamic>).cast<Map<String, dynamic>>();
-      final profileRows = (results[3] as List<dynamic>).cast<Map<String, dynamic>>();
-      final passRows = (results[4] as List<dynamic>).cast<Map<String, dynamic>>();
-      final ticketRows = (results[5] as List<dynamic>).cast<Map<String, dynamic>>();
-      final reviewRows = (results[6] as List<dynamic>).cast<Map<String, dynamic>>();
-      final zoneRows = (results[7] as List<dynamic>).cast<Map<String, dynamic>>();
-      final settingsRow = results[8] as Map<String, dynamic>?;
-      final auditRows = (results[9] as List<dynamic>).cast<Map<String, dynamic>>();
-
-      final workerNameMap = <String, String>{};
+      // worker_profiles has updated_at, NOT created_at — order by updated_at.
+      final rows = await client.from('worker_profiles').select('*').order('updated_at', ascending: false);
+      final workerRows = rows.cast<Map<String, dynamic>>();
       for (final row in workerRows) {
-        workerNameMap[row['id'].toString()] =
-            row['full_name']?.toString() ?? 'Ustad';
+        nameMap[row['id'].toString()] = row['full_name']?.toString() ?? 'Ustad';
       }
-
       workers = workerRows.map(_mapWorker).toList();
-      jobs = jobRows.map(_mapJob).toList();
-      bids = bidRows.map((row) {
+      return true;
+    } catch (e) {
+      _sectionErrors['worker_profiles'] = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> _loadJobs(SupabaseClient client) async {
+    try {
+      final rows = await client.from('job_requests').select('*').order('created_at', ascending: false);
+      jobs = rows.cast<Map<String, dynamic>>().map(_mapJob).toList();
+      return true;
+    } catch (e) {
+      _sectionErrors['job_requests'] = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> _loadBids(SupabaseClient client, Map<String, String> nameMap) async {
+    try {
+      final rows = await client.from('job_bids').select('*').order('created_at', ascending: false);
+      bids = rows.cast<Map<String, dynamic>>().map((row) {
         final wId = row['worker_id']?.toString() ?? '';
         return AdminBid(
           id: row['id'].toString(),
           jobId: row['job_id']?.toString() ?? '',
           workerId: wId,
-          workerName: workerNameMap[wId] ?? 'Technician',
+          workerName: nameMap[wId] ?? 'Technician',
           amountPkr: (row['amount_pkr'] as num?)?.toInt() ?? 0,
           etaMinutes: (row['eta_minutes'] as num?)?.toInt() ?? 15,
           note: row['note']?.toString() ?? '',
           status: row['status']?.toString() ?? 'pending',
         );
       }).toList();
-      userAccounts = profileRows.map(_mapUserAccount).toList();
-      passTransactions = passRows.map((row) {
+      return true;
+    } catch (e) {
+      _sectionErrors['job_bids'] = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> _loadProfiles(SupabaseClient client) async {
+    try {
+      final rows = await client.from('profiles').select('*').order('created_at', ascending: false);
+      userAccounts = rows.cast<Map<String, dynamic>>().map(_mapUserAccount).toList();
+      return true;
+    } catch (e) {
+      _sectionErrors['profiles'] = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> _loadPassTransactions(SupabaseClient client, Map<String, String> nameMap) async {
+    try {
+      final rows = await client.from('pass_transactions').select('*').order('created_at', ascending: false);
+      passTransactions = rows.cast<Map<String, dynamic>>().map((row) {
         final wId = row['worker_id']?.toString() ?? '';
         return AdminPassTx(
           id: row['id'].toString(),
           workerId: wId,
-          workerName: workerNameMap[wId] ?? 'Technician',
+          workerName: nameMap[wId] ?? 'Technician',
           amountPkr: (row['amount_pkr'] as num?)?.toInt() ?? 0,
           daysGranted: (row['days_granted'] as num?)?.toInt() ?? 7,
           provider: row['provider']?.toString() ?? 'jazzcash',
@@ -289,22 +330,71 @@ class AdminSupabaseService extends ChangeNotifier {
           createdAt: _parseDate(row['created_at']),
         );
       }).toList();
-      supportTickets = ticketRows.map(_mapTicket).toList();
-      reviews = reviewRows.map(_mapReview).toList();
-      zones = zoneRows.map(_mapZone).toList();
-      if (settingsRow != null) {
-        platformSettings = _mapSettings(settingsRow);
-      }
-      auditLogs = auditRows.map(_mapAudit).toList();
-      _lastSyncAt = DateTime.now();
-      _lastQuerySuccess = true;
-      _lastError = null;
+      return true;
     } catch (e) {
-      _lastError = e.toString();
-      _lastQuerySuccess = false;
-    } finally {
-      _loading = false;
-      notifyListeners();
+      _sectionErrors['pass_transactions'] = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> _loadSupportTickets(SupabaseClient client) async {
+    try {
+      final rows = await client.from('support_tickets').select('*').order('created_at', ascending: false);
+      supportTickets = rows.cast<Map<String, dynamic>>().map(_mapTicket).toList();
+      return true;
+    } catch (e) {
+      _sectionErrors['support_tickets'] = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> _loadReviews(SupabaseClient client) async {
+    try {
+      final rows = await client.from('reviews').select('*').order('created_at', ascending: false);
+      reviews = rows.cast<Map<String, dynamic>>().map(_mapReview).toList();
+      return true;
+    } catch (e) {
+      _sectionErrors['reviews'] = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> _loadZones(SupabaseClient client) async {
+    try {
+      final rows = await client.from('neighborhood_zones').select('*').order('name_en', ascending: true);
+      zones = rows.cast<Map<String, dynamic>>().map(_mapZone).toList();
+      return true;
+    } catch (e) {
+      _sectionErrors['neighborhood_zones'] = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> _loadSettings(SupabaseClient client) async {
+    try {
+      final row = await client.from('platform_settings').select('*').eq('id', 'default').maybeSingle();
+      if (row != null) {
+        platformSettings = _mapSettings(row);
+      }
+      return true;
+    } catch (e) {
+      _sectionErrors['platform_settings'] = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> _loadAuditLogs(SupabaseClient client) async {
+    try {
+      final rows = await client
+          .from('admin_audit_logs')
+          .select('*')
+          .order('created_at', ascending: false)
+          .limit(40);
+      auditLogs = rows.cast<Map<String, dynamic>>().map(_mapAudit).toList();
+      return true;
+    } catch (e) {
+      _sectionErrors['admin_audit_logs'] = e.toString();
+      return false;
     }
   }
 

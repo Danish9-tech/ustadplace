@@ -180,37 +180,41 @@ class _AdminFleetKycTabState extends State<AdminFleetKycTab> {
           w.cnicNumber.toLowerCase().contains(query);
     }).toList();
 
-    // Error banner with retry
-    final errorBanner = svc.lastError != null
-        ? Container(
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AdminPalette.roseSoft,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AdminPalette.rose),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.error_outline, color: AdminPalette.rose, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Failed to load live data: ${svc.lastError}',
-                    style: const TextStyle(fontSize: 12, color: AdminPalette.rose, fontWeight: FontWeight.w600),
+    // Per-section error banners — Fleet & KYC tab sections
+    final fleetSections = {
+      'worker_profiles': 'Technicians',
+      'pass_transactions': 'Passes',
+    };
+    final sectionBanners = svc.sectionErrors.entries
+        .where((e) => fleetSections.containsKey(e.key))
+        .map((e) => Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AdminPalette.roseSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AdminPalette.rose),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline, color: AdminPalette.rose, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${fleetSections[e.key]} failed: ${e.value}',
+                      style: const TextStyle(fontSize: 12, color: AdminPalette.rose, fontWeight: FontWeight.w600),
+                    ),
                   ),
-                ),
-                TextButton(
-                  onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
-                  child: svc.isLoading
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Retry', style: TextStyle(color: AdminPalette.rose, fontWeight: FontWeight.w700)),
-                ),
-              ],
-            ),
-          )
-        : const SizedBox.shrink();
+                  TextButton(
+                    onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
+                    child: svc.isLoading
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Retry', style: TextStyle(color: AdminPalette.rose, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+            ));
 
     final kycWorkers = [...filteredWorkers]
       ..sort((a, b) {
@@ -221,7 +225,7 @@ class _AdminFleetKycTabState extends State<AdminFleetKycTab> {
 
     return Column(
       children: [
-        errorBanner,
+        ...sectionBanners,
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Column(
@@ -715,41 +719,47 @@ class _AdminJobsUsersTabState extends State<AdminJobsUsersTab> {
     final svc = AdminSupabaseService.instance;
     final query = _search.trim().toLowerCase();
 
-    // Error banner with retry
-    final errorBanner = svc.lastError != null
-        ? Container(
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AdminPalette.roseSoft,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AdminPalette.rose),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.error_outline, color: AdminPalette.rose, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Failed to load live data: ${svc.lastError}',
-                    style: const TextStyle(fontSize: 12, color: AdminPalette.rose, fontWeight: FontWeight.w600),
+    // Per-section error banners — Jobs & Users tab sections
+    final jobsSections = {
+      'job_requests': 'Jobs',
+      'profiles': 'Customers',
+      'reviews': 'Reviews',
+      'support_tickets': 'SOS Tickets',
+    };
+    final sectionBanners = svc.sectionErrors.entries
+        .where((e) => jobsSections.containsKey(e.key))
+        .map((e) => Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AdminPalette.roseSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AdminPalette.rose),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline, color: AdminPalette.rose, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${jobsSections[e.key]} failed: ${e.value}',
+                      style: const TextStyle(fontSize: 12, color: AdminPalette.rose, fontWeight: FontWeight.w600),
+                    ),
                   ),
-                ),
-                TextButton(
-                  onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
-                  child: svc.isLoading
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Retry', style: TextStyle(color: AdminPalette.rose, fontWeight: FontWeight.w700)),
-                ),
-              ],
-            ),
-          )
-        : const SizedBox.shrink();
+                  TextButton(
+                    onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
+                    child: svc.isLoading
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Retry', style: TextStyle(color: AdminPalette.rose, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+            ));
 
     return Column(
       children: [
-        errorBanner,
+        ...sectionBanners,
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Column(
