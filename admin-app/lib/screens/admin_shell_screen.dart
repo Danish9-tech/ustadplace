@@ -54,7 +54,25 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   }
 
   void _onServiceUpdate() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final svc = AdminSupabaseService.instance;
+    final banner = svc.latestDutyBanner;
+    if (banner != null) {
+      svc.clearDutyBanner();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 3),
+              content: Text('Live Duty Update: $banner'),
+            ),
+          );
+      });
+    }
+    setState(() {});
   }
 
   void _jumpTo(int tab, {int segment = 0, String? navId}) {

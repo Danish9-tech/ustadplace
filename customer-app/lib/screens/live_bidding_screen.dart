@@ -12,7 +12,59 @@ class LiveBiddingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Live PKR Bidding Room')),
+      appBar: AppBar(
+        title: const Text('Live PKR Bidding Room'),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              final confirm = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Cancel Repair Request?'),
+                  content: const Text(
+                    'Nearby technicians will stop seeing this open request.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Keep Open'),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: UstadTheme.crimson,
+                      ),
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Cancel Request'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirm != true || !context.mounted) return;
+              final res =
+                  await CustomerSupabaseService.instance.cancelJob(job.id);
+              if (!context.mounted) return;
+              if (res.ok) {
+                Navigator.of(context).pop();
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(res.error ?? 'Could not cancel request.'),
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.close_rounded,
+                size: 16, color: UstadTheme.crimson),
+            label: const Text(
+              'Cancel',
+              style: TextStyle(
+                color: UstadTheme.crimson,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
       body: StreamBuilder<List<JobBid>>(
         stream: CustomerSupabaseService.instance.watchJobBids(job.id),
         builder: (context, snapshot) {
@@ -97,19 +149,29 @@ class LiveBiddingScreen extends StatelessWidget {
                                 backgroundColor: UstadTheme.emeraldDark,
                               ),
                               onPressed: () async {
-                                final pin = await CustomerSupabaseService.instance
-                                    .acceptBid(jobId: job.id, bidId: bid.id);
-                                if (!context.mounted) return;
-                                Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute(
-                                    builder: (_) => ActiveJobScreen(
-                                      jobId: job.id,
-                                      workerId: bid.workerId,
-                                      agreedPkr: bid.amountPkr,
-                                      startPin: pin ?? '4829',
+                                try {
+                                  final pin = await CustomerSupabaseService
+                                      .instance
+                                      .acceptBid(jobId: job.id, bidId: bid.id);
+                                  if (!context.mounted) return;
+                                  Navigator.of(context).pushReplacement(
+                                    MaterialPageRoute(
+                                      builder: (_) => ActiveJobScreen(
+                                        jobId: job.id,
+                                        workerId: bid.workerId,
+                                        agreedPkr: bid.amountPkr,
+                                        startPin: pin ?? '4829',
+                                      ),
                                     ),
-                                  ),
-                                );
+                                  );
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Could not accept bid: $e'),
+                                    ),
+                                  );
+                                }
                               },
                               child: const Text(
                                 'Accept Bid',

@@ -44,52 +44,70 @@ class _ProJobsTabState extends State<ProJobsTab> {
   final MapController _mapCtrl = MapController();
 
   void _openSafetySheet() {
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'UstadPlace Pro Safety Shield',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Share your live job location or contact emergency support immediately.',
-              style: TextStyle(color: ProTheme.inkMuted),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: ProTheme.crimson,
-                minimumSize: const Size.fromHeight(50),
-              ),
-              onPressed: () {
-                launchUrl(Uri.parse('tel:15'));
-              },
-              icon: const Icon(Icons.emergency_rounded),
-              label: const Text('Call Police Helpline (15)'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              onPressed: () {
-                launchUrl(
-                  Uri.parse(
-                    'https://wa.me/${ProConfig.supportWhatsAppNumber}?text=Safety%20SOS%20from%20Ustad%20${Uri.encodeComponent(widget.worker.fullName)}',
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'UstadPlace Pro Safety Shield',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Share your live job location or contact emergency support immediately.',
+                  style: TextStyle(color: ProTheme.inkMuted),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: ProTheme.crimson,
+                    minimumSize: const Size.fromHeight(50),
                   ),
-                  mode: LaunchMode.externalApplication,
-                );
-              },
-              icon: const Icon(Icons.shield_rounded, color: ProTheme.emeraldDark),
-              label: const Text('Message UstadPlace Safety Desk'),
+                  onPressed: () {
+                    launchUrl(Uri.parse('tel:15'));
+                  },
+                  icon: const Icon(Icons.emergency_rounded),
+                  label: const Text('Call Police Helpline (15)'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () {
+                    launchUrl(
+                      Uri.parse(
+                        'https://wa.me/${ProConfig.supportWhatsAppNumber}?text=Safety%20SOS%20from%20Ustad%20${Uri.encodeComponent(widget.worker.fullName)}',
+                      ),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  },
+                  icon: const Icon(Icons.shield_rounded, color: ProTheme.emeraldDark),
+                  label: const Text('Message UstadPlace Safety Desk'),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -1,13 +1,15 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../config/app_config.dart';
 import '../models/marketplace_models.dart';
 import '../services/supabase_service.dart';
 import '../theme/ustad_theme.dart';
+import 'active_job_screen.dart';
+import 'live_bidding_screen.dart';
 import 'post_job_screen.dart';
 
 class RadarHomeScreen extends StatefulWidget {
@@ -15,6 +17,7 @@ class RadarHomeScreen extends StatefulWidget {
   final bool isDark;
   final VoidCallback onToggleLanguage;
   final VoidCallback onToggleTheme;
+  final VoidCallback? onSignedOut;
 
   const RadarHomeScreen({
     super.key,
@@ -22,6 +25,7 @@ class RadarHomeScreen extends StatefulWidget {
     required this.isDark,
     required this.onToggleLanguage,
     required this.onToggleTheme,
+    this.onSignedOut,
   });
 
   @override
@@ -29,14 +33,23 @@ class RadarHomeScreen extends StatefulWidget {
 }
 
 class _RadarHomeScreenState extends State<RadarHomeScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final MapController _mapController = MapController();
   TradeCategory? _selectedTrade;
   List<WorkerProfile> _workers = [];
   List<NeighborhoodZone> _zones = [];
+  List<JobRequest> _myJobs = [];
+  CustomerProfileInfo? _customerProfile;
   String _selectedZoneId = AppConfig.defaultZoneId;
   double _centerLat = AppConfig.defaultRadarLat;
   double _centerLng = AppConfig.defaultRadarLng;
   bool _loading = true;
+  bool _gpsLocked = false;
+  bool _showMapExpanded = false;
+
+  bool get _isFlutterTest => WidgetsBinding.instance.runtimeType
+      .toString()
+      .contains('TestWidgetsFlutterBinding');
 
   @override
   void initState() {
@@ -50,13 +63,24 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
       final results = await Future.wait([
         CustomerSupabaseService.instance.fetchZones(),
         CustomerSupabaseService.instance.fetchVerifiedWorkers(),
+        CustomerSupabaseService.instance.fetchMyJobs(),
+        CustomerSupabaseService.instance.fetchMyCustomerProfile(),
       ]);
       final fetchedZones = results[0] as List<NeighborhoodZone>;
       final fetchedWorkers = results[1] as List<WorkerProfile>;
+      final fetchedJobs = results[2] as List<JobRequest>;
+      final profile = results[3] as CustomerProfileInfo?;
       if (!mounted) return;
       setState(() {
         _zones = fetchedZones;
         _workers = fetchedWorkers;
+        _myJobs = fetchedJobs;
+        _customerProfile = profile;
+        if (_zones.isNotEmpty && !_zones.any((z) => z.id == _selectedZoneId)) {
+          _selectedZoneId = _zones.first.id;
+          _centerLat = _zones.first.lat;
+          _centerLng = _zones.first.lng;
+        }
         _loading = false;
       });
     } catch (_) {
@@ -79,6 +103,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
       setState(() {
         _centerLat = pos.latitude;
         _centerLng = pos.longitude;
+        _gpsLocked = true;
       });
       _mapController.move(LatLng(_centerLat, _centerLng), 14.5);
     } catch (_) {}
@@ -99,149 +124,321 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
     return filtered;
   }
 
+  String _currentLocationHeadline() {
+    if (_loading) {
+      return widget.isUrdu
+          ? 'آپ کا مقام تلاش کیا جا رہا ہے 🌍'
+          : 'Finding your location 🌍';
+    }
+    if (_gpsLocked) {
+      return widget.isUrdu ? 'لائیو GPS مقام 📍' : 'Live GPS Locked 📍';
+    }
+    final z = _zones.where((e) => e.id == _selectedZoneId).toList();
+    if (z.isNotEmpty) {
+      return widget.isUrdu ? z.first.nameUr : z.first.nameEn;
+    }
+    return widget.isUrdu ? 'قریبی سروس زون' : 'Nearby Service Zone';
+  }
+
+  void _openCompose({TradeCategory? trade, bool autoVoice = false, String? directWorkerId}) {
+    if (_customerProfile?.isBlocked == true) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Account Restricted'),
+          content: Text(
+            _customerProfile?.blockedReason?.isNotEmpty == true
+                ? 'Blocked: ${_customerProfile!.blockedReason}'
+                : 'Your customer account is restricted. Contact UstadPlace support.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+            FilledButton(
+              onPressed: () {
+                launchUrl(
+                  Uri.parse('https://wa.me/923000000000'),
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+              child: const Text('WhatsApp Support'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => PostJobScreen(
+              initialTrade: trade ?? _selectedTrade ?? TradeCategory.plumber,
+              directWorkerId: directWorkerId,
+              zoneId: _selectedZoneId,
+              lat: _centerLat,
+              lng: _centerLng,
+              autoStartVoice: autoVoice,
+            ),
+          ),
+        )
+        .then((_) => _loadData());
+  }
+
   void _openWorkerInspector(WorkerProfile worker) {
     final distKm = haversineKm(_centerLat, _centerLng, worker.lat, worker.lng);
     final eta = estimateEtaMinutes(distKm);
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: widget.isDark ? const Color(0xFF111827) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor:
+                          UstadTheme.emerald.withValues(alpha: 0.16),
+                      child: Text(
+                        worker.fullName.isNotEmpty ? worker.fullName[0] : 'U',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 20,
+                          color: UstadTheme.emeraldDark,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.isUrdu ? worker.fullNameUr : worker.fullName,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            '${worker.trade.labelEn} · CNIC Verified · ★ ${worker.rating.toStringAsFixed(1)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: UstadTheme.emeraldDark,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: UstadTheme.emerald.withValues(alpha: 0.16),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _StatChip(label: 'Distance', value: '$distKm km'),
+                    const SizedBox(width: 8),
+                    _StatChip(label: 'Arrival', value: '~$eta min'),
+                    const SizedBox(width: 8),
+                    _StatChip(
+                      label: 'Base Rate',
+                      value: formatPkr(worker.startingRatePkr),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  worker.bioEn,
+                  style: const TextStyle(fontSize: 13, height: 1.45),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: UstadTheme.yangoRed,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      _openCompose(
+                        trade: worker.trade,
+                        directWorkerId: worker.id,
+                      );
+                    },
                     child: Text(
-                      worker.fullName.isNotEmpty ? worker.fullName[0] : 'U',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 20,
-                        color: UstadTheme.emeraldDark,
-                      ),
+                      widget.isUrdu
+                          ? 'براہِ راست بلائیں'
+                          : 'Request Directly (${formatPkr(worker.startingRatePkr)}+)',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.isUrdu ? worker.fullNameUr : worker.fullName,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          '${worker.trade.labelEn} · CNIC Verified · ★ ${worker.rating.toStringAsFixed(1)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: UstadTheme.emeraldDark,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  _StatChip(label: 'Distance', value: '$distKm km'),
-                  const SizedBox(width: 8),
-                  _StatChip(label: 'Arrival', value: '~$eta min'),
-                  const SizedBox(width: 8),
-                  _StatChip(
-                    label: 'Base Rate',
-                    value: formatPkr(worker.startingRatePkr),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                worker.bioEn,
-                style: const TextStyle(fontSize: 13, height: 1.45),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: widget.isDark
-                        ? UstadTheme.emerald
-                        : UstadTheme.obsidian,
-                    foregroundColor:
-                        widget.isDark ? UstadTheme.obsidian : Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => PostJobScreen(
-                          initialTrade: worker.trade,
-                          directWorkerId: worker.id,
-                          zoneId: _selectedZoneId,
-                          lat: _centerLat,
-                          lng: _centerLng,
-                        ),
-                      ),
-                    );
-                  },
-                  child: Text(
-                    widget.isUrdu
-                        ? 'براہِ راست بلائیں'
-                        : 'Request Directly (${formatPkr(worker.startingRatePkr)}+)',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  void _openSupportDialog() {
+    final subjectCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    String category = 'safety';
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Dialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Customer Support & SOS',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    decoration: const InputDecoration(
+                      labelText: 'Category',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'safety', child: Text('Safety / SOS')),
+                      DropdownMenuItem(value: 'dispute', child: Text('Service / Job Issue')),
+                      DropdownMenuItem(value: 'payment', child: Text('Pricing Question')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setModalState(() => category = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: subjectCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Subject',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Details',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: UstadTheme.yangoRed,
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: () async {
+                      if (subjectCtrl.text.trim().isEmpty) return;
+                      final res = await CustomerSupabaseService.instance
+                          .submitSupportTicket(
+                        category: category,
+                        subject: subjectCtrl.text,
+                        description: descCtrl.text,
+                      );
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            res.ok
+                                ? 'Support ticket submitted — team notified.'
+                                : (res.error ?? 'Could not submit ticket.'),
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Submit Support Ticket'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _tradeIcon(TradeCategory t) {
+    switch (t) {
+      case TradeCategory.electrician:
+        return Icons.electrical_services_rounded;
+      case TradeCategory.plumber:
+        return Icons.plumbing_rounded;
+      case TradeCategory.acTech:
+        return Icons.ac_unit_rounded;
+      case TradeCategory.carpenter:
+        return Icons.carpenter_rounded;
+      case TradeCategory.sanitary:
+        return Icons.water_drop_rounded;
+      case TradeCategory.painter:
+        return Icons.format_paint_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = _visibleWorkers;
-    final tileUrl = widget.isDark
-        ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    final activeOrOpenJobs = _myJobs
+        .where((j) =>
+            j.status == 'open' ||
+            j.status == 'assigned' ||
+            j.status == 'arriving')
+        .toList();
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          // 1. Edge-to-Edge Live Interactive Map
-          FlutterMap(
+    final mapWidget = _isFlutterTest
+        ? Container(
+            color: const Color(0xFF0F172A),
+            alignment: Alignment.center,
+            child: const Text(
+              'Live Google Map Preview',
+              style: TextStyle(color: Colors.white70),
+            ),
+          )
+        : FlutterMap(
             mapController: _mapController,
             options: MapOptions(
               initialCenter: LatLng(_centerLat, _centerLng),
@@ -249,7 +446,12 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: tileUrl,
+                urlTemplate: widget.isDark
+                    ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+                    : 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                subdomains: widget.isDark
+                    ? const ['a', 'b', 'c', 'd']
+                    : const ['0', '1', '2', '3'],
                 userAgentPackageName: AppConfig.bundleId,
               ),
               MarkerLayer(
@@ -261,13 +463,14 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                     child: Container(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: UstadTheme.emerald.withValues(alpha: 0.25),
-                        border: Border.all(color: UstadTheme.emerald, width: 3),
+                        color: UstadTheme.yangoRed.withValues(alpha: 0.25),
+                        border:
+                            Border.all(color: UstadTheme.yangoRed, width: 3),
                       ),
                       child: const Center(
                         child: CircleAvatar(
                           radius: 6,
-                          backgroundColor: UstadTheme.emeraldDark,
+                          backgroundColor: UstadTheme.yangoRedDark,
                         ),
                       ),
                     ),
@@ -306,322 +509,802 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                 ],
               ),
             ],
-          ),
+          );
 
-          // 2. Floating Translucent Top Glass Header
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: (widget.isDark
-                              ? const Color(0xFF09090B)
-                              : Colors.white)
-                          .withValues(alpha: 0.86),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.16),
+    return Scaffold(
+      key: _scaffoldKey,
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                color: UstadTheme.yangoRed,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Transform(
+                      transform: Matrix4.skewX(-0.14),
+                      child: const Text(
+                        'USTADPLACE',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        const Text(
-                          'UstadPlace',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _zones.isEmpty
-                              ? Text(
-                                  widget.isUrdu ? 'لائیو ریڈار' : 'Live Radar',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12),
-                                )
-                              : DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: _zones.any((z) => z.id == _selectedZoneId)
-                                        ? _selectedZoneId
-                                        : _zones.first.id,
-                                    isDense: true,
-                                    isExpanded: true,
-                                    items: _zones
-                                        .map(
-                                          (z) => DropdownMenuItem(
-                                            value: z.id,
-                                            child: Text(
-                                              widget.isUrdu ? z.nameUr : z.nameEn,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontSize: 12),
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (nextId) {
-                                      if (nextId == null) return;
-                                      final z = _zones.firstWhere((e) => e.id == nextId);
-                                      setState(() {
-                                        _selectedZoneId = z.id;
-                                        _centerLat = z.lat;
-                                        _centerLng = z.lng;
-                                      });
-                                      _mapController.move(
-                                        LatLng(z.lat, z.lng),
-                                        14,
-                                      );
-                                    },
+                    const SizedBox(height: 10),
+                    Text(
+                      _customerProfile?.fullName ??
+                          CustomerSupabaseService.instance.currentUserName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (_customerProfile?.phone.isNotEmpty == true)
+                      Text(
+                        _customerProfile!.phone,
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 12),
+                      ),
+                  ],
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.add_circle_outline_rounded),
+                title: const Text('Book New Technician'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _openCompose();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.history_rounded),
+                title: Text('My Repairs & Bids (${_myJobs.length})'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _openMyJobsDialog();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.support_agent_rounded),
+                title: const Text('Safety & Support Ticket'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _openSupportDialog();
+                },
+              ),
+              const Divider(),
+              SwitchListTile(
+                title: const Text('Urdu Interface (اردو)'),
+                value: widget.isUrdu,
+                onChanged: (_) => widget.onToggleLanguage(),
+              ),
+              SwitchListTile(
+                title: const Text('Dark Mode'),
+                value: widget.isDark,
+                onChanged: (_) => widget.onToggleTheme(),
+              ),
+              const Spacer(),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.logout_rounded, color: UstadTheme.crimson),
+                title: const Text(
+                  'Sign Out',
+                  style: TextStyle(
+                      color: UstadTheme.crimson, fontWeight: FontWeight.w700),
+                ),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await CustomerSupabaseService.instance.signOut();
+                  widget.onSignedOut?.call();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      body: Stack(
+        children: [
+          // Background Layer: Yango Red Hero Header OR Full Interactive Google Map
+          if (_showMapExpanded)
+            Positioned.fill(child: mapWidget)
+          else
+            Positioned.fill(
+              child: Container(
+                color: UstadTheme.yangoRed,
+                child: SafeArea(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Top Bar: YANGO LITE-style bold italic USTADPLACE + menu
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Transform(
+                              transform: Matrix4.skewX(-0.14),
+                              child: const Text(
+                                'USTADPLACE',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -0.9,
+                                ),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                if (activeOrOpenJobs.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ActionChip(
+                                      backgroundColor: Colors.white,
+                                      label: Text(
+                                        '${activeOrOpenJobs.length} Active',
+                                        style: const TextStyle(
+                                          color: UstadTheme.yangoRed,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      onPressed: _openMyJobsDialog,
+                                    ),
+                                  ),
+                                IconButton(
+                                  onPressed: () => setState(
+                                      () => _showMapExpanded = true),
+                                  icon: const Icon(
+                                    Icons.map_outlined,
+                                    color: Colors.white,
+                                  ),
+                                  tooltip: 'Open Live Map',
+                                ),
+                                IconButton(
+                                  onPressed: () =>
+                                      _scaffoldKey.currentState?.openDrawer(),
+                                  icon: const Icon(
+                                    Icons.menu_rounded,
+                                    color: Colors.white,
+                                    size: 28,
                                   ),
                                 ),
-                        ),
-                        IconButton(
-                          onPressed: _lockLiveGps,
-                          icon: const Icon(
-                            Icons.my_location_rounded,
-                            color: UstadTheme.emeraldDark,
-                            size: 20,
-                          ),
-                          tooltip: 'Use GPS',
-                        ),
-                        IconButton(
-                          onPressed: widget.onToggleLanguage,
-                          icon: Text(
-                            widget.isUrdu ? 'EN' : 'اردو',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
+                              ],
                             ),
-                          ),
+                          ],
                         ),
-                        IconButton(
-                          onPressed: widget.onToggleTheme,
-                          icon: Icon(
-                            widget.isDark
-                                ? Icons.light_mode_rounded
-                                : Icons.dark_mode_rounded,
-                            size: 19,
-                          ),
+                      ),
+                      // Expressive Headline ("Finding your location 🌍" -> sector)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _currentLocationHeadline(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 32,
+                                fontWeight: FontWeight.w900,
+                                height: 1.08,
+                                letterSpacing: -0.8,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (_zones.isNotEmpty)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
+                                        dropdownColor: UstadTheme.yangoRedDark,
+                                        iconEnabledColor: Colors.white,
+                                        value: _zones.any(
+                                                (z) => z.id == _selectedZoneId)
+                                            ? _selectedZoneId
+                                            : _zones.first.id,
+                                        isDense: true,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                        ),
+                                        items: _zones
+                                            .map(
+                                              (z) => DropdownMenuItem(
+                                                value: z.id,
+                                                child: Text(widget.isUrdu
+                                                    ? z.nameUr
+                                                    : z.nameEn),
+                                              ),
+                                            )
+                                            .toList(),
+                                        onChanged: (nextId) {
+                                          if (nextId == null) return;
+                                          final z = _zones.firstWhere(
+                                              (e) => e.id == nextId);
+                                          setState(() {
+                                            _selectedZoneId = z.id;
+                                            _centerLat = z.lat;
+                                            _centerLng = z.lng;
+                                            _gpsLocked = false;
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                ActionChip(
+                                  backgroundColor:
+                                      Colors.white.withValues(alpha: 0.2),
+                                  side: BorderSide.none,
+                                  avatar: const Icon(
+                                    Icons.my_location_rounded,
+                                    color: Colors.white,
+                                    size: 16,
+                                  ),
+                                  label: const Text(
+                                    'Use GPS',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                  onPressed: _lockLiveGps,
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ),
 
-          // 3. Yango-Style Draggable Bottom Sheet (0.38 / 0.72 / 0.94)
+          if (_showMapExpanded)
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    FloatingActionButton.small(
+                      heroTag: 'cust_map_back',
+                      backgroundColor: Colors.white,
+                      foregroundColor: UstadTheme.obsidian,
+                      onPressed: () =>
+                          setState(() => _showMapExpanded = false),
+                      child: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    FloatingActionButton.small(
+                      heroTag: 'cust_gps_btn',
+                      backgroundColor: Colors.white,
+                      foregroundColor: UstadTheme.yangoRed,
+                      onPressed: _lockLiveGps,
+                      child: const Icon(Icons.my_location_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // Rounded White Draggable Sheet (Yango Lite Style)
           DraggableScrollableSheet(
-            initialChildSize: 0.38,
+            initialChildSize: _showMapExpanded ? 0.36 : 0.62,
             minChildSize: 0.30,
             maxChildSize: 0.92,
             snap: true,
-            snapSizes: const [0.38, 0.72, 0.92],
+            snapSizes: const [0.36, 0.62, 0.92],
             builder: (ctx, scrollController) {
               return Container(
                 decoration: BoxDecoration(
                   color: widget.isDark ? const Color(0xFF0D111A) : Colors.white,
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(32),
+                    top: Radius.circular(30),
                   ),
                   boxShadow: const [
                     BoxShadow(color: Colors.black26, blurRadius: 24),
                   ],
                 ),
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(10),
+                child: RefreshIndicator(
+                  onRefresh: _loadData,
+                  child: ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 44,
+                          height: 4.5,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.withValues(alpha: 0.38),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
+                      const SizedBox(height: 14),
 
-                    // Voice Orb Hold-to-Speak Primary CTA
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => PostJobScreen(
-                              initialTrade: _selectedTrade ?? TradeCategory.plumber,
-                              zoneId: _selectedZoneId,
-                              lat: _centerLat,
-                              lng: _centerLng,
-                              autoStartVoice: true,
+                      if (_customerProfile?.isBlocked == true) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(18),
+                            border:
+                                Border.all(color: const Color(0xFFFCA5A5)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.block_rounded,
+                                  color: UstadTheme.crimson),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _customerProfile?.blockedReason?.isNotEmpty ==
+                                          true
+                                      ? 'Account restricted: ${_customerProfile!.blockedReason}'
+                                      : 'Your account is restricted from posting new jobs.',
+                                  style: const TextStyle(
+                                    color: UstadTheme.crimson,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      // Yango Search / Destination Bar -> Describe Repair
+                      InkWell(
+                        onTap: () => _openCompose(autoVoice: false),
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 15),
+                          decoration: BoxDecoration(
+                            color: widget.isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFF3F4F6),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.search_rounded,
+                                color: UstadTheme.yangoRed,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  widget.isUrdu
+                                      ? 'کون سا کام کروانا ہے؟ یہاں لکھیں'
+                                      : 'What needs fixing? Describe or speak',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: widget.isDark
+                                        ? Colors.white70
+                                        : Colors.grey.shade700,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: UstadTheme.yangoRed,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: const Text(
+                                  'Book Now',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Voice Orb Hold-to-Speak Primary CTA
+                      GestureDetector(
+                        onTap: () => _openCompose(autoVoice: true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 13,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                UstadTheme.emeraldDark,
+                                UstadTheme.emerald
+                              ],
                             ),
+                            borderRadius: BorderRadius.circular(22),
                           ),
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [UstadTheme.emeraldDark, UstadTheme.emerald],
-                          ),
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: const BoxDecoration(
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: const BoxDecoration(
+                                  color: UstadTheme.obsidian,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.mic_rounded,
+                                  color: UstadTheme.emerald,
+                                ),
+                              )
+                                  .animate(
+                                      onPlay: (c) => c.repeat(reverse: true))
+                                  .scaleXY(
+                                      begin: 1.0, end: 1.08, duration: 900.ms),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      widget.isUrdu
+                                          ? 'بول کر بتائیں · فوری پوسٹ'
+                                          : 'Hold to Speak / بول کر بتائیں',
+                                      style: const TextStyle(
+                                        color: UstadTheme.obsidian,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14.5,
+                                      ),
+                                    ),
+                                    const Text(
+                                      '15s Urdu Voice → AI PKR Estimate & Live Bids',
+                                      style: TextStyle(
+                                        color: UstadTheme.obsidian,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.arrow_forward_rounded,
                                 color: UstadTheme.obsidian,
-                                shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                Icons.mic_rounded,
-                                color: UstadTheme.emerald,
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Active / Open Jobs Strip (if customer has jobs)
+                      if (activeOrOpenJobs.isNotEmpty) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Your Active Requests',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 14),
+                            ),
+                            TextButton(
+                              onPressed: _openMyJobsDialog,
+                              child: const Text('View All →'),
+                            ),
+                          ],
+                        ),
+                        for (final job in activeOrOpenJobs.take(2))
+                          Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: ListTile(
+                              onTap: () {
+                                if (job.status == 'open') {
+                                  Navigator.of(context)
+                                      .push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              LiveBiddingScreen(job: job),
+                                        ),
+                                      )
+                                      .then((_) => _loadData());
+                                } else if (job.assignedWorkerId != null) {
+                                  Navigator.of(context)
+                                      .push(
+                                        MaterialPageRoute(
+                                          builder: (_) => ActiveJobScreen(
+                                            jobId: job.id,
+                                            workerId: job.assignedWorkerId!,
+                                            agreedPkr:
+                                                job.offerPricePkr ?? 1000,
+                                            startPin: job.startPin ?? '----',
+                                          ),
+                                        ),
+                                      )
+                                      .then((_) => _loadData());
+                                }
+                              },
+                              leading: CircleAvatar(
+                                backgroundColor: UstadTheme.yangoRed
+                                    .withValues(alpha: 0.12),
+                                child: Icon(
+                                  _tradeIcon(job.trade),
+                                  color: UstadTheme.yangoRed,
+                                ),
                               ),
-                            )
-                                .animate(onPlay: (c) => c.repeat(reverse: true))
-                                .scaleXY(begin: 1.0, end: 1.08, duration: 900.ms),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.isUrdu
-                                        ? 'بول کر بتائیں · فوری پوسٹ'
-                                        : 'Hold to Speak / بول کر بتائیں',
-                                    style: const TextStyle(
-                                      color: UstadTheme.obsidian,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  const Text(
-                                    '15s Urdu Voice → AI PKR Estimate & Live Bids',
-                                    style: TextStyle(
-                                      color: UstadTheme.obsidian,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
+                              title: Text(
+                                job.titleEn,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800),
+                              ),
+                              subtitle: Text(
+                                '${job.trade.labelEn} · ${job.status.toUpperCase()} · ${formatPkr(job.offerPricePkr)}',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                      ],
+
+                      // Trade Quick-Pick Row
+                      SizedBox(
+                        height: 40,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                    'All (${_workers.where((w) => w.isOnline && !w.isBusy).length})'),
+                                selected: _selectedTrade == null,
+                                onSelected: (_) =>
+                                    setState(() => _selectedTrade = null),
                               ),
                             ),
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              color: UstadTheme.obsidian,
+                            ...TradeCategory.values.map(
+                              (t) => Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: Text(
+                                      widget.isUrdu ? t.labelUr : t.labelEn),
+                                  selected: _selectedTrade == t,
+                                  onSelected: (_) =>
+                                      setState(() => _selectedTrade = t),
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
+                      const SizedBox(height: 14),
 
-                    // Horizontal 6-Trade Chips
-                    SizedBox(
-                      height: 40,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text('All (${_workers.where((w) => w.isOnline && !w.isBusy).length})'),
-                              selected: _selectedTrade == null,
-                              onSelected: (_) => setState(() => _selectedTrade = null),
+                          Text(
+                            widget.isUrdu
+                                ? 'قریبی تصدیق شدہ استاد (${visible.length})'
+                                : 'Nearby Verified Technicians (${visible.length})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
                             ),
                           ),
-                          ...TradeCategory.values.map(
-                            (t) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(widget.isUrdu ? t.labelUr : t.labelEn),
-                                selected: _selectedTrade == t,
-                                onSelected: (_) => setState(() => _selectedTrade = t),
-                              ),
+                          TextButton.icon(
+                            onPressed: () => setState(
+                                () => _showMapExpanded = !_showMapExpanded),
+                            icon: Icon(
+                              _showMapExpanded
+                                  ? Icons.view_agenda_outlined
+                                  : Icons.map_outlined,
+                              size: 16,
                             ),
+                            label: Text(
+                                _showMapExpanded ? 'Show Home' : 'Google Map'),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 6),
 
-                    Text(
-                      widget.isUrdu
-                          ? 'قریبی تصدیق شدہ استاد (${visible.length})'
-                          : 'Nearby Verified Technicians (${visible.length})',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    if (_loading)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (visible.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          'No online technicians match this trade right now.',
-                          textAlign: TextAlign.center,
-                        ),
-                      )
-                    else
-                      ...visible.map((w) {
-                        final km = haversineKm(_centerLat, _centerLng, w.lat, w.lng);
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
+                      if (_loading)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (visible.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            children: [
+                              const Text(
+                                'No online technicians match this trade right now — post a request and nearby verified Ustads will bid.',
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton(
+                                onPressed: () => _openCompose(),
+                                child: const Text('Post Request Anyway'),
+                              ),
+                            ],
                           ),
-                          child: ListTile(
-                            onTap: () => _openWorkerInspector(w),
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  UstadTheme.emerald.withValues(alpha: 0.16),
-                              child: const Icon(
-                                Icons.verified_user_rounded,
-                                color: UstadTheme.emeraldDark,
+                        )
+                      else
+                        ...visible.map((w) {
+                          final km = haversineKm(
+                              _centerLat, _centerLng, w.lat, w.lng);
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: ListTile(
+                              onTap: () => _openWorkerInspector(w),
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    UstadTheme.emerald.withValues(alpha: 0.16),
+                                child: Icon(
+                                  _tradeIcon(w.trade),
+                                  color: UstadTheme.emeraldDark,
+                                ),
+                              ),
+                              title: Text(
+                                widget.isUrdu ? w.fullNameUr : w.fullName,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800),
+                              ),
+                              subtitle: Text(
+                                '${w.trade.labelEn} · ★ ${w.rating.toStringAsFixed(1)} · ${formatPkr(w.startingRatePkr)}+',
+                              ),
+                              trailing: Text(
+                                '$km km',
+                                style: const TextStyle(
+                                  color: UstadTheme.emeraldDark,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
-                            title: Text(
-                              widget.isUrdu ? w.fullNameUr : w.fullName,
-                              style: const TextStyle(fontWeight: FontWeight.w800),
-                            ),
-                            subtitle: Text(
-                              '${w.trade.labelEn} · ★ ${w.rating.toStringAsFixed(1)} · ${formatPkr(w.startingRatePkr)}+',
-                            ),
-                            trailing: Text(
-                              '$km km',
-                              style: const TextStyle(
-                                color: UstadTheme.emeraldDark,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-                  ],
+                          );
+                        }),
+                    ],
+                  ),
                 ),
               );
             },
           ),
         ],
+      ),
+    );
+  }
+
+  void _openMyJobsDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460, maxHeight: 520),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 12, 6),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'My Repairs & Bookings',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              if (_myJobs.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(28),
+                  child: Text('You have not posted any repair requests yet.'),
+                )
+              else
+                Flexible(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(14),
+                    itemCount: _myJobs.length,
+                    itemBuilder: (_, i) {
+                      final job = _myJobs[i];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: ListTile(
+                          title: Text(
+                            job.titleEn,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Text(
+                            '${job.trade.labelEn} · ${job.status.toUpperCase()} · ${formatPkr(job.offerPricePkr)}',
+                          ),
+                          trailing: job.status == 'open'
+                              ? TextButton(
+                                  onPressed: () {
+                                    Navigator.of(ctx).pop();
+                                    Navigator.of(context)
+                                        .push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                LiveBiddingScreen(job: job),
+                                          ),
+                                        )
+                                        .then((_) => _loadData());
+                                  },
+                                  child: const Text('View Bids'),
+                                )
+                              : (job.assignedWorkerId != null &&
+                                      (job.status == 'assigned' ||
+                                          job.status == 'arriving'))
+                                  ? TextButton(
+                                      onPressed: () {
+                                        Navigator.of(ctx).pop();
+                                        Navigator.of(context)
+                                            .push(
+                                              MaterialPageRoute(
+                                                builder: (_) => ActiveJobScreen(
+                                                  jobId: job.id,
+                                                  workerId:
+                                                      job.assignedWorkerId!,
+                                                  agreedPkr:
+                                                      job.offerPricePkr ?? 1000,
+                                                  startPin:
+                                                      job.startPin ?? '----',
+                                                ),
+                                              ),
+                                            )
+                                            .then((_) => _loadData());
+                                      },
+                                      child: const Text('Open'),
+                                    )
+                                  : null,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

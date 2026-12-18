@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'screens/customer_auth_screen.dart';
 import 'screens/radar_home_screen.dart';
 import 'services/push_service.dart';
 import 'services/supabase_service.dart';
@@ -24,6 +25,7 @@ class _UstadPlaceCustomerAppState extends State<UstadPlaceCustomerApp> {
 
   @override
   Widget build(BuildContext context) {
+    final svc = CustomerSupabaseService.instance;
     return MaterialApp(
       title: 'UstadPlace',
       debugShowCheckedModeBanner: false,
@@ -32,11 +34,21 @@ class _UstadPlaceCustomerAppState extends State<UstadPlaceCustomerApp> {
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
       home: Directionality(
         textDirection: _isUrdu ? TextDirection.rtl : TextDirection.ltr,
-        child: RadarHomeScreen(
-          isUrdu: _isUrdu,
-          isDark: _isDark,
-          onToggleLanguage: () => setState(() => _isUrdu = !_isUrdu),
-          onToggleTheme: () => setState(() => _isDark = !_isDark),
+        child: CustomerYangoIntroGate(
+          child: svc.hasActiveSession
+              ? RadarHomeScreen(
+                  isUrdu: _isUrdu,
+                  isDark: _isDark,
+                  onToggleLanguage: () => setState(() => _isUrdu = !_isUrdu),
+                  onToggleTheme: () => setState(() => _isDark = !_isDark),
+                  onSignedOut: () => setState(() {}),
+                )
+              : CustomerAuthScreen(
+                  onAuthenticated: () async {
+                    await CustomerPushService.instance.initializeAndRegister();
+                    if (mounted) setState(() {});
+                  },
+                ),
         ),
       ),
     );

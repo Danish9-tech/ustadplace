@@ -94,7 +94,32 @@ class _ProShellScreenState extends State<ProShellScreen> {
 
   List<ProDiagnosticIssue> _buildIssues(ProWorkerProfile w) {
     final items = <ProDiagnosticIssue>[];
-    if (w.kycStatus != 'verified') {
+    if (w.isSuspended) {
+      items.add(
+        ProDiagnosticIssue(
+          id: 'suspended',
+          titleEn: 'Account Suspended by Operations',
+          titleUr: 'اکاؤنٹ عارضی طور پر معطل ہے',
+          detailEn: w.suspensionReason?.isNotEmpty == true
+              ? w.suspensionReason!
+              : 'Contact UstadPlace Support to review your account.',
+          detailUr: 'اکاؤنٹ بحال کرنے کے لیے سپورٹ سے رابطہ کریں۔',
+          blocking: true,
+        ),
+      );
+    }
+    if (w.kycStatus == 'rejected') {
+      items.add(
+        const ProDiagnosticIssue(
+          id: 'kyc',
+          titleEn: 'KYC Rejected — Re-upload CNIC & Selfie',
+          titleUr: 'شناختی کارڈ کی تصدیق مسترد — دوبارہ اپلوڈ کریں',
+          detailEn: 'Tap to re-submit clear CNIC front/back and selfie.',
+          detailUr: 'واضح تصویر دوبارہ اپلوڈ کریں۔',
+          blocking: true,
+        ),
+      );
+    } else if (w.kycStatus != 'verified') {
       items.add(
         const ProDiagnosticIssue(
           id: 'kyc',
@@ -114,17 +139,6 @@ class _ProShellScreenState extends State<ProShellScreen> {
           titleUr: 'زیرو کمیشن پاس ختم ہو گیا ہے',
           detailEn: 'Renew Rs. 499 (7d) or Rs. 1,499 (30d) to stay featured.',
           detailUr: 'زیرو کمیشن جاری رکھنے کے لیے پاس رینیو کریں۔',
-        ),
-      );
-    }
-    if (!w.isOnline) {
-      items.add(
-        const ProDiagnosticIssue(
-          id: 'duty',
-          titleEn: 'Duty Switch is Offline',
-          titleUr: 'ڈیوٹی اسٹیٹس آف لائن ہے',
-          detailEn: 'Tap bottom-left Active ON to appear on homeowner radar.',
-          detailUr: 'کسٹمر ریڈار پر آنے کے لیے Active ON کریں۔',
         ),
       );
     }
@@ -224,26 +238,36 @@ class _ProShellScreenState extends State<ProShellScreen> {
     int etaMins = 15;
     final noteCtrl = TextEditingController();
 
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            18,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.isUrdu ? job.titleUr : job.titleEn,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 6),
+        builder: (ctx, setSheetState) => Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.isUrdu ? job.titleUr : job.titleEn,
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
               Text(
                 '${job.customerName} · ${zoneLabel(job.neighborhoodId, widget.isUrdu)}',
                 style: const TextStyle(fontSize: 12, color: ProTheme.inkMuted),
@@ -328,7 +352,9 @@ class _ProShellScreenState extends State<ProShellScreen> {
                   ),
                 ),
               ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/admin_config.dart';
 import '../models/admin_models.dart';
@@ -85,6 +87,13 @@ class AdminSupabaseService extends ChangeNotifier {
   List<AdminAuditItem> auditLogs = [];
   List<AdminAuditItem> liveActivity = [];
   AdminPlatformSettings platformSettings = AdminPlatformSettings.defaults();
+  final Map<String, bool> _persistedWorkerOnline = {};
+  bool _cacheLoaded = false;
+  String? latestDutyBanner;
+
+  void clearDutyBanner() {
+    latestDutyBanner = null;
+  }
 
   List<AdminUserAccount> get customers =>
       userAccounts.where((u) => u.role == 'customer').toList();
@@ -106,6 +115,7 @@ class AdminSupabaseService extends ChangeNotifier {
       anonKey: AdminConfig.supabaseAnonKey,
     );
     _initialized = true;
+    await _loadDutyCache();
     if (hasAdminSession) {
       await refreshSnapshot();
       subscribeRealtime();
@@ -430,6 +440,65 @@ class AdminSupabaseService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _loadDutyCache() async {
+    if (_cacheLoaded) return;
+    _cacheLoaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final onlineRaw = prefs.getString('admin_worker_online_cache_v1');
+      if (onlineRaw != null && onlineRaw.isNotEmpty) {
+        final decoded = jsonDecode(onlineRaw) as Map<String, dynamic>;
+        for (final entry in decoded.entries) {
+          _persistedWorkerOnline[entry.key] = entry.value == true;
+        }
+      }
+      final eventsRaw = prefs.getString('admin_live_activity_v1');
+      if (eventsRaw != null && eventsRaw.isNotEmpty) {
+        final list = jsonDecode(eventsRaw) as List<dynamic>;
+        liveActivity = list
+            .whereType<Map<String, dynamic>>()
+            .map(
+              (m) => AdminAuditItem(
+                id: (m['id'] ?? '').toString(),
+                actorName: (m['actorName'] ?? 'System').toString(),
+                action: (m['action'] ?? 'worker_online').toString(),
+                targetType: (m['targetType'] ?? 'ustad-pro').toString(),
+                targetId: (m['targetId'] ?? '').toString(),
+                reason: (m['reason'] ?? '').toString(),
+                detail: (m['detail'] ?? '').toString(),
+                createdAt: DateTime.tryParse((m['createdAt'] ?? '').toString()) ??
+                    DateTime.now(),
+              ),
+            )
+            .toList();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveDutyCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'admin_worker_online_cache_v1',
+        jsonEncode(_persistedWorkerOnline),
+      );
+      final serialized = liveActivity
+          .take(40)
+          .map((e) => {
+                'id': e.id,
+                'actorName': e.actorName,
+                'action': e.action,
+                'targetType': e.targetType,
+                'targetId': e.targetId,
+                'reason': e.reason,
+                'detail': e.detail,
+                'createdAt': e.createdAt.toIso8601String(),
+              })
+          .toList();
+      await prefs.setString('admin_live_activity_v1', jsonEncode(serialized));
+    } catch (_) {}
+  }
+
   void _recordLiveActivityTransitions({
     required Map<String, AdminWorker> prevWorkersById,
     required Map<String, AdminJob> prevJobsById,
@@ -439,27 +508,53 @@ class AdminSupabaseService extends ChangeNotifier {
     final now = DateTime.now();
     final events = <AdminAuditItem>[];
 
-    if (prevWorkersById.isEmpty && liveActivity.isEmpty) {
-      final sortedWorkers = [...workers]..sort((a, b) =>
-          (b.updatedAt ?? DateTime(2020)).compareTo(a.updatedAt ?? DateTime(2020)));
-      for (final w in sortedWorkers.take(8)) {
-        events.add(AdminAuditItem(
-          id: 'duty-init-${w.id}',
-          actorName: w.fullName,
-          action: w.isOnline ? 'worker_online' : 'worker_offline',
-          targetType: 'ustad-pro',
-          targetId: w.neighborhoodId,
-          reason: w.isOnline ? 'Active on duty radar' : 'Duty off / paused',
-          detail: '${AdminConfig.tradeLabel(w.trade)} • ${w.phone}',
-          createdAt: w.updatedAt ?? now,
-        ));
+    if (prevWorkersById.isEmpty) {
+      // Compare first snapshot after reload against persisted worker duty states
+      for (final w in workers) {
+        if (_persistedWorkerOnline.containsKey(w.id) &&
+            _persistedWorkerOnline[w.id] != w.isOnline) {
+          events.add(AdminAuditItem(
+            id: 'duty-${w.id}-${now.millisecondsSinceEpoch}',
+            actorName: w.fullName,
+            action: w.isOnline ? 'worker_went_online' : 'worker_went_offline',
+            targetType: 'ustad-pro',
+            targetId: w.neighborhoodId,
+            reason: w.isOnline
+                ? 'Switched ON in UstadPlace Pro'
+                : 'Switched OFF in UstadPlace Pro',
+            detail: '${AdminConfig.tradeLabel(w.trade)} • ${w.phone}',
+            createdAt: w.updatedAt ?? now,
+          ));
+        }
+        _persistedWorkerOnline[w.id] = w.isOnline;
       }
-      liveActivity = events;
+
+      if (liveActivity.isEmpty && events.isEmpty) {
+        final sortedWorkers = [...workers]..sort((a, b) =>
+            (b.updatedAt ?? DateTime(2020)).compareTo(a.updatedAt ?? DateTime(2020)));
+        for (final w in sortedWorkers.take(8)) {
+          events.add(AdminAuditItem(
+            id: 'duty-init-${w.id}',
+            actorName: w.fullName,
+            action: w.isOnline ? 'worker_online' : 'worker_offline',
+            targetType: 'ustad-pro',
+            targetId: w.neighborhoodId,
+            reason: w.isOnline ? 'Active on duty radar' : 'Duty off / paused',
+            detail: '${AdminConfig.tradeLabel(w.trade)} • ${w.phone}',
+            createdAt: w.updatedAt ?? now,
+          ));
+        }
+      }
+      if (events.isNotEmpty) {
+        liveActivity = [...events, ...liveActivity].take(40).toList();
+      }
+      _saveDutyCache();
       return;
     }
 
     for (final w in workers) {
       final prev = prevWorkersById[w.id];
+      _persistedWorkerOnline[w.id] = w.isOnline;
       if (prev == null) continue;
       if (prev.isOnline != w.isOnline) {
         events.add(AdminAuditItem(
@@ -468,10 +563,15 @@ class AdminSupabaseService extends ChangeNotifier {
           action: w.isOnline ? 'worker_went_online' : 'worker_went_offline',
           targetType: 'ustad-pro',
           targetId: w.neighborhoodId,
-          reason: w.isOnline ? 'Switched ON in UstadPlace Pro' : 'Switched OFF in UstadPlace Pro',
+          reason: w.isOnline
+              ? 'Switched ON in UstadPlace Pro'
+              : 'Switched OFF in UstadPlace Pro',
           detail: '${AdminConfig.tradeLabel(w.trade)} • ${w.phone}',
           createdAt: w.updatedAt ?? now,
         ));
+        latestDutyBanner = w.isOnline
+            ? '${w.fullName} went ONLINE (${w.neighborhoodId})'
+            : '${w.fullName} went OFFLINE (${w.neighborhoodId})';
       }
     }
 
@@ -534,6 +634,7 @@ class AdminSupabaseService extends ChangeNotifier {
 
     if (events.isNotEmpty) {
       liveActivity = [...events, ...liveActivity].take(40).toList();
+      _saveDutyCache();
     }
   }
 
@@ -732,7 +833,7 @@ class AdminSupabaseService extends ChangeNotifier {
   void subscribeRealtime() {
     if (_demoMode || _client == null) return;
     _pollTimer ??= Timer.periodic(
-      const Duration(seconds: 8),
+      const Duration(seconds: 4),
       (_) => refreshSnapshot(silent: true),
     );
     if (_channel != null) return;

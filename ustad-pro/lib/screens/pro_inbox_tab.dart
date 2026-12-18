@@ -48,26 +48,36 @@ class ProInboxTab extends StatelessWidget {
     final descCtrl = TextEditingController();
     String category = 'payment';
 
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'UstadPlace Pro Support',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 12),
+        builder: (ctx, setSheetState) => Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'UstadPlace Pro Support',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 initialValue: category,
                 decoration: const InputDecoration(
@@ -135,7 +145,9 @@ class ProInboxTab extends StatelessWidget {
                 icon: const Icon(Icons.chat_rounded, color: ProTheme.emeraldDark),
                 label: const Text('Chat on WhatsApp Support'),
               ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -241,14 +253,28 @@ class ProInboxTab extends StatelessWidget {
               ),
               const Divider(height: 1, indent: 68),
               _InboxRow(
-                icon: Icons.warning_amber_rounded,
-                circleColor: issues.isEmpty ? ProTheme.emeraldDark : ProTheme.crimson,
+                icon: issues.isEmpty
+                    ? Icons.verified_user_rounded
+                    : Icons.warning_amber_rounded,
+                circleColor:
+                    issues.isEmpty ? ProTheme.emeraldDark : ProTheme.crimson,
                 title: isUrdu ? 'اکاؤنٹ انتباہات' : 'Warnings & KYC Checks',
                 subtitle: issues.isEmpty
-                    ? 'All checks clear — ready for orders'
+                    ? 'KYC Verified & Account Clear — ready for orders'
                     : '${issues.length} item(s) need attention',
                 badgeCount: issues.length,
-                onTap: onOpenKyc,
+                onTap: () {
+                  if (issues.isEmpty) {
+                    _openStoryDialog(
+                      context,
+                      title: 'KYC Verified & All Checks Clear',
+                      body:
+                          'Your CNIC & Live Selfie KYC is approved (${worker.kycStatus}) and your account has no warnings. Toggle the bottom-left DUTY pill whenever you are ready to go online.',
+                    );
+                  } else {
+                    onOpenKyc();
+                  }
+                },
               ),
             ],
           ),

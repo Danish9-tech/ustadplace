@@ -1087,6 +1087,7 @@ class AdminAuditLogTab extends StatefulWidget {
 
 class _AdminAuditLogTabState extends State<AdminAuditLogTab> {
   String _search = '';
+  int _sourceFilter = 0; // 0=All, 1=Admin Audit, 2=Pro Duty & Field Sync
 
   @override
   void initState() {
@@ -1106,7 +1107,12 @@ class _AdminAuditLogTabState extends State<AdminAuditLogTab> {
   Widget build(BuildContext context) {
     final svc = AdminSupabaseService.instance;
     final q = _search.trim().toLowerCase();
-    final filtered = svc.auditLogs.where((log) {
+    final combined = <AdminAuditItem>[
+      if (_sourceFilter == 0 || _sourceFilter == 1) ...svc.auditLogs,
+      if (_sourceFilter == 0 || _sourceFilter == 2) ...svc.liveActivity,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    final filtered = combined.where((log) {
       if (q.isEmpty) return true;
       return log.action.toLowerCase().contains(q) ||
           log.targetType.toLowerCase().contains(q) ||
@@ -1125,10 +1131,10 @@ class _AdminAuditLogTabState extends State<AdminAuditLogTab> {
         ...banners,
         if (banners.isNotEmpty) const SizedBox(height: 12),
         _TabSectionHeader(
-          eyebrow: 'SYSTEM · IMMUTABLE TRAIL',
+          eyebrow: 'SYSTEM · IMMUTABLE TRAIL & LIVE TELEMETRY',
           title: 'Admin Audit Log',
           subtitle:
-              'Every approval, suspension, pass adjustment, and override (${svc.auditLogs.length} loaded)',
+              'Admin actions (${svc.auditLogs.length}) + live UstadPro Online/Offline sync (${svc.liveActivity.length})',
           trailing: OutlinedButton.icon(
             onPressed: filtered.isEmpty
                 ? null
@@ -1154,6 +1160,28 @@ class _AdminAuditLogTabState extends State<AdminAuditLogTab> {
             icon: const Icon(Icons.download_outlined, size: 16),
             label: const Text('Export CSV'),
           ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: Text('All Activity (${svc.auditLogs.length + svc.liveActivity.length})'),
+              selected: _sourceFilter == 0,
+              onSelected: (_) => setState(() => _sourceFilter = 0),
+            ),
+            ChoiceChip(
+              label: Text('Admin Audit (${svc.auditLogs.length})'),
+              selected: _sourceFilter == 1,
+              onSelected: (_) => setState(() => _sourceFilter = 1),
+            ),
+            ChoiceChip(
+              label: Text('Pro Duty & Live Sync (${svc.liveActivity.length})'),
+              selected: _sourceFilter == 2,
+              onSelected: (_) => setState(() => _sourceFilter = 2),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         TextField(

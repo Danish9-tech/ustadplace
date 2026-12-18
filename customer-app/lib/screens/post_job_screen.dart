@@ -144,9 +144,30 @@ class _PostJobScreenState extends State<PostJobScreen> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sign in with phone first to broadcast live jobs.')),
+          const SnackBar(
+              content: Text('Please sign in first to broadcast live jobs.')),
         );
       }
+    } on CustomerBlockedException catch (e) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Account Restricted'),
+          content: Text(e.reason),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not broadcast request: $e')),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

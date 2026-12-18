@@ -61,27 +61,36 @@ class _ProProfileTabState extends State<ProProfileTab> {
     String trade = widget.worker.trade;
     String zoneId = widget.worker.neighborhoodId;
 
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Edit Trade, Rate & Bio',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 12),
+        builder: (ctx, setSheetState) => Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Edit Trade, Rate & Bio',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                 TextField(
                   controller: nameCtrl,
                   decoration: const InputDecoration(
@@ -199,6 +208,7 @@ class _ProProfileTabState extends State<ProProfileTab> {
                 ),
               ],
             ),
+            ),
           ),
         ),
       ),
@@ -206,40 +216,119 @@ class _ProProfileTabState extends State<ProProfileTab> {
   }
 
   void _openDiagnosticsSheet() {
-    showModalBottomSheet<void>(
+    final w = widget.worker;
+    showDialog<void>(
       context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Troubleshooting & Readiness',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 12),
-            if (widget.issues.isEmpty)
-              const ListTile(
-                leading: Icon(Icons.check_circle_rounded, color: ProTheme.emeraldDark),
-                title: Text('All systems green!'),
-                subtitle: Text('KYC, GPS, Notifications & Pro Pass are active.'),
-              )
-            else
-              ...widget.issues.map(
-                (i) => ListTile(
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Troubleshooting & Readiness',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
                   leading: Icon(
-                    i.blocking ? Icons.error_rounded : Icons.info_rounded,
-                    color: i.blocking ? ProTheme.crimson : ProTheme.amber,
+                    w.kycStatus == 'verified'
+                        ? Icons.verified_user_rounded
+                        : Icons.pending_actions_rounded,
+                    color: w.kycStatus == 'verified'
+                        ? ProTheme.emeraldDark
+                        : ProTheme.amber,
                   ),
                   title: Text(
-                    widget.isUrdu ? i.titleUr : i.titleEn,
+                    w.kycStatus == 'verified'
+                        ? 'CNIC & Photo KYC Verified'
+                        : 'CNIC KYC: ${w.kycStatus.toUpperCase()}',
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  subtitle: Text(widget.isUrdu ? i.detailUr : i.detailEn),
+                  subtitle: Text(
+                    w.kycStatus == 'verified'
+                        ? 'Approved by UstadPlace Operations.'
+                        : 'Complete Photo Check (CNIC & Selfie) to unlock dispatch.',
+                  ),
                 ),
-              ),
-          ],
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    w.passDaysLeft > 0
+                        ? Icons.card_membership_rounded
+                        : Icons.warning_amber_rounded,
+                    color: w.passDaysLeft > 0
+                        ? ProTheme.emeraldDark
+                        : ProTheme.amber,
+                  ),
+                  title: Text(
+                    w.passDaysLeft > 0
+                        ? 'Zero-Commission Pass Active (${w.passDaysLeft}d)'
+                        : 'Zero-Commission Pass Expired',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    w.passDaysLeft > 0
+                        ? '0% platform fee active on all jobs.'
+                        : 'Activate Rs. 499 (7d) or Rs. 1,499 (30d) pass.',
+                  ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    w.isOnline ? Icons.sensors_rounded : Icons.power_settings_new_rounded,
+                    color: w.isOnline ? ProTheme.emeraldDark : ProTheme.inkMuted,
+                  ),
+                  title: Text(
+                    w.isOnline ? 'Duty Switch is Active ON' : 'Duty Switch is Offline',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    w.isOnline
+                        ? 'Visible on customer radar & receiving 10s alerts.'
+                        : 'Tap bottom-left DUTY Offline pill whenever ready for jobs.',
+                  ),
+                ),
+                if (w.isSuspended)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.block_rounded, color: ProTheme.crimson),
+                    title: const Text(
+                      'Account Suspended',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: ProTheme.crimson),
+                    ),
+                    subtitle: Text(w.suspensionReason ?? 'Contact UstadPlace support.'),
+                  ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: ProTheme.emeraldDark),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

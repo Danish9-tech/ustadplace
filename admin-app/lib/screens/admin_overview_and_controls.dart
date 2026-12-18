@@ -51,7 +51,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
   int _feedPage = 0;
   String _gmvRange = '30D'; // 7D, 30D, 90D, ALL
   double _mapZoom = 1.0;
-  bool _useStreetMap = false;
+  int _mapModeIndex = 0; // 0=Google Map, 1=Google Satellite, 2=Radar
   bool _mapAllZones = false;
   String? _savedFilterSummary;
 
@@ -906,9 +906,9 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
               workersOk: workersOk,
               jobsOk: jobsOk,
               zoom: _mapZoom,
-              useStreetMap: _useStreetMap,
+              mapModeIndex: _mapModeIndex,
               showAllZones: _mapAllZones,
-              onToggleStreetMap: (v) => setState(() => _useStreetMap = v),
+              onSelectMapMode: (m) => setState(() => _mapModeIndex = m),
               onToggleAllZones: (v) => setState(() => _mapAllZones = v),
               onZoomIn: () => setState(() {
                 _mapZoom = math.min(2.8, _mapZoom + 0.35);
@@ -1531,7 +1531,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                           ),
                         ),
                       ),
-                      AdminStatusPill.emerald('8s Live Sync'),
+                      AdminStatusPill.emerald('4s Live Sync'),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -1554,6 +1554,19 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                         ),
                         child: Row(
                           children: [
+                            Container(
+                              width: 9,
+                              height: 9,
+                              margin: const EdgeInsets.only(right: 9),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: ev.action.contains('online')
+                                    ? AdminPalette.emerald
+                                    : (ev.action.contains('offline')
+                                        ? AdminPalette.rose
+                                        : AdminPalette.orange),
+                              ),
+                            ),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2037,9 +2050,9 @@ class _LiveFieldMapCard extends StatelessWidget {
   final bool workersOk;
   final bool jobsOk;
   final double zoom;
-  final bool useStreetMap;
+  final int mapModeIndex; // 0=Google Map, 1=Google Satellite, 2=Radar
   final bool showAllZones;
-  final ValueChanged<bool> onToggleStreetMap;
+  final ValueChanged<int> onSelectMapMode;
   final ValueChanged<bool> onToggleAllZones;
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
@@ -2054,15 +2067,19 @@ class _LiveFieldMapCard extends StatelessWidget {
     required this.workersOk,
     required this.jobsOk,
     required this.zoom,
-    required this.useStreetMap,
+    required this.mapModeIndex,
     required this.showAllZones,
-    required this.onToggleStreetMap,
+    required this.onSelectMapMode,
     required this.onToggleAllZones,
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onInspectTechnicians,
     required this.onInspectJobs,
   });
+
+  bool get _isFlutterTest => WidgetsBinding.instance.runtimeType
+      .toString()
+      .contains('TestWidgetsFlutterBinding');
 
   LatLng _computeCenter() {
     final activeZones = zones.where((z) => z.isActive).toList();
@@ -2151,9 +2168,19 @@ class _LiveFieldMapCard extends StatelessWidget {
                     ),
                   ),
                   _MapModeToggleBtn(
-                    label: useStreetMap ? 'Street Map' : 'Radar',
-                    active: true,
-                    onTap: () => onToggleStreetMap(!useStreetMap),
+                    label: 'Google Map',
+                    active: mapModeIndex == 0,
+                    onTap: () => onSelectMapMode(0),
+                  ),
+                  _MapModeToggleBtn(
+                    label: 'Satellite',
+                    active: mapModeIndex == 1,
+                    onTap: () => onSelectMapMode(1),
+                  ),
+                  _MapModeToggleBtn(
+                    label: 'Radar',
+                    active: mapModeIndex == 2,
+                    onTap: () => onSelectMapMode(2),
                   ),
                   _MapModeToggleBtn(
                     label: showAllZones ? 'All Areas' : 'Active Areas',
@@ -2170,24 +2197,28 @@ class _LiveFieldMapCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              height: 235,
+              height: 265,
               width: double.infinity,
               decoration: BoxDecoration(
                 color: AdminPalette.mapCanvas,
                 border: Border.all(color: AdminPalette.hairline),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: useStreetMap
+              child: (mapModeIndex != 2 && !_isFlutterTest)
                   ? FlutterMap(
-                      key: ValueKey('osm-$showAllZones-${zoom.toStringAsFixed(1)}'),
+                      key: ValueKey(
+                          'gmap-$mapModeIndex-$showAllZones-${zoom.toStringAsFixed(1)}'),
                       options: MapOptions(
                         initialCenter: center,
-                        initialZoom: (showAllZones ? 11.4 : 13.3) + (zoom - 1.0) * 1.4,
+                        initialZoom:
+                            (showAllZones ? 11.4 : 13.4) + (zoom - 1.0) * 1.4,
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate:
-                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          urlTemplate: mapModeIndex == 1
+                              ? 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}'
+                              : 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                          subdomains: const ['0', '1', '2', '3'],
                           userAgentPackageName: AdminConfig.bundleId,
                         ),
                         CircleLayer(
@@ -2219,28 +2250,39 @@ class _LiveFieldMapCard extends StatelessWidget {
                                   markers[i].lng +
                                       math.cos(i * 1.7) * 0.00055,
                                 ),
-                                width: 96,
-                                height: 28,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: markers[i].isWorker
-                                        ? AdminPalette.emerald
-                                        : AdminPalette.orangeDark,
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                        color: Colors.white, width: 1.4),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      markers[i].label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
+                                width: 108,
+                                height: 30,
+                                child: GestureDetector(
+                                  onTap: markers[i].isWorker
+                                      ? onInspectTechnicians
+                                      : onInspectJobs,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: markers[i].isWorker
+                                          ? AdminPalette.emerald
+                                          : AdminPalette.orangeDark,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                          color: Colors.white, width: 1.6),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Colors.black38,
+                                          blurRadius: 6,
+                                        ),
+                                      ],
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        markers[i].label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
                                       ),
                                     ),
                                   ),

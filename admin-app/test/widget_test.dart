@@ -72,6 +72,8 @@ void main() {
     expect(find.text('Completed GMV'), findsOneWidget);
     expect(find.text('Pass Revenue'), findsOneWidget);
     expect(find.text('Live Field Map — Online Technicians & Open Jobs'), findsOneWidget);
+    expect(find.text('Google Map'), findsOneWidget);
+    expect(find.text('Satellite'), findsOneWidget);
     expect(find.text('Radar'), findsOneWidget);
     expect(find.text('Active Areas'), findsOneWidget);
     expect(find.text('GMV by Day (30d)'), findsOneWidget);

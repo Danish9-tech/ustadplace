@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/app_config.dart';
@@ -27,12 +28,43 @@ class AiJobAnalysis {
   });
 }
 
-class CustomerSupabaseService {
+class CustomerAuthResult {
+  final bool ok;
+  final String? error;
+  const CustomerAuthResult({required this.ok, this.error});
+}
+
+class CustomerBlockedException implements Exception {
+  final String reason;
+  const CustomerBlockedException(this.reason);
+
+  @override
+  String toString() => reason;
+}
+
+class AssignedWorkerContact {
+  final String workerId;
+  final String fullName;
+  final String phone;
+
+  const AssignedWorkerContact({
+    required this.workerId,
+    required this.fullName,
+    required this.phone,
+  });
+}
+
+class CustomerSupabaseService extends ChangeNotifier {
   CustomerSupabaseService._();
   static final CustomerSupabaseService instance = CustomerSupabaseService._();
 
   final Map<String, StreamController<List<JobBid>>> _demoBidStreams = {};
   final Map<String, List<JobBid>> _demoBidsByJob = {};
+  final List<JobRequest> _demoJobs = [];
+  bool _demoMode = false;
+
+  bool get isDemoMode => _demoMode;
+  bool get isSupabaseConfigured => AppConfig.supabaseAnonKey.isNotEmpty;
 
   static const List<NeighborhoodZone> _fallbackZones = [
     NeighborhoodZone(
@@ -149,9 +181,38 @@ class CustomerSupabaseService {
     return Supabase.instance.client;
   }
 
-  String? get currentUserId => _client?.auth.currentUser?.id;
+  String? get currentUserId =>
+      _demoMode ? 'demo-customer' : _client?.auth.currentUser?.id;
 
-  bool get _isSandbox => _client == null || currentUserId == null;
+  String? get currentUserEmail =>
+      _demoMode ? 'preview@ustadplace.pk' : _client?.auth.currentUser?.email;
+
+  String get currentUserName {
+    if (_demoMode) return 'Preview Homeowner';
+    final meta = _client?.auth.currentUser?.userMetadata?['full_name']
+        ?.toString()
+        .trim();
+    if (meta != null && meta.isNotEmpty) return meta;
+    final phone = _client?.auth.currentUser?.phone?.trim();
+    if (phone != null && phone.isNotEmpty) return phone;
+    return currentUserEmail ?? 'Homeowner';
+  }
+
+  bool get hasActiveSession =>
+      _demoMode || (_client?.auth.currentUser != null);
+
+  bool get _isSandbox => _demoMode || _client == null || currentUserId == null;
+
+  static String? toE164Pakistan(String raw) {
+    final cleaned = raw.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (cleaned.startsWith('+923') && cleaned.length == 13) return cleaned;
+    if (cleaned.startsWith('923') && cleaned.length == 12) return '+$cleaned';
+    if (cleaned.startsWith('03') && cleaned.length == 11) {
+      return '+92${cleaned.substring(1)}';
+    }
+    if (cleaned.startsWith('3') && cleaned.length == 10) return '+92$cleaned';
+    return null;
+  }
 
   Future<void> initialize() async {
     if (AppConfig.supabaseAnonKey.isEmpty) return;
@@ -159,6 +220,233 @@ class CustomerSupabaseService {
       url: AppConfig.supabaseUrl,
       anonKey: AppConfig.supabaseAnonKey,
     );
+  }
+
+  void enterDemoSandbox() {
+    _demoMode = true;
+    notifyListeners();
+  }
+
+  Future<void> signOut() async {
+    if (!_demoMode && _client != null) {
+      await _client!.auth.signOut();
+    }
+    _demoMode = false;
+    notifyListeners();
+  }
+
+  Future<CustomerAuthResult> sendPhoneOtp({
+    required String rawPhone,
+    String? fullName,
+  }) async {
+    final e164 = toE164Pakistan(rawPhone);
+    if (e164 == null) {
+      return const CustomerAuthResult(
+        ok: false,
+        error: 'Enter a valid Pakistani number (+92 3XX-XXXXXXX or 03XX-XXXXXXX).',
+      );
+    }
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(
+        ok: false,
+        error: 'Supabase key missing in build — tap "Explore Preview Mode" below.',
+      );
+    }
+    try {
+      await db.auth.signInWithOtp(
+        phone: e164,
+        shouldCreateUser: true,
+        data: {
+          if (fullName != null && fullName.trim().isNotEmpty)
+            'full_name': fullName.trim(),
+          'requested_role': 'customer',
+        },
+      );
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<CustomerAuthResult> verifyPhoneOtp({
+    required String rawPhone,
+    required String token,
+    String? fullName,
+  }) async {
+    final e164 = toE164Pakistan(rawPhone);
+    if (e164 == null) {
+      return const CustomerAuthResult(ok: false, error: 'Invalid phone number.');
+    }
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(ok: false, error: 'Supabase not configured.');
+    }
+    try {
+      final res = await db.auth.verifyOTP(
+        phone: e164,
+        token: token.trim(),
+        type: OtpType.sms,
+      );
+      final user = res.user;
+      if (user == null) {
+        return const CustomerAuthResult(ok: false, error: 'OTP verification failed.');
+      }
+      _demoMode = false;
+      await _ensureCustomerProfile(
+        uid: user.id,
+        fullName: fullName,
+        phone: e164,
+      );
+      notifyListeners();
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<CustomerAuthResult> signInWithEmailPassword({
+    required String email,
+    required String password,
+  }) async {
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(
+        ok: false,
+        error: 'Supabase key missing — use Demo Preview mode below.',
+      );
+    }
+    try {
+      final res = await db.auth.signInWithPassword(
+        email: email.trim(),
+        password: password,
+      );
+      if (res.user == null) {
+        return const CustomerAuthResult(ok: false, error: 'Invalid credentials.');
+      }
+      _demoMode = false;
+      await _ensureCustomerProfile(uid: res.user!.id);
+      notifyListeners();
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<CustomerAuthResult> signUpWithEmailPassword({
+    required String email,
+    required String password,
+    required String fullName,
+    String? phone,
+  }) async {
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(
+        ok: false,
+        error: 'Supabase key missing — use Demo Preview mode below.',
+      );
+    }
+    try {
+      final normalizedPhone =
+          (phone != null && phone.trim().isNotEmpty)
+              ? (toE164Pakistan(phone) ?? phone.trim())
+              : null;
+      final res = await db.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: {
+          'full_name': fullName.trim(),
+          if (normalizedPhone != null) 'phone': normalizedPhone,
+          'requested_role': 'customer',
+        },
+      );
+      if (res.user == null) {
+        return const CustomerAuthResult(ok: false, error: 'Sign up failed.');
+      }
+      if (res.session != null) {
+        await _ensureCustomerProfile(
+          uid: res.user!.id,
+          fullName: fullName,
+          phone: normalizedPhone,
+        );
+      }
+      _demoMode = false;
+      notifyListeners();
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<void> _ensureCustomerProfile({
+    required String uid,
+    String? fullName,
+    String? phone,
+  }) async {
+    final db = _client;
+    if (db == null) return;
+    final existing =
+        await db.from('profiles').select('id').eq('id', uid).limit(1);
+    if ((existing as List).isEmpty) {
+      final metaName =
+          db.auth.currentUser?.userMetadata?['full_name']?.toString().trim();
+      final resolvedName = (fullName != null && fullName.trim().isNotEmpty)
+          ? fullName.trim()
+          : (metaName != null && metaName.isNotEmpty
+              ? metaName
+              : 'UstadPlace Customer');
+      final authPhone = db.auth.currentUser?.phone?.trim();
+      final resolvedPhone = (phone != null && phone.trim().isNotEmpty)
+          ? phone.trim()
+          : (authPhone != null && authPhone.isNotEmpty
+              ? authPhone
+              : 'cust-${uid.substring(0, 8)}');
+      try {
+        await db.from('profiles').insert({
+          'id': uid,
+          'full_name': resolvedName,
+          'phone': resolvedPhone,
+          'role': 'customer',
+        });
+      } catch (_) {
+        await db.from('profiles').insert({
+          'id': uid,
+          'full_name': resolvedName,
+          'phone': 'cust-${uid.substring(0, 8)}',
+          'role': 'customer',
+        });
+      }
+    }
+  }
+
+  Future<CustomerProfileInfo?> fetchMyCustomerProfile() async {
+    if (_isSandbox) {
+      return const CustomerProfileInfo(
+        id: 'demo-customer',
+        fullName: 'Preview Homeowner',
+        phone: '+92 300-0000000',
+      );
+    }
+    final db = _client!;
+    final uid = currentUserId!;
+    try {
+      final rows = await db
+          .from('profiles')
+          .select('id, full_name, phone, is_blocked, blocked_reason')
+          .eq('id', uid)
+          .limit(1);
+      if ((rows as List).isEmpty) return null;
+      final row = rows.first as Map<String, dynamic>;
+      return CustomerProfileInfo(
+        id: row['id'].toString(),
+        fullName: (row['full_name'] ?? currentUserName).toString(),
+        phone: (row['phone'] ?? '').toString(),
+        isBlocked: row['is_blocked'] == true,
+        blockedReason: row['blocked_reason']?.toString(),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<List<NeighborhoodZone>> fetchZones() async {
@@ -180,20 +468,102 @@ class CustomerSupabaseService {
   }
 
   Future<List<WorkerProfile>> fetchVerifiedWorkers() async {
-    final db = _client;
-    if (db == null) return _fallbackWorkers;
+    if (_demoMode || _client == null) return _fallbackWorkers;
     try {
-      final rows = await db
+      final rows = await _client!
           .from('worker_profiles')
-          .select('*')
+          .select('*, profile:profiles(full_name, phone)')
           .eq('kyc_status', 'verified')
           .eq('is_suspended', false);
-      final mapped = (rows as List)
+      return (rows as List)
           .map((e) => WorkerProfile.fromJson(e as Map<String, dynamic>))
           .toList();
-      return mapped.isEmpty ? _fallbackWorkers : mapped;
     } catch (_) {
-      return _fallbackWorkers;
+      return _demoMode ? _fallbackWorkers : const [];
+    }
+  }
+
+  Future<List<JobRequest>> fetchMyJobs() async {
+    if (_isSandbox) {
+      return List.unmodifiable(_demoJobs.reversed);
+    }
+    final db = _client!;
+    final uid = currentUserId!;
+    try {
+      final rows = await db
+          .from('job_requests')
+          .select('*')
+          .eq('customer_id', uid)
+          .order('created_at', ascending: false)
+          .limit(30);
+      return (rows as List)
+          .map((e) => JobRequest.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Stream<JobRequest?> watchJob(String jobId) {
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      final match = _demoJobs.where((j) => j.id == jobId).toList();
+      return Stream.value(match.isEmpty ? null : match.first);
+    }
+    final db = _client;
+    if (db == null) return const Stream.empty();
+    return db
+        .from('job_requests')
+        .stream(primaryKey: ['id'])
+        .eq('id', jobId)
+        .map((rows) => rows.isEmpty ? null : JobRequest.fromJson(rows.first));
+  }
+
+  Future<CustomerAuthResult> cancelJob(String jobId) async {
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      _demoJobs.removeWhere((j) => j.id == jobId);
+      notifyListeners();
+      return const CustomerAuthResult(ok: true);
+    }
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(ok: false, error: 'Not signed in.');
+    }
+    try {
+      await db
+          .from('job_requests')
+          .update({'status': 'cancelled'}).eq('id', jobId);
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<AssignedWorkerContact?> fetchAssignedWorkerContact(String jobId) async {
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      return const AssignedWorkerContact(
+        workerId: 'demo-wrk-1',
+        fullName: 'Ansar Ahmed',
+        phone: '+92 336-2377416',
+      );
+    }
+    final db = _client;
+    if (db == null) return null;
+    try {
+      final rows = await db.rpc(
+        'get_assigned_worker_contact',
+        params: {'p_job_id': jobId},
+      );
+      if (rows is List && rows.isNotEmpty) {
+        final row = rows.first as Map<String, dynamic>;
+        return AssignedWorkerContact(
+          workerId: (row['worker_id'] ?? '').toString(),
+          fullName: (row['full_name'] ?? 'Assigned Ustad').toString(),
+          phone: (row['phone'] ?? '').toString(),
+        );
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -202,7 +572,7 @@ class CustomerSupabaseService {
     required String platform,
   }) async {
     final db = _client;
-    final uid = currentUserId;
+    final uid = _client?.auth.currentUser?.id;
     if (db == null || uid == null) return;
     await db.from('device_push_tokens').upsert(
       {
@@ -259,7 +629,6 @@ class CustomerSupabaseService {
       }
     } catch (_) {}
 
-    // Offline/GitHub Pages sandbox fallback estimator
     final lower = (text ?? '').toLowerCase();
     TradeCategory guessed = TradeCategory.plumber;
     int minPkr = 800;
@@ -331,6 +700,7 @@ class CustomerSupabaseService {
         status: 'open',
         createdAt: DateTime.now(),
       );
+      _demoJobs.add(job);
       _demoBidsByJob[jobId] = [];
       final ctrl =
           _demoBidStreams[jobId] ??= StreamController<List<JobBid>>.broadcast();
@@ -364,15 +734,26 @@ class CustomerSupabaseService {
 
     final db = _client!;
     final uid = currentUserId!;
+    final myProfile = await fetchMyCustomerProfile();
+    if (myProfile?.isBlocked == true) {
+      throw CustomerBlockedException(
+        myProfile?.blockedReason?.isNotEmpty == true
+            ? 'Account blocked: ${myProfile!.blockedReason}'
+            : 'Your customer account has been restricted by UstadPlace Support.',
+      );
+    }
+
+    await _ensureCustomerProfile(uid: uid);
 
     final inserted = await db
         .from('job_requests')
         .insert({
           'customer_id': uid,
-          'customer_name':
-              _client?.auth.currentUser?.userMetadata?['full_name'] ??
-                  'Homeowner',
-          'customer_phone': _client?.auth.currentUser?.phone ?? '+92 300-0000000',
+          'customer_name': myProfile?.fullName ?? currentUserName,
+          'customer_phone':
+              (myProfile?.phone.isNotEmpty == true)
+                  ? myProfile!.phone
+                  : (_client?.auth.currentUser?.phone ?? '+92 300-0000000'),
           'trade': trade.dbValue,
           'title_en': titleEn,
           'title_ur': titleUr,
@@ -470,30 +851,68 @@ class CustomerSupabaseService {
     await db.rpc('decline_worker_bid', params: {'p_bid_id': bidId});
   }
 
-  Future<void> completeAndReview({
+  Future<CustomerAuthResult> completeAndReview({
     required String jobId,
     required String workerId,
     required int rating,
     required String comment,
   }) async {
-    if (jobId.startsWith('demo-job-') || _isSandbox) return;
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      return const CustomerAuthResult(ok: true);
+    }
     final db = _client;
     final uid = currentUserId;
-    if (db == null || uid == null) return;
-    await db.from('job_requests').update({
-      'status': 'completed',
-      'worker_progress_pct': 100,
-      'completed_at': DateTime.now().toIso8601String(),
-    }).eq('id', jobId);
+    if (db == null || uid == null) {
+      return const CustomerAuthResult(ok: false, error: 'Sign in required.');
+    }
+    try {
+      final profile = await fetchMyCustomerProfile();
+      await db.from('job_requests').update({
+        'status': 'completed',
+        'worker_progress_pct': 100,
+        'completed_at': DateTime.now().toIso8601String(),
+      }).eq('id', jobId);
 
-    await db.from('reviews').insert({
-      'job_id': jobId,
-      'worker_id': workerId,
-      'customer_id': uid,
-      'customer_name': 'Verified Homeowner',
-      'rating': rating,
-      'tags': ['On Time', 'Fair Price'],
-      'comment': comment,
-    });
+      await db.from('reviews').insert({
+        'job_id': jobId,
+        'worker_id': workerId,
+        'customer_id': uid,
+        'customer_name': profile?.fullName ?? currentUserName,
+        'rating': rating,
+        'tags': ['On Time', 'Fair Price'],
+        'comment': comment.trim(),
+      });
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<CustomerAuthResult> submitSupportTicket({
+    required String category,
+    required String subject,
+    required String description,
+    String? jobId,
+  }) async {
+    if (_isSandbox) return const CustomerAuthResult(ok: true);
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) {
+      return const CustomerAuthResult(ok: false, error: 'Sign in required.');
+    }
+    try {
+      await db.from('support_tickets').insert({
+        'reporter_id': uid,
+        'reporter_role': 'customer',
+        'category': category,
+        'priority': category == 'sos' ? 'critical' : 'normal',
+        'subject': subject.trim(),
+        'description': description.trim(),
+        if (jobId != null) 'job_id': jobId,
+      });
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
   }
 }

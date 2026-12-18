@@ -137,12 +137,21 @@ class WorkerProfile {
   });
 
   factory WorkerProfile.fromJson(Map<String, dynamic> json) {
+    final profile = json['profile'] as Map<String, dynamic>?;
+    final rawName = (json['full_name'] ??
+            profile?['full_name'] ??
+            json['full_name_ur'] ??
+            'Verified Ustad')
+        .toString()
+        .trim();
+    final rawPhone = (json['phone'] ?? profile?['phone'] ?? '').toString();
     return WorkerProfile(
       id: json['id'].toString(),
-      fullName: (json['full_name'] ?? 'Verified Ustad').toString(),
-      fullNameUr: (json['full_name_ur'] ?? json['full_name'] ?? 'تصدیق شدہ استاد')
+      fullName: rawName.isEmpty ? 'Verified Ustad' : rawName,
+      fullNameUr: (json['full_name_ur'] ??
+              (rawName.isEmpty ? 'تصدیق شدہ استاد' : rawName))
           .toString(),
-      phone: (json['phone'] ?? '').toString(),
+      phone: rawPhone,
       trade: TradeCategory.fromDb(json['trade']?.toString()),
       experienceYears: (json['experience_years'] as num?)?.toInt() ?? 1,
       kycStatus: (json['kyc_status'] ?? 'pending').toString(),
@@ -178,6 +187,7 @@ class JobRequest {
   final String? assignedWorkerId;
   final String? acceptedBidId;
   final String? startPin;
+  final int workerProgressPct;
   final DateTime createdAt;
 
   const JobRequest({
@@ -197,6 +207,7 @@ class JobRequest {
     this.assignedWorkerId,
     this.acceptedBidId,
     this.startPin,
+    this.workerProgressPct = 0,
     required this.createdAt,
   });
 
@@ -218,10 +229,27 @@ class JobRequest {
       assignedWorkerId: json['assigned_worker_id']?.toString(),
       acceptedBidId: json['accepted_bid_id']?.toString(),
       startPin: json['start_pin']?.toString(),
+      workerProgressPct: (json['worker_progress_pct'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
           DateTime.now(),
     );
   }
+}
+
+class CustomerProfileInfo {
+  final String id;
+  final String fullName;
+  final String phone;
+  final bool isBlocked;
+  final String? blockedReason;
+
+  const CustomerProfileInfo({
+    required this.id,
+    required this.fullName,
+    required this.phone,
+    this.isBlocked = false,
+    this.blockedReason,
+  });
 }
 
 class JobBid {
