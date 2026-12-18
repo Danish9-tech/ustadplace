@@ -1378,6 +1378,8 @@ class AdminSupabaseService extends ChangeNotifier {
         acceptedBidId: r['accepted_bid_id']?.toString(),
         startPin: r['start_pin']?.toString(),
         cancelledReason: r['cancelled_reason']?.toString(),
+        lat: (r['lat'] as num?)?.toDouble(),
+        lng: (r['lng'] as num?)?.toDouble(),
         createdAt: _parseDate(r['created_at']),
         completedAt: r['completed_at'] != null
             ? DateTime.tryParse(r['completed_at'].toString())
@@ -1558,7 +1560,9 @@ class AdminSupabaseService extends ChangeNotifier {
         offerPricePkr: 1500,
         status: 'open',
         startPin: '4921',
-        createdAt: DateTime.now().subtract(const Duration(minutes: 6)),
+        lat: 24.9228,
+        lng: 67.1302,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 16)),
       ),
       AdminJob(
         id: 'job-demo-102',
@@ -1576,6 +1580,8 @@ class AdminSupabaseService extends ChangeNotifier {
         status: 'arriving',
         assignedWorkerId: 'w-demo-1',
         startPin: '7834',
+        lat: 24.9165,
+        lng: 67.1235,
         createdAt: DateTime.now().subtract(const Duration(minutes: 25)),
       ),
     ];

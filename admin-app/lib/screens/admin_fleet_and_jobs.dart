@@ -24,7 +24,10 @@ class _TabSegmentHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      color: AdminPalette.card,
+      decoration: const BoxDecoration(
+        color: AdminPalette.card,
+        border: Border(bottom: BorderSide(color: AdminPalette.hairline)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -46,12 +49,12 @@ class _TabSegmentHeader extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: selected
-                            ? AdminPalette.ink
+                            ? AdminPalette.orange
                             : AdminPalette.subtleSurface,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: selected
-                              ? AdminPalette.ink
+                              ? AdminPalette.orangeDark
                               : AdminPalette.hairline,
                         ),
                       ),
@@ -255,8 +258,13 @@ Future<void> _openNotesDialog({
 
 class AdminTechniciansTab extends StatefulWidget {
   final int initialSegment;
+  final String externalSearch;
 
-  const AdminTechniciansTab({super.key, this.initialSegment = 0});
+  const AdminTechniciansTab({
+    super.key,
+    this.initialSegment = 0,
+    this.externalSearch = '',
+  });
 
   @override
   State<AdminTechniciansTab> createState() => _AdminTechniciansTabState();
@@ -272,6 +280,7 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
   void initState() {
     super.initState();
     _segment = widget.initialSegment.clamp(0, 4);
+    _search = widget.externalSearch;
   }
 
   @override
@@ -279,6 +288,9 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialSegment != widget.initialSegment) {
       setState(() => _segment = widget.initialSegment.clamp(0, 4));
+    }
+    if (oldWidget.externalSearch != widget.externalSearch) {
+      setState(() => _search = widget.externalSearch);
     }
   }
 
@@ -878,8 +890,13 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
 
 class AdminCustomersTab extends StatefulWidget {
   final int initialSegment;
+  final String externalSearch;
 
-  const AdminCustomersTab({super.key, this.initialSegment = 0});
+  const AdminCustomersTab({
+    super.key,
+    this.initialSegment = 0,
+    this.externalSearch = '',
+  });
 
   @override
   State<AdminCustomersTab> createState() => _AdminCustomersTabState();
@@ -894,6 +911,7 @@ class _AdminCustomersTabState extends State<AdminCustomersTab> {
   void initState() {
     super.initState();
     _segment = widget.initialSegment.clamp(0, 2);
+    _search = widget.externalSearch;
   }
 
   @override
@@ -901,6 +919,9 @@ class _AdminCustomersTabState extends State<AdminCustomersTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialSegment != widget.initialSegment) {
       setState(() => _segment = widget.initialSegment.clamp(0, 2));
+    }
+    if (oldWidget.externalSearch != widget.externalSearch) {
+      setState(() => _search = widget.externalSearch);
     }
   }
 
@@ -1211,8 +1232,13 @@ class _AdminCustomersTabState extends State<AdminCustomersTab> {
 
 class AdminJobsTab extends StatefulWidget {
   final int initialSegment;
+  final String externalSearch;
 
-  const AdminJobsTab({super.key, this.initialSegment = 0});
+  const AdminJobsTab({
+    super.key,
+    this.initialSegment = 0,
+    this.externalSearch = '',
+  });
 
   @override
   State<AdminJobsTab> createState() => _AdminJobsTabState();
@@ -1227,6 +1253,7 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
   void initState() {
     super.initState();
     _segment = widget.initialSegment.clamp(0, 3);
+    _search = widget.externalSearch;
   }
 
   @override
@@ -1234,6 +1261,9 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialSegment != widget.initialSegment) {
       setState(() => _segment = widget.initialSegment.clamp(0, 3));
+    }
+    if (oldWidget.externalSearch != widget.externalSearch) {
+      setState(() => _search = widget.externalSearch);
     }
   }
 
@@ -1360,7 +1390,7 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
   AdminStatusPill _jobStatusPill(String status) {
     switch (status) {
       case 'open':
-        return AdminStatusPill.amber('Open');
+        return AdminStatusPill.orange('Open');
       case 'assigned':
         return AdminStatusPill.sky('Assigned');
       case 'arriving':
@@ -1668,8 +1698,13 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
 
 class AdminPassesTab extends StatefulWidget {
   final int initialSegment;
+  final String externalSearch;
 
-  const AdminPassesTab({super.key, this.initialSegment = 0});
+  const AdminPassesTab({
+    super.key,
+    this.initialSegment = 0,
+    this.externalSearch = '',
+  });
 
   @override
   State<AdminPassesTab> createState() => _AdminPassesTabState();
@@ -1684,6 +1719,7 @@ class _AdminPassesTabState extends State<AdminPassesTab> {
   void initState() {
     super.initState();
     _segment = widget.initialSegment.clamp(0, 4);
+    _search = widget.externalSearch;
   }
 
   @override
@@ -1691,6 +1727,9 @@ class _AdminPassesTabState extends State<AdminPassesTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialSegment != widget.initialSegment) {
       setState(() => _segment = widget.initialSegment.clamp(0, 4));
+    }
+    if (oldWidget.externalSearch != widget.externalSearch) {
+      setState(() => _search = widget.externalSearch);
     }
   }
 
@@ -1865,7 +1904,7 @@ class _AdminPassesTabState extends State<AdminPassesTab> {
                                     ? AdminStatusPill.emerald('Verified')
                                     : tx.status == 'rejected'
                                         ? AdminStatusPill.rose('Rejected')
-                                        : AdminStatusPill.amber('Pending'),
+                                        : AdminStatusPill.orange('Pending'),
                               ],
                             ),
                             const SizedBox(height: 8),
@@ -2043,8 +2082,13 @@ class _AdminPassesTabState extends State<AdminPassesTab> {
 
 class AdminReviewsSosTab extends StatefulWidget {
   final int initialSegment;
+  final String externalSearch;
 
-  const AdminReviewsSosTab({super.key, this.initialSegment = 0});
+  const AdminReviewsSosTab({
+    super.key,
+    this.initialSegment = 0,
+    this.externalSearch = '',
+  });
 
   @override
   State<AdminReviewsSosTab> createState() => _AdminReviewsSosTabState();
@@ -2059,6 +2103,7 @@ class _AdminReviewsSosTabState extends State<AdminReviewsSosTab> {
   void initState() {
     super.initState();
     _segment = widget.initialSegment.clamp(0, 1);
+    _search = widget.externalSearch;
   }
 
   @override
@@ -2066,6 +2111,9 @@ class _AdminReviewsSosTabState extends State<AdminReviewsSosTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialSegment != widget.initialSegment) {
       setState(() => _segment = widget.initialSegment.clamp(0, 1));
+    }
+    if (oldWidget.externalSearch != widget.externalSearch) {
+      setState(() => _search = widget.externalSearch);
     }
   }
 

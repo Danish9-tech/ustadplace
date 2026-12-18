@@ -158,6 +158,8 @@ class AdminJob {
   final String? acceptedBidId;
   final String? startPin;
   final String? cancelledReason;
+  final double? lat;
+  final double? lng;
   final DateTime createdAt;
   final DateTime? completedAt;
 
@@ -179,6 +181,8 @@ class AdminJob {
     this.acceptedBidId,
     this.startPin,
     this.cancelledReason,
+    this.lat,
+    this.lng,
     required this.createdAt,
     this.completedAt,
   });
@@ -210,6 +214,8 @@ class AdminJob {
       acceptedBidId: acceptedBidId,
       startPin: startPin,
       cancelledReason: cancelledReason ?? this.cancelledReason,
+      lat: lat,
+      lng: lng,
       createdAt: createdAt,
       completedAt: completedAt,
     );

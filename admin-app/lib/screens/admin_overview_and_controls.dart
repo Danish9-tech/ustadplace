@@ -1,6 +1,8 @@
+import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../config/admin_config.dart';
 import '../models/admin_models.dart';
 import '../services/admin_supabase_service.dart';
@@ -8,6 +10,7 @@ import '../theme/admin_theme.dart';
 import '../widgets/admin_ui_kit.dart';
 
 class AdminOverviewTab extends StatefulWidget {
+  final String externalSearch;
   final ValueChanged<int> onJumpToTechnicians;
   final ValueChanged<int> onJumpToCustomers;
   final ValueChanged<int> onJumpToJobs;
@@ -17,6 +20,7 @@ class AdminOverviewTab extends StatefulWidget {
 
   const AdminOverviewTab({
     super.key,
+    this.externalSearch = '',
     required this.onJumpToTechnicians,
     required this.onJumpToCustomers,
     required this.onJumpToJobs,
@@ -30,7 +34,34 @@ class AdminOverviewTab extends StatefulWidget {
 }
 
 class _AdminOverviewTabState extends State<AdminOverviewTab> {
+  final _feedSearchCtrl = TextEditingController();
   bool _savingSwitch = false;
+  int _feedSegment = 0; // 0=All, 1=Open, 2=Active, 3=Completed, 4=Cancelled
+  String _feedSearch = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.externalSearch.isNotEmpty) {
+      _feedSearch = widget.externalSearch;
+      _feedSearchCtrl.text = widget.externalSearch;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminOverviewTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.externalSearch != widget.externalSearch) {
+      _feedSearch = widget.externalSearch;
+      _feedSearchCtrl.text = widget.externalSearch;
+    }
+  }
+
+  @override
+  void dispose() {
+    _feedSearchCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _toggleSetting(
     String label,
@@ -50,6 +81,281 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
     showAdminFeedback(context, res);
   }
 
+  String _csvEscape(String value) {
+    final escaped = value.replaceAll('"', '""');
+    return '"$escaped"';
+  }
+
+  Future<void> _exportDispatchCsv(List<AdminJob> rows) async {
+    final lines = <String>[
+      'id,title,customer,phone,zone,trade,value_pkr,status,posted_at',
+      for (final j in rows)
+        [
+          _csvEscape(j.id),
+          _csvEscape(j.titleEn),
+          _csvEscape(j.customerName),
+          _csvEscape(j.customerPhone),
+          _csvEscape(j.neighborhoodId),
+          _csvEscape(AdminConfig.tradeLabel(j.trade)),
+          '${j.effectivePricePkr}',
+          _csvEscape(j.status),
+          _csvEscape(j.createdAt.toIso8601String()),
+        ].join(','),
+    ];
+    final csv = lines.join('\n');
+    await Clipboard.setData(ClipboardData(text: csv));
+
+    final uri = Uri.dataFromString(
+      csv,
+      mimeType: 'text/csv',
+      encoding: utf8,
+    );
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // Clipboard already holds the CSV on mobile / restricted environments.
+    }
+
+    if (!mounted) return;
+    showAdminFeedback(
+      context,
+      AdminActionResult(
+        ok: true,
+        message: 'Exported ${rows.length} dispatch rows (CSV copied & download triggered).',
+      ),
+    );
+  }
+
+  void _openJobDrawer(AdminJob job) {
+    final svc = AdminSupabaseService.instance;
+    final matchedWorkers =
+        svc.workers.where((w) => w.id == job.assignedWorkerId);
+    final assigned = matchedWorkers.isEmpty ? null : matchedWorkers.first;
+    final bids = svc.bids.where((b) => b.jobId == job.id).toList();
+    final notes = svc.adminNotes
+        .where((n) => n.entityType == 'job' && n.entityId == job.id)
+        .toList();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AdminPalette.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          20 + MediaQuery.of(ctx).viewInsets.bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      job.titleEn,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  _jobStatusPill(job.status),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${AdminConfig.tradeLabel(job.trade)} • ${job.neighborhoodId} • ${formatPkr(job.effectivePricePkr)}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AdminPalette.teal,
+                ),
+              ),
+              if (job.description.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  job.description,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AdminPalette.mutedInk,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  AdminStatusPill.neutral(
+                    'Customer: ${job.customerName} (${job.customerPhone})',
+                  ),
+                  AdminStatusPill.neutral(
+                    'Ustad: ${assigned != null ? assigned.fullName : 'Unassigned'}',
+                  ),
+                  if (job.startPin?.isNotEmpty ?? false)
+                    AdminStatusPill.sky('PIN: ${job.startPin}'),
+                  AdminStatusPill.neutral(
+                    'Posted: ${formatShortDate(job.createdAt)}',
+                  ),
+                ],
+              ),
+              if (bids.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'Submitted Bids',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                for (final b in bids)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AdminPalette.canvas,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AdminPalette.hairline),
+                    ),
+                    child: Text(
+                      '${b.workerName} • ${formatPkr(b.amountPkr)} • ${b.etaMinutes}m ETA (${b.status})',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+              if (notes.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Admin Notes (${notes.length})',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final n in notes.take(3))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '• ${n.authorName}: ${n.note}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AdminPalette.mutedInk,
+                      ),
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (job.isActive)
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        final confirm = await showAdminConfirmDialog(
+                          context: context,
+                          title: 'Force Complete Job',
+                          message: 'Mark "${job.titleEn}" as completed?',
+                          confirmLabel: 'Mark Completed',
+                          showReasonField: true,
+                        );
+                        if (confirm?.confirmed != true || !mounted) return;
+                        final res = await svc.overrideJob(
+                          jobId: job.id,
+                          action: 'force_complete',
+                          reason: confirm!.reason.isEmpty ? null : confirm.reason,
+                        );
+                        if (mounted) showAdminFeedback(context, res);
+                      },
+                      icon: const Icon(Icons.check_circle_outline, size: 16),
+                      label: const Text('Force Complete'),
+                    ),
+                  if (job.status == 'open' || job.isActive)
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        final confirm = await showAdminConfirmDialog(
+                          context: context,
+                          title: 'Cancel Job',
+                          message:
+                              'Cancel "${job.titleEn}" and log reason in admin_audit_logs.',
+                          confirmLabel: 'Cancel Job',
+                          destructive: true,
+                          showReasonField: true,
+                          requireReason: true,
+                        );
+                        if (confirm?.confirmed != true || !mounted) return;
+                        final res = await svc.overrideJob(
+                          jobId: job.id,
+                          action: 'cancel',
+                          reason: confirm!.reason,
+                        );
+                        if (mounted) showAdminFeedback(context, res);
+                      },
+                      icon: const Icon(
+                        Icons.cancel_outlined,
+                        size: 16,
+                        color: AdminPalette.rose,
+                      ),
+                      label: const Text(
+                        'Cancel Job',
+                        style: TextStyle(color: AdminPalette.rose),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      widget.onJumpToJobs(job.status == 'open'
+                          ? 0
+                          : job.isActive
+                              ? 1
+                              : job.status == 'completed'
+                                  ? 2
+                                  : 3);
+                    },
+                    icon: const Icon(Icons.open_in_new, size: 16),
+                    label: const Text('Manage in Jobs Tab'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  AdminStatusPill _jobStatusPill(String status) {
+    switch (status) {
+      case 'open':
+        return AdminStatusPill.orange('Open');
+      case 'assigned':
+        return AdminStatusPill.sky('Assigned');
+      case 'arriving':
+        return AdminStatusPill.sky('Arriving');
+      case 'completed':
+        return AdminStatusPill.emerald('Completed');
+      default:
+        return AdminStatusPill.rose('Cancelled');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final svc = AdminSupabaseService.instance;
@@ -60,24 +366,43 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
 
     final workersOk = tableOk('worker_profiles');
     final jobsOk = tableOk('job_requests');
+    final bidsOk = tableOk('job_bids');
     final passesOk = tableOk('pass_transactions');
     final ticketsOk = tableOk('support_tickets');
     final settingsOk = tableOk('platform_settings');
     final zonesOk = tableOk('neighborhood_zones');
 
+    final now = DateTime.now();
+    final bidJobIds = {for (final b in svc.bids) b.jobId};
+
     final verifiedWorkers =
         svc.workers.where((w) => w.kycStatus == 'verified').length;
-    final onlineWorkers =
-        svc.workers.where((w) => w.isOnline && !w.isSuspended).length;
+    final onlineWorkersList =
+        svc.workers.where((w) => w.isOnline && !w.isSuspended).toList();
+    final onlineWorkers = onlineWorkersList.length;
     final pendingKyc =
         svc.workers.where((w) => w.kycStatus == 'pending').length;
-    final expiredPassWorkers =
-        svc.workers.where((w) => w.isPassExpired).length;
+    final expiringSoonWorkers =
+        svc.workers.where((w) => w.isPassExpiringSoon).length;
     final pendingPasses =
         svc.passTransactions.where((p) => p.status == 'pending').length;
+    final verifiedPassRevenue = svc.passTransactions
+        .where((p) => p.status == 'verified')
+        .fold<int>(0, (sum, p) => sum + p.amountPkr);
     final openTickets =
         svc.supportTickets.where((t) => t.status != 'resolved').length;
+    final openJobs = svc.jobs.where((j) => j.status == 'open').length;
     final activeJobs = svc.jobs.where((j) => j.isActive).length;
+    final completedJobsCount =
+        svc.jobs.where((j) => j.status == 'completed').length;
+    final cancelledJobsCount =
+        svc.jobs.where((j) => j.status == 'cancelled').length;
+    final openNoBids10m = svc.jobs
+        .where((j) =>
+            j.status == 'open' &&
+            !bidJobIds.contains(j.id) &&
+            now.difference(j.createdAt).inMinutes >= 10)
+        .length;
     final completedGmv = svc.jobs
         .where((j) => j.status == 'completed')
         .fold<int>(0, (sum, j) => sum + j.effectivePricePkr);
@@ -98,6 +423,55 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
       'admin_audit_logs': 'Audit Log',
     };
     final sectionBanners = buildSectionErrorBanners(svc, overviewSections);
+
+    // 7-day completed GMV series
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final dailyGmv = List<_DayGmvPoint>.generate(7, (idx) {
+      final day = todayStart.subtract(Duration(days: 6 - idx));
+      final nextDay = day.add(const Duration(days: 1));
+      final total = svc.jobs.where((j) {
+        if (j.status != 'completed') return false;
+        final ts = (j.completedAt ?? j.createdAt).toLocal();
+        return !ts.isBefore(day) && ts.isBefore(nextDay);
+      }).fold<int>(0, (sum, j) => sum + j.effectivePricePkr);
+      return _DayGmvPoint(
+        label: _shortWeekday(day.weekday),
+        amountPkr: total,
+      );
+    });
+    final weekGmvTotal =
+        dailyGmv.fold<int>(0, (sum, d) => sum + d.amountPkr);
+
+    // Trade breakdown
+    final tradeCounts = <String, int>{};
+    for (final t in AdminConfig.trades) {
+      tradeCounts[t.id] = 0;
+    }
+    for (final j in svc.jobs) {
+      tradeCounts[j.trade] = (tradeCounts[j.trade] ?? 0) + 1;
+    }
+    final tradeBars = tradeCounts.entries
+        .map((e) => _TradeBarData(
+              label: AdminConfig.tradeLabel(e.key),
+              count: e.value,
+            ))
+        .toList()
+      ..sort((a, b) => b.count.compareTo(a.count));
+
+    // Live Dispatch Feed filtering
+    final q = _feedSearch.trim().toLowerCase();
+    final filteredFeed = svc.jobs.where((j) {
+      if (_feedSegment == 1 && j.status != 'open') return false;
+      if (_feedSegment == 2 && !j.isActive) return false;
+      if (_feedSegment == 3 && j.status != 'completed') return false;
+      if (_feedSegment == 4 && j.status != 'cancelled') return false;
+      if (q.isEmpty) return true;
+      return j.titleEn.toLowerCase().contains(q) ||
+          j.customerName.toLowerCase().contains(q) ||
+          j.neighborhoodId.toLowerCase().contains(q) ||
+          j.trade.toLowerCase().contains(q) ||
+          j.id.toLowerCase().contains(q);
+    }).toList();
 
     final checklistItems = [
       _ChecklistRowData(
@@ -175,352 +549,1880 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
         onTap: widget.onJumpToControls,
       ),
     ];
-
     final doneCount = checklistItems.where((c) => c.done).length;
     final settings = svc.platformSettings;
 
+    // Field map points
+    final zoneById = {for (final z in svc.zones) z.id: z};
+    final openOrActiveJobs = svc.jobs
+        .where((j) => j.status == 'open' || j.isActive)
+        .toList();
+    final mapMarkers = <_MapRadarPin>[
+      for (final w in onlineWorkersList)
+        _MapRadarPin(
+          label: w.fullName.split(' ').first,
+          lat: w.lat,
+          lng: w.lng,
+          isWorker: true,
+        ),
+      for (final j in openOrActiveJobs)
+        _MapRadarPin(
+          label: j.titleEn,
+          lat: j.lat ??
+              zoneById[j.neighborhoodId]?.lat ??
+              AdminConfig.defaultCenterLat,
+          lng: j.lng ??
+              zoneById[j.neighborhoodId]?.lng ??
+              AdminConfig.defaultCenterLng,
+          isWorker: false,
+        ),
+    ];
+
+    final syncedLabel = svc.lastSyncAt != null
+        ? formatShortDate(svc.lastSyncAt!)
+        : (svc.isDemoMode ? 'Demo Snapshot' : 'Not synced yet');
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       children: [
         ...sectionBanners,
-        if (sectionBanners.isNotEmpty) const SizedBox(height: 10),
+        if (sectionBanners.isNotEmpty) const SizedBox(height: 12),
+
+        // Header
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          runAlignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'USTADPLACE OPERATIONS CONSOLE',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                    color: AdminPalette.orangeDark,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Command Center',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Task-driven triage for UstadPlace Customer & Pro apps · Synced $syncedLabel',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AdminPalette.mutedInk,
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                svc.isLive
+                    ? AdminStatusPill.emerald('LIVE')
+                    : (svc.isDemoMode
+                        ? AdminStatusPill.amber('DEMO')
+                        : AdminStatusPill.rose('OFFLINE')),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AdminPalette.ink,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  icon: const Icon(Icons.refresh, size: 15),
+                  label: const Text('Refresh all'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+
+        // NEEDS MY ACTION NOW
+        const Text(
+          'NEEDS MY ACTION NOW',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.9,
+            color: AdminPalette.mutedInk,
+          ),
+        ),
+        const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, constraints) {
-            final crossCount = constraints.maxWidth > 780 ? 4 : 2;
-            return GridView.count(
-              crossAxisCount: crossCount,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: constraints.maxWidth > 780 ? 1.85 : 1.65,
+            final cards = [
+              _TriageActionCard(
+                icon: Icons.verified_user_outlined,
+                title: 'KYC Verification Pending',
+                subtitle: 'Verify CNIC & live selfie uploads',
+                countText: workersOk ? '$pendingKyc' : 'Err',
+                accent: !workersOk
+                    ? AdminPalette.rose
+                    : (pendingKyc > 0
+                        ? AdminPalette.amber
+                        : AdminPalette.emerald),
+                bgTint: !workersOk
+                    ? AdminPalette.roseSoft
+                    : (pendingKyc > 0
+                        ? AdminPalette.amberSoft
+                        : AdminPalette.card),
+                highlighted: pendingKyc > 0 || !workersOk,
+                onTap: () => widget.onJumpToTechnicians(1),
+              ),
+              _TriageActionCard(
+                icon: Icons.payments_outlined,
+                title: 'Pass Payments Pending Approval',
+                subtitle: 'Review receipt & extend pass',
+                countText: passesOk ? '$pendingPasses' : 'Err',
+                accent: !passesOk
+                    ? AdminPalette.rose
+                    : (pendingPasses > 0
+                        ? AdminPalette.orange
+                        : AdminPalette.emerald),
+                bgTint: !passesOk
+                    ? AdminPalette.roseSoft
+                    : (pendingPasses > 0
+                        ? AdminPalette.orangeSoft
+                        : AdminPalette.card),
+                highlighted: pendingPasses > 0 || !passesOk,
+                onTap: () => widget.onJumpToPasses(0),
+              ),
+              _TriageActionCard(
+                icon: Icons.sos_outlined,
+                title: 'Open SOS & Safety Tickets',
+                subtitle: 'Resolve customer & Ustad alerts',
+                countText: ticketsOk ? '$openTickets' : 'Err',
+                accent: !ticketsOk || openTickets > 0
+                    ? AdminPalette.rose
+                    : AdminPalette.emerald,
+                bgTint: !ticketsOk || openTickets > 0
+                    ? AdminPalette.roseSoft
+                    : AdminPalette.card,
+                highlighted: openTickets > 0 || !ticketsOk,
+                onTap: () => widget.onJumpToReviewsSos(1),
+              ),
+              _TriageActionCard(
+                icon: Icons.timer_outlined,
+                title: 'Passes Expiring Within 48h',
+                subtitle: 'Proactive renewal outreach',
+                countText: workersOk ? '$expiringSoonWorkers' : 'Err',
+                accent: !workersOk
+                    ? AdminPalette.rose
+                    : (expiringSoonWorkers > 0
+                        ? AdminPalette.teal
+                        : AdminPalette.sky),
+                bgTint: !workersOk
+                    ? AdminPalette.roseSoft
+                    : (expiringSoonWorkers > 0
+                        ? AdminPalette.tealSoft
+                        : AdminPalette.card),
+                highlighted: expiringSoonWorkers > 0 || !workersOk,
+                onTap: () => widget.onJumpToPasses(3),
+              ),
+              _TriageActionCard(
+                icon: Icons.notifications_active_outlined,
+                title: 'Open Jobs With No Bids >10m',
+                subtitle: 'Manual dispatch intervention',
+                countText: (jobsOk && bidsOk) ? '$openNoBids10m' : 'Err',
+                accent: !(jobsOk && bidsOk)
+                    ? AdminPalette.rose
+                    : (openNoBids10m > 0
+                        ? AdminPalette.orangeDark
+                        : AdminPalette.mutedInk),
+                bgTint: !(jobsOk && bidsOk)
+                    ? AdminPalette.roseSoft
+                    : (openNoBids10m > 0
+                        ? const Color(0xFFFFEDD5)
+                        : AdminPalette.card),
+                highlighted: openNoBids10m > 0 || !(jobsOk && bidsOk),
+                onTap: () => widget.onJumpToJobs(0),
+              ),
+            ];
+
+            final crossCount = constraints.maxWidth >= 1150
+                ? 5
+                : (constraints.maxWidth >= 720 ? 3 : 1);
+            return _ResponsiveGrid(
+              columns: crossCount,
+              spacing: 10,
+              children: cards,
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+
+        // 5 METRIC KPI CARDS
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final kpis = [
+              _AccentKpiCard(
+                icon: Icons.verified_outlined,
+                label: 'Verified Ustads',
+                value: workersOk
+                    ? '$verifiedWorkers / ${svc.workers.length}'
+                    : 'Error',
+                accent: workersOk ? AdminPalette.emerald : AdminPalette.rose,
+                softBg: workersOk ? AdminPalette.emeraldSoft : AdminPalette.roseSoft,
+                onTap: () => widget.onJumpToTechnicians(2),
+              ),
+              _AccentKpiCard(
+                icon: Icons.sensors,
+                label: 'Online Now',
+                value: workersOk ? '$onlineWorkers' : 'Error',
+                accent: workersOk ? AdminPalette.sky : AdminPalette.rose,
+                softBg: workersOk ? AdminPalette.skySoft : AdminPalette.roseSoft,
+                onTap: () => widget.onJumpToTechnicians(0),
+              ),
+              _AccentKpiCard(
+                icon: Icons.handyman_outlined,
+                label: 'Active Jobs',
+                value: jobsOk ? '$activeJobs' : 'Error',
+                accent: jobsOk ? AdminPalette.orange : AdminPalette.rose,
+                softBg: jobsOk ? AdminPalette.orangeSoft : AdminPalette.roseSoft,
+                onTap: () => widget.onJumpToJobs(1),
+              ),
+              _AccentKpiCard(
+                icon: Icons.account_balance_wallet_outlined,
+                label: 'Completed GMV',
+                value: jobsOk ? formatPkr(completedGmv) : 'Error',
+                accent: jobsOk ? AdminPalette.teal : AdminPalette.rose,
+                softBg: jobsOk ? AdminPalette.tealSoft : AdminPalette.roseSoft,
+                onTap: () => widget.onJumpToJobs(2),
+              ),
+              _AccentKpiCard(
+                icon: Icons.workspace_premium_outlined,
+                label: 'Pass Revenue',
+                value: passesOk ? formatPkr(verifiedPassRevenue) : 'Error',
+                accent: passesOk ? AdminPalette.indigo : AdminPalette.rose,
+                softBg: passesOk ? AdminPalette.indigoSoft : AdminPalette.roseSoft,
+                onTap: () => widget.onJumpToPasses(1),
+              ),
+            ];
+            final crossCount = constraints.maxWidth >= 1150
+                ? 5
+                : (constraints.maxWidth >= 680 ? 3 : 2);
+            return _ResponsiveGrid(
+              columns: crossCount,
+              spacing: 10,
+              children: kpis,
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+
+        // MIDDLE ROW: Live Field Map + GMV by Day (7d)
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final twoCol = constraints.maxWidth >= 900;
+            final mapCard = _LiveFieldMapCard(
+              markers: mapMarkers,
+              zones: svc.zones,
+              onlineCount: onlineWorkers,
+              openJobCount: openOrActiveJobs.length,
+              workersOk: workersOk,
+              jobsOk: jobsOk,
+              onInspectTechnicians: () => widget.onJumpToTechnicians(0),
+              onInspectJobs: () => widget.onJumpToJobs(0),
+            );
+            final gmvCard = _GmvByDayCard(
+              points: dailyGmv,
+              totalWeekPkr: weekGmvTotal,
+              jobsOk: jobsOk,
+            );
+            if (!twoCol) {
+              return Column(
+                children: [
+                  mapCard,
+                  const SizedBox(height: 14),
+                  gmvCard,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _KpiTile(
-                  label: 'Verified Ustads',
-                  value: workersOk
-                      ? '$verifiedWorkers / ${svc.workers.length}'
-                      : 'Error',
-                  accent: workersOk ? AdminPalette.emerald : AdminPalette.rose,
-                  onTap: () => widget.onJumpToTechnicians(2),
-                ),
-                _KpiTile(
-                  label: 'Online Now',
-                  value: workersOk ? '$onlineWorkers' : 'Error',
-                  accent: workersOk ? AdminPalette.sky : AdminPalette.rose,
-                  onTap: () => widget.onJumpToTechnicians(0),
-                ),
-                _KpiTile(
-                  label: 'Active Jobs',
-                  value: jobsOk ? '$activeJobs' : 'Error',
-                  accent: jobsOk ? AdminPalette.ink : AdminPalette.rose,
-                  onTap: () => widget.onJumpToJobs(1),
-                ),
-                _KpiTile(
-                  label: 'Completed GMV',
-                  value: jobsOk ? formatPkr(completedGmv) : 'Error',
-                  accent: jobsOk ? AdminPalette.emerald : AdminPalette.rose,
-                  onTap: () => widget.onJumpToJobs(2),
-                ),
-                _KpiTile(
-                  label: 'Pending KYC',
-                  value: workersOk ? '$pendingKyc' : 'Error',
-                  accent: !workersOk
-                      ? AdminPalette.rose
-                      : (pendingKyc > 0
-                          ? AdminPalette.amber
-                          : AdminPalette.emerald),
-                  onTap: () => widget.onJumpToTechnicians(1),
-                ),
-                _KpiTile(
-                  label: 'Pending Pass Requests',
-                  value: passesOk ? '$pendingPasses' : 'Error',
-                  accent: !passesOk
-                      ? AdminPalette.rose
-                      : (pendingPasses > 0
-                          ? AdminPalette.amber
-                          : AdminPalette.emerald),
-                  onTap: () => widget.onJumpToPasses(0),
-                ),
-                _KpiTile(
-                  label: 'Expired Passes',
-                  value: workersOk ? '$expiredPassWorkers' : 'Error',
-                  accent: !workersOk || expiredPassWorkers > 0
-                      ? AdminPalette.rose
-                      : AdminPalette.emerald,
-                  onTap: () => widget.onJumpToTechnicians(4),
-                ),
-                _KpiTile(
-                  label: 'Open SOS',
-                  value: ticketsOk ? '$openTickets' : 'Error',
-                  accent: !ticketsOk || openTickets > 0
-                      ? AdminPalette.rose
-                      : AdminPalette.emerald,
-                  onTap: () => widget.onJumpToReviewsSos(1),
-                ),
+                Expanded(flex: 6, child: mapCard),
+                const SizedBox(width: 14),
+                Expanded(flex: 5, child: gmvCard),
               ],
             );
           },
         ),
         const SizedBox(height: 14),
+
+        // CHARTS ROW: Jobs by Status Donut + Jobs by Trade Horizontal Bars
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final twoCol = constraints.maxWidth >= 900;
+            final statusCard = _JobsByStatusDonutCard(
+              openCount: openJobs,
+              activeCount: activeJobs,
+              completedCount: completedJobsCount,
+              cancelledCount: cancelledJobsCount,
+              jobsOk: jobsOk,
+              onSelectSegment: widget.onJumpToJobs,
+            );
+            final tradeCard = _JobsByTradeCard(
+              bars: tradeBars,
+              jobsOk: jobsOk,
+            );
+            if (!twoCol) {
+              return Column(
+                children: [
+                  statusCard,
+                  const SizedBox(height: 14),
+                  tradeCard,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: statusCard),
+                const SizedBox(width: 14),
+                Expanded(child: tradeCard),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+
+        // BOTTOM: LIVE DISPATCH FEED TABLE
         AdminCard(
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 10,
                 children: [
-                  const Text(
-                    'Operations checklist',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                  ),
-                  Row(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final item in checklistItems)
-                        Container(
-                          width: 14,
-                          height: 5,
-                          margin: const EdgeInsets.only(right: 3),
-                          decoration: BoxDecoration(
-                            color: item.failed
-                                ? AdminPalette.rose
-                                : (item.done
-                                    ? AdminPalette.emerald
-                                    : AdminPalette.hairline),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
+                      const Text(
+                        'Live Dispatch Feed',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
                         ),
-                      const SizedBox(width: 4),
+                      ),
                       Text(
-                        '$doneCount/${checklistItems.length}',
+                        jobsOk
+                            ? 'Showing ${filteredFeed.length} of ${svc.jobs.length} job requests · Tap row to inspect'
+                            : 'Failed to load job_requests',
                         style: const TextStyle(
                           fontSize: 12,
+                          color: AdminPalette.mutedInk,
+                        ),
+                      ),
+                    ],
+                  ),
+                  OutlinedButton.icon(
+                    onPressed:
+                        filteredFeed.isEmpty ? null : () => _exportDispatchCsv(filteredFeed),
+                    icon: const Icon(Icons.download_outlined, size: 16),
+                    label: const Text('Export CSV'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 280,
+                    child: TextField(
+                      controller: _feedSearchCtrl,
+                      onChanged: (v) => setState(() => _feedSearch = v),
+                      decoration: const InputDecoration(
+                        hintText: 'Filter feed by job, customer, zone...',
+                        prefixIcon: Icon(Icons.search, size: 17),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final entry in const [
+                          (0, 'All'),
+                          (1, 'Open'),
+                          (2, 'Active'),
+                          (3, 'Completed'),
+                          (4, 'Cancelled'),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(entry.$2),
+                              selected: _feedSegment == entry.$1,
+                              selectedColor: AdminPalette.orangeSoft,
+                              labelStyle: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _feedSegment == entry.$1
+                                    ? AdminPalette.orangeDark
+                                    : AdminPalette.mutedInk,
+                              ),
+                              side: BorderSide(
+                                color: _feedSegment == entry.$1
+                                    ? AdminPalette.orangeBorder
+                                    : AdminPalette.hairline,
+                              ),
+                              onSelected: (_) =>
+                                  setState(() => _feedSegment = entry.$1),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (filteredFeed.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  decoration: BoxDecoration(
+                    color: AdminPalette.canvas,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AdminPalette.hairline),
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(Icons.inbox_outlined,
+                          size: 28, color: AdminPalette.mutedInk),
+                      SizedBox(height: 6),
+                      Text(
+                        'No jobs match current feed filter',
+                        style: TextStyle(
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: AdminPalette.mutedInk,
                         ),
                       ),
                     ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              for (int i = 0; i < checklistItems.length; i++) ...[
-                _ChecklistTile(item: checklistItems[i]),
-                if (i < checklistItems.length - 1) const SizedBox(height: 8),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        AdminCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Automation',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                  ),
-                  TextButton(
-                    onPressed: widget.onJumpToControls,
-                    child: const Text('All Controls'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              AdminOnOffRow(
-                icon: Icons.bolt_outlined,
-                title:
-                    'Auto-dispatch every ${settings.dispatchTurnSeconds}s across nearest Ustads',
-                subtitle: 'Controls UstadPlace Pro ring priority queue',
-                value: settings.autoDispatchEnabled,
-                busy: _savingSwitch,
-                onChanged: (v) => _toggleSetting(
-                  'Auto-dispatch ${v ? "ON" : "OFF"}',
-                  settings.copyWith(autoDispatchEnabled: v),
-                ),
-              ),
-              const SizedBox(height: 8),
-              AdminOnOffRow(
-                icon: Icons.verified_user_outlined,
-                title: 'Require verified CNIC KYC before bidding',
-                subtitle: 'Only approved technicians can submit bids',
-                value: settings.requireKycForBidding,
-                busy: _savingSwitch,
-                onChanged: (v) => _toggleSetting(
-                  'Require KYC ${v ? "ON" : "OFF"}',
-                  settings.copyWith(requireKycForBidding: v),
-                ),
-              ),
-              const SizedBox(height: 8),
-              AdminOnOffRow(
-                icon: Icons.card_membership_outlined,
-                title: 'Require active Zero-Commission Pass to bid',
-                subtitle:
-                    'Weekly ${formatPkr(settings.weeklyPassPricePkr)} / Monthly ${formatPkr(settings.monthlyPassPricePkr)}',
-                value: settings.requirePassForBidding,
-                busy: _savingSwitch,
-                onChanged: (v) => _toggleSetting(
-                  'Require Pass ${v ? "ON" : "OFF"}',
-                  settings.copyWith(requirePassForBidding: v),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        AdminCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Live Fleet Radar',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                  ),
-                  AdminStatusPill.emerald('${svc.workers.length} Techs'),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(
-                  height: 210,
-                  child: FlutterMap(
-                    options: MapOptions(
-                      initialCenter: LatLng(
-                        svc.zones.isNotEmpty
-                            ? svc.zones.first.lat
-                            : AdminConfig.defaultCenterLat,
-                        svc.zones.isNotEmpty
-                            ? svc.zones.first.lng
-                            : AdminConfig.defaultCenterLng,
-                      ),
-                      initialZoom: 13.0,
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: AdminConfig.bundleId,
-                      ),
-                      MarkerLayer(
-                        markers: [
-                          for (final w in svc.workers)
-                            Marker(
-                              point: LatLng(w.lat, w.lng),
-                              width: 110,
-                              height: 36,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: w.isSuspended
-                                      ? AdminPalette.rose
-                                      : (w.isOnline
-                                          ? AdminPalette.emerald
-                                          : AdminPalette.ink),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border:
-                                      Border.all(color: Colors.white, width: 1.5),
+                )
+              else
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 740),
+                    child: Table(
+                      columnWidths: const {
+                        0: FlexColumnWidth(3.2),
+                        1: FlexColumnWidth(1.3),
+                        2: FlexColumnWidth(1.2),
+                        3: FlexColumnWidth(1.2),
+                        4: FlexColumnWidth(1.5),
+                      },
+                      defaultVerticalAlignment:
+                          TableCellVerticalAlignment.middle,
+                      children: [
+                        TableRow(
+                          decoration: const BoxDecoration(
+                            color: AdminPalette.subtleSurface,
+                            border: Border(
+                              bottom: BorderSide(color: AdminPalette.hairline),
+                            ),
+                          ),
+                          children: const [
+                            _TableHeaderCell('JOB REQUEST'),
+                            _TableHeaderCell('TRADE'),
+                            _TableHeaderCell('VALUE'),
+                            _TableHeaderCell('STATUS'),
+                            _TableHeaderCell('POSTED'),
+                          ],
+                        ),
+                        for (final j in filteredFeed.take(15))
+                          TableRow(
+                            decoration: const BoxDecoration(
+                              border: Border(
+                                bottom:
+                                    BorderSide(color: AdminPalette.hairline),
+                              ),
+                            ),
+                            children: [
+                              InkWell(
+                                onTap: () => _openJobDrawer(j),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 11),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        j.titleEn,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${j.customerName} • ${j.neighborhoodId}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AdminPalette.mutedInk,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                child: Center(
+                              ),
+                              InkWell(
+                                onTap: () => _openJobDrawer(j),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 11),
                                   child: Text(
-                                    w.fullName.split(' ').first,
-                                    overflow: TextOverflow.ellipsis,
+                                    AdminConfig.tradeLabel(j.trade),
                                     style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ],
+                              InkWell(
+                                onTap: () => _openJobDrawer(j),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 11),
+                                  child: Text(
+                                    formatPkr(j.effectivePricePkr),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AdminPalette.ink,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => _openJobDrawer(j),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 11),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: _jobStatusPill(j.status),
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => _openJobDrawer(j),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 11),
+                                  child: Text(
+                                    formatShortDate(j.createdAt),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AdminPalette.mutedInk,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        AdminCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Recent Admin Audit Log',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 10),
-              if (svc.auditLogs.isEmpty)
-                const Text(
-                  'No admin actions logged yet.',
-                  style: TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
-                )
-              else
-                for (final log in svc.auditLogs.take(10))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AdminPalette.canvas,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AdminPalette.hairline),
+
+        // OPERATIONS CHECKLIST & AUTOMATION ROW
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final twoCol = constraints.maxWidth >= 900;
+            final checklistCard = AdminCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Operations checklist',
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w800),
                       ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Row(
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${log.action} • ${log.targetType}:${log.targetId}',
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700),
-                                ),
-                                Text(
-                                  'By ${log.actorName}',
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AdminPalette.mutedInk),
-                                ),
-                                if (log.detail.isNotEmpty)
-                                  Text(
-                                    log.detail,
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AdminPalette.mutedInk),
-                                  ),
-                              ],
+                          for (final item in checklistItems)
+                            Container(
+                              width: 14,
+                              height: 5,
+                              margin: const EdgeInsets.only(right: 3),
+                              decoration: BoxDecoration(
+                                color: item.failed
+                                    ? AdminPalette.rose
+                                    : (item.done
+                                        ? AdminPalette.emerald
+                                        : AdminPalette.hairline),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 4),
                           Text(
-                            formatShortDate(log.createdAt),
+                            '$doneCount/${checklistItems.length}',
                             style: const TextStyle(
-                                fontSize: 10, color: AdminPalette.mutedInk),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AdminPalette.mutedInk,
+                            ),
                           ),
                         ],
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  for (int i = 0; i < checklistItems.length; i++) ...[
+                    _ChecklistTile(item: checklistItems[i]),
+                    if (i < checklistItems.length - 1) const SizedBox(height: 8),
+                  ],
+                ],
+              ),
+            );
+
+            final automationAndAudit = Column(
+              children: [
+                AdminCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Quick Automation Controls',
+                            style: TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w800),
+                          ),
+                          TextButton(
+                            onPressed: widget.onJumpToControls,
+                            child: const Text('All Controls'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      AdminOnOffRow(
+                        icon: Icons.bolt_outlined,
+                        title:
+                            'Auto-dispatch (${settings.dispatchTurnSeconds}s turn)',
+                        subtitle: 'Controls UstadPlace Pro ring priority queue',
+                        value: settings.autoDispatchEnabled,
+                        busy: _savingSwitch,
+                        onChanged: (v) => _toggleSetting(
+                          'Auto-dispatch ${v ? "ON" : "OFF"}',
+                          settings.copyWith(autoDispatchEnabled: v),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      AdminOnOffRow(
+                        icon: Icons.verified_user_outlined,
+                        title: 'Require verified CNIC KYC before bidding',
+                        subtitle: 'Only approved technicians can submit bids',
+                        value: settings.requireKycForBidding,
+                        busy: _savingSwitch,
+                        onChanged: (v) => _toggleSetting(
+                          'Require KYC ${v ? "ON" : "OFF"}',
+                          settings.copyWith(requireKycForBidding: v),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      AdminOnOffRow(
+                        icon: Icons.card_membership_outlined,
+                        title: 'Require active Zero-Commission Pass to bid',
+                        subtitle:
+                            'Weekly ${formatPkr(settings.weeklyPassPricePkr)} / Monthly ${formatPkr(settings.monthlyPassPricePkr)}',
+                        value: settings.requirePassForBidding,
+                        busy: _savingSwitch,
+                        onChanged: (v) => _toggleSetting(
+                          'Require Pass ${v ? "ON" : "OFF"}',
+                          settings.copyWith(requirePassForBidding: v),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                AdminCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Recent Admin Audit Log',
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 10),
+                      if (svc.auditLogs.isEmpty)
+                        const Text(
+                          'No admin actions logged yet.',
+                          style: TextStyle(
+                              fontSize: 12, color: AdminPalette.mutedInk),
+                        )
+                      else
+                        for (final log in svc.auditLogs.take(6))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AdminPalette.canvas,
+                                borderRadius: BorderRadius.circular(12),
+                                border:
+                                    Border.all(color: AdminPalette.hairline),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${log.action} • ${log.targetType}:${log.targetId}',
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700),
+                                        ),
+                                        Text(
+                                          'By ${log.actorName}',
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AdminPalette.mutedInk),
+                                        ),
+                                        if (log.detail.isNotEmpty)
+                                          Text(
+                                            log.detail,
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: AdminPalette.mutedInk),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    formatShortDate(log.createdAt),
+                                    style: const TextStyle(
+                                        fontSize: 10,
+                                        color: AdminPalette.mutedInk),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+
+            if (!twoCol) {
+              return Column(
+                children: [
+                  checklistCard,
+                  const SizedBox(height: 14),
+                  automationAndAudit,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: checklistCard),
+                const SizedBox(width: 14),
+                Expanded(child: automationAndAudit),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  String _shortWeekday(int weekday) {
+    switch (weekday) {
+      case DateTime.monday:
+        return 'Mon';
+      case DateTime.tuesday:
+        return 'Tue';
+      case DateTime.wednesday:
+        return 'Wed';
+      case DateTime.thursday:
+        return 'Thu';
+      case DateTime.friday:
+        return 'Fri';
+      case DateTime.saturday:
+        return 'Sat';
+      default:
+        return 'Sun';
+    }
+  }
+}
+
+class _ResponsiveGrid extends StatelessWidget {
+  final int columns;
+  final double spacing;
+  final List<Widget> children;
+
+  const _ResponsiveGrid({
+    required this.columns,
+    required this.spacing,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (int i = 0; i < children.length; i += columns) {
+      final slice = children.sublist(
+        i,
+        math.min(i + columns, children.length),
+      );
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (int j = 0; j < columns; j++) ...[
+                if (j > 0) SizedBox(width: spacing),
+                Expanded(
+                  child: j < slice.length ? slice[j] : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+      if (i + columns < children.length) {
+        rows.add(SizedBox(height: spacing));
+      }
+    }
+    return Column(children: rows);
+  }
+}
+
+class _TriageActionCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String countText;
+  final Color accent;
+  final Color bgTint;
+  final bool highlighted;
+  final VoidCallback onTap;
+
+  const _TriageActionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.countText,
+    required this.accent,
+    required this.bgTint,
+    required this.highlighted,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: bgTint,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: highlighted
+                ? accent.withValues(alpha: 0.45)
+                : AdminPalette.hairline,
+            width: highlighted ? 1.2 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: accent.withValues(alpha: 0.3)),
+                  ),
+                  child: Icon(icon, size: 17, color: accent),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    countText,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
                     ),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AdminPalette.ink,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AdminPalette.mutedInk,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Inspect queue →',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: accent,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccentKpiCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color accent;
+  final Color softBg;
+  final VoidCallback onTap;
+
+  const _AccentKpiCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.accent,
+    required this.softBg,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AdminPalette.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AdminPalette.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(height: 4, color: accent),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AdminPalette.mutedInk,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: softBg,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(icon, size: 15, color: accent),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: AdminPalette.ink,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MapRadarPin {
+  final String label;
+  final double lat;
+  final double lng;
+  final bool isWorker;
+
+  const _MapRadarPin({
+    required this.label,
+    required this.lat,
+    required this.lng,
+    required this.isWorker,
+  });
+}
+
+class _LiveFieldMapCard extends StatelessWidget {
+  final List<_MapRadarPin> markers;
+  final List<AdminZone> zones;
+  final int onlineCount;
+  final int openJobCount;
+  final bool workersOk;
+  final bool jobsOk;
+  final VoidCallback onInspectTechnicians;
+  final VoidCallback onInspectJobs;
+
+  const _LiveFieldMapCard({
+    required this.markers,
+    required this.zones,
+    required this.onlineCount,
+    required this.openJobCount,
+    required this.workersOk,
+    required this.jobsOk,
+    required this.onInspectTechnicians,
+    required this.onInspectJobs,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AdminPalette.obsidian,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AdminPalette.sidebarSurface),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Live Field Map',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  Text(
+                    'Real coordinates from worker_profiles & job_requests',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AdminPalette.sidebarMuted,
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  InkWell(
+                    onTap: onInspectTechnicians,
+                    child: _DarkMapLegendDot(
+                      color: AdminPalette.emerald,
+                      label:
+                          'Online Ustad (${workersOk ? onlineCount : "Err"})',
+                    ),
+                  ),
+                  InkWell(
+                    onTap: onInspectJobs,
+                    child: _DarkMapLegendDot(
+                      color: AdminPalette.orange,
+                      label: 'Open Job (${jobsOk ? openJobCount : "Err"})',
+                    ),
+                  ),
+                ],
+              ),
             ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              height: 230,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color(0xFF060B16),
+                border: Border.all(color: AdminPalette.sidebarSurface),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: CustomPaint(
+                painter: _FieldRadarPainter(
+                  markers: markers,
+                  zones: zones,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DarkMapLegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _DarkMapLegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: AdminPalette.sidebarText,
           ),
         ),
       ],
     );
   }
 }
+
+class _FieldRadarPainter extends CustomPainter {
+  final List<_MapRadarPin> markers;
+  final List<AdminZone> zones;
+
+  const _FieldRadarPainter({required this.markers, required this.zones});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+
+    // Grid lines
+    final gridPaint = Paint()
+      ..color = const Color(0xFF1E293B).withValues(alpha: 0.7)
+      ..strokeWidth = 1;
+    for (int i = 1; i < 6; i++) {
+      final dx = size.width * (i / 6);
+      canvas.drawLine(Offset(dx, 0), Offset(dx, size.height), gridPaint);
+    }
+    for (int j = 1; j < 4; j++) {
+      final dy = size.height * (j / 4);
+      canvas.drawLine(Offset(0, dy), Offset(size.width, dy), gridPaint);
+    }
+
+    // Concentric radar rings
+    final ringPaint = Paint()
+      ..color = AdminPalette.teal.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final maxR = math.min(size.width, size.height) * 0.45;
+    for (final factor in const [0.35, 0.68, 1.0]) {
+      canvas.drawCircle(center, maxR * factor, ringPaint);
+    }
+
+    // Coordinate bounds from real pins & zones
+    final lats = <double>[
+      for (final m in markers) m.lat,
+      for (final z in zones) z.lat,
+    ];
+    final lngs = <double>[
+      for (final m in markers) m.lng,
+      for (final z in zones) z.lng,
+    ];
+    double minLat = lats.isEmpty
+        ? AdminConfig.defaultCenterLat - 0.03
+        : lats.reduce(math.min);
+    double maxLat = lats.isEmpty
+        ? AdminConfig.defaultCenterLat + 0.03
+        : lats.reduce(math.max);
+    double minLng = lngs.isEmpty
+        ? AdminConfig.defaultCenterLng - 0.04
+        : lngs.reduce(math.min);
+    double maxLng = lngs.isEmpty
+        ? AdminConfig.defaultCenterLng + 0.04
+        : lngs.reduce(math.max);
+
+    if ((maxLat - minLat).abs() < 0.015) {
+      minLat -= 0.015;
+      maxLat += 0.015;
+    }
+    if ((maxLng - minLng).abs() < 0.02) {
+      minLng -= 0.02;
+      maxLng += 0.02;
+    }
+
+    Offset project(double lat, double lng) {
+      final pad = 28.0;
+      final nx = (lng - minLng) / (maxLng - minLng);
+      final ny = 1.0 - (lat - minLat) / (maxLat - minLat);
+      return Offset(
+        pad + nx.clamp(0.0, 1.0) * (size.width - pad * 2),
+        pad + ny.clamp(0.0, 1.0) * (size.height - pad * 2),
+      );
+    }
+
+    // Zone labels (subtle)
+    final zoneDotPaint = Paint()..color = const Color(0xFF475569);
+    for (final z in zones.take(6)) {
+      final pt = project(z.lat, z.lng);
+      canvas.drawCircle(pt, 2.2, zoneDotPaint);
+      _drawText(
+        canvas,
+        z.nameEn,
+        pt + const Offset(5, -6),
+        const TextStyle(fontSize: 9, color: Color(0xFF64748B)),
+      );
+    }
+
+    // Live markers
+    for (int i = 0; i < markers.length; i++) {
+      final m = markers[i];
+      final pt = project(m.lat, m.lng);
+      final color = m.isWorker ? AdminPalette.emerald : AdminPalette.orange;
+      canvas.drawCircle(
+        pt,
+        11,
+        Paint()..color = color.withValues(alpha: 0.22),
+      );
+      canvas.drawCircle(pt, 5, Paint()..color = color);
+      canvas.drawCircle(
+        pt,
+        5,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4,
+      );
+      if (i < 12) {
+        _drawText(
+          canvas,
+          m.label,
+          pt + const Offset(8, -6),
+          TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: m.isWorker ? AdminPalette.emeraldBorder : AdminPalette.orangeBorder,
+          ),
+        );
+      }
+    }
+
+    if (markers.isEmpty) {
+      _drawText(
+        canvas,
+        'No online technicians or active jobs to plot right now',
+        center - const Offset(130, 6),
+        const TextStyle(fontSize: 11, color: AdminPalette.sidebarMuted),
+      );
+    }
+  }
+
+  void _drawText(Canvas canvas, String text, Offset offset, TextStyle style) {
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '...',
+    )..layout(maxWidth: 110);
+    tp.paint(canvas, offset);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FieldRadarPainter oldDelegate) =>
+      oldDelegate.markers != markers || oldDelegate.zones != zones;
+}
+
+class _DayGmvPoint {
+  final String label;
+  final int amountPkr;
+
+  const _DayGmvPoint({required this.label, required this.amountPkr});
+}
+
+class _GmvByDayCard extends StatelessWidget {
+  final List<_DayGmvPoint> points;
+  final int totalWeekPkr;
+  final bool jobsOk;
+
+  const _GmvByDayCard({
+    required this.points,
+    required this.totalWeekPkr,
+    required this.jobsOk,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'GMV by Day (7d)',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    'Completed job value over last 7 days',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AdminPalette.mutedInk,
+                    ),
+                  ),
+                ],
+              ),
+              AdminStatusPill.teal(
+                jobsOk ? formatPkr(totalWeekPkr) : 'Error',
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 215,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _GmvBarChartPainter(points: points),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GmvBarChartPainter extends CustomPainter {
+  final List<_DayGmvPoint> points;
+
+  const _GmvBarChartPainter({required this.points});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    final maxVal = math.max(
+      1,
+      points.map((p) => p.amountPkr).reduce(math.max),
+    );
+    const bottomPad = 24.0;
+    const topPad = 20.0;
+    final chartHeight = size.height - bottomPad - topPad;
+
+    final gridPaint = Paint()
+      ..color = AdminPalette.hairline
+      ..strokeWidth = 1;
+    for (int i = 0; i <= 3; i++) {
+      final y = topPad + chartHeight * (i / 3);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    final slotW = size.width / points.length;
+    final barW = math.min(30.0, slotW * 0.52);
+
+    for (int i = 0; i < points.length; i++) {
+      final p = points[i];
+      final ratio = p.amountPkr / maxVal;
+      final barH = math.max(p.amountPkr > 0 ? 6.0 : 3.0, chartHeight * ratio);
+      final left = i * slotW + (slotW - barW) / 2;
+      final top = topPad + chartHeight - barH;
+      final rect = RRect.fromRectAndCorners(
+        Rect.fromLTWH(left, top, barW, barH),
+        topLeft: const Radius.circular(6),
+        topRight: const Radius.circular(6),
+      );
+      canvas.drawRRect(
+        rect,
+        Paint()
+          ..color = p.amountPkr > 0
+              ? AdminPalette.teal
+              : AdminPalette.subtleSurface,
+      );
+
+      if (p.amountPkr > 0) {
+        final label = p.amountPkr >= 1000
+            ? '${(p.amountPkr / 1000).toStringAsFixed(1)}k'
+            : '${p.amountPkr}';
+        _paintCenteredText(
+          canvas,
+          label,
+          Offset(i * slotW + slotW / 2, top - 14),
+          const TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            color: AdminPalette.teal,
+          ),
+        );
+      }
+
+      _paintCenteredText(
+        canvas,
+        p.label,
+        Offset(i * slotW + slotW / 2, size.height - 16),
+        const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: AdminPalette.mutedInk,
+        ),
+      );
+    }
+  }
+
+  void _paintCenteredText(
+      Canvas canvas, String text, Offset centerTop, TextStyle style) {
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(centerTop.dx - tp.width / 2, centerTop.dy));
+  }
+
+  @override
+  bool shouldRepaint(covariant _GmvBarChartPainter oldDelegate) =>
+      oldDelegate.points != points;
+}
+
+class _DonutSlice {
+  final String label;
+  final int count;
+  final Color color;
+  final int segmentIndex;
+
+  const _DonutSlice({
+    required this.label,
+    required this.count,
+    required this.color,
+    required this.segmentIndex,
+  });
+}
+
+class _JobsByStatusDonutCard extends StatelessWidget {
+  final int openCount;
+  final int activeCount;
+  final int completedCount;
+  final int cancelledCount;
+  final bool jobsOk;
+  final ValueChanged<int> onSelectSegment;
+
+  const _JobsByStatusDonutCard({
+    required this.openCount,
+    required this.activeCount,
+    required this.completedCount,
+    required this.cancelledCount,
+    required this.jobsOk,
+    required this.onSelectSegment,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final slices = [
+      _DonutSlice(
+        label: 'Open',
+        count: openCount,
+        color: AdminPalette.orange,
+        segmentIndex: 0,
+      ),
+      _DonutSlice(
+        label: 'Active / Assigned',
+        count: activeCount,
+        color: AdminPalette.sky,
+        segmentIndex: 1,
+      ),
+      _DonutSlice(
+        label: 'Completed',
+        count: completedCount,
+        color: AdminPalette.emerald,
+        segmentIndex: 2,
+      ),
+      _DonutSlice(
+        label: 'Cancelled',
+        count: cancelledCount,
+        color: AdminPalette.rose,
+        segmentIndex: 3,
+      ),
+    ];
+    final total = slices.fold<int>(0, (sum, s) => sum + s.count);
+
+    return AdminCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Jobs by Status',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          ),
+          const Text(
+            'Real lifecycle breakdown across job_requests',
+            style: TextStyle(fontSize: 11, color: AdminPalette.mutedInk),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              SizedBox(
+                width: 140,
+                height: 140,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CustomPaint(
+                      size: const Size(140, 140),
+                      painter: _DonutRingPainter(slices: slices, total: total),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          jobsOk ? '$total' : 'Err',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const Text(
+                          'Total Jobs',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: AdminPalette.mutedInk,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  children: [
+                    for (final s in slices)
+                      InkWell(
+                        onTap: () => onSelectSegment(s.segmentIndex),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 5, horizontal: 6),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: s.color,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  s.label,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                jobsOk
+                                    ? '${s.count} (${total == 0 ? 0 : ((s.count / total) * 100).round()}%)'
+                                    : 'Err',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DonutRingPainter extends CustomPainter {
+  final List<_DonutSlice> slices;
+  final int total;
+
+  const _DonutRingPainter({required this.slices, required this.total});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromCircle(
+      center: Offset(size.width / 2, size.height / 2),
+      radius: size.width / 2 - 12,
+    );
+    const stroke = 20.0;
+
+    if (total <= 0) {
+      canvas.drawArc(
+        rect,
+        0,
+        math.pi * 2,
+        false,
+        Paint()
+          ..color = AdminPalette.subtleSurface
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke,
+      );
+      return;
+    }
+
+    double startAngle = -math.pi / 2;
+    for (final s in slices) {
+      if (s.count <= 0) continue;
+      final sweep = (s.count / total) * math.pi * 2;
+      canvas.drawArc(
+        rect,
+        startAngle,
+        sweep,
+        false,
+        Paint()
+          ..color = s.color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke,
+      );
+      startAngle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutRingPainter oldDelegate) =>
+      oldDelegate.total != total || oldDelegate.slices != slices;
+}
+
+class _TradeBarData {
+  final String label;
+  final int count;
+
+  const _TradeBarData({required this.label, required this.count});
+}
+
+class _JobsByTradeCard extends StatelessWidget {
+  final List<_TradeBarData> bars;
+  final bool jobsOk;
+
+  const _JobsByTradeCard({required this.bars, required this.jobsOk});
+
+  @override
+  Widget build(BuildContext context) {
+    final maxCount = bars.isEmpty
+        ? 1
+        : math.max(1, bars.map((b) => b.count).reduce(math.max));
+
+    return AdminCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Jobs by Trade',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          ),
+          const Text(
+            'Service demand distribution across trades',
+            style: TextStyle(fontSize: 11, color: AdminPalette.mutedInk),
+          ),
+          const SizedBox(height: 14),
+          for (final b in bars.take(6))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 100,
+                    child: Text(
+                      b.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, c) => Stack(
+                        children: [
+                          Container(
+                            height: 10,
+                            width: c.maxWidth,
+                            decoration: BoxDecoration(
+                              color: AdminPalette.subtleSurface,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          Container(
+                            height: 10,
+                            width: jobsOk && b.count > 0
+                                ? math.max(10.0, c.maxWidth * (b.count / maxCount))
+                                : 0,
+                            decoration: BoxDecoration(
+                              color: AdminPalette.ink,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 30,
+                    child: Text(
+                      jobsOk ? '${b.count}' : 'Err',
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TableHeaderCell extends StatelessWidget {
+  final String text;
+
+  const _TableHeaderCell(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.7,
+          color: AdminPalette.mutedInk,
+        ),
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// CONTROLS TAB
+// =============================================================================
 
 class AdminControlsTab extends StatefulWidget {
   final VoidCallback onSignedOut;
@@ -745,7 +2647,7 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 520;
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           children: [
             ...banners,
             if (banners.isNotEmpty) const SizedBox(height: 10),
@@ -790,13 +2692,12 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                   const SizedBox(height: 8),
                   AdminOnOffRow(
                     icon: Icons.card_membership_outlined,
-                    title: 'Require Active Zero-Cut Pass to Bid',
-                    subtitle:
-                        'Enforce Weekly/Monthly Pass or free trial balance',
+                    title: 'Require Active Pass to Bid',
+                    subtitle: 'Enforce active Ustad Pass / trial expiry',
                     value: s.requirePassForBidding,
                     busy: _saving,
                     onChanged: (v) => _saveSettings(
-                      'Set Require Active Pass for Bidding to ${v ? "ON" : "OFF"}?',
+                      'Set Require Pass for Bidding to ${v ? "ON" : "OFF"}?',
                       s.copyWith(requirePassForBidding: v),
                     ),
                   ),
@@ -804,8 +2705,7 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                   AdminOnOffRow(
                     icon: Icons.construction_outlined,
                     title: 'Maintenance Mode',
-                    subtitle:
-                        'Display maintenance notice to new customer requests',
+                    subtitle: 'Pause new bookings while rolling out updates',
                     value: s.maintenanceMode,
                     busy: _saving,
                     onChanged: (v) => _saveSettings(
@@ -822,7 +2722,7 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Pass Pricing, Trial & Support',
+                    'Pass Pricing, Support & App Banner',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 12),
@@ -837,8 +2737,8 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                     TextField(
                       controller: _monthlyCtrl,
                       keyboardType: TextInputType.number,
-                      decoration:
-                          const InputDecoration(labelText: 'Monthly Pass (PKR)'),
+                      decoration: const InputDecoration(
+                          labelText: 'Monthly Pass (PKR)'),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -905,6 +2805,9 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                                 ),
                               );
                             },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AdminPalette.orangeDark,
+                      ),
                       child: const Text('Save Pricing & Banner Controls'),
                     ),
                   ),
@@ -1207,66 +3110,6 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
   }
 }
 
-class _KpiTile extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color accent;
-  final VoidCallback onTap;
-
-  const _KpiTile({
-    required this.label,
-    required this.value,
-    required this.accent,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: AdminCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AdminPalette.mutedInk,
-                    ),
-                  ),
-                ),
-                const Icon(Icons.arrow_forward_ios,
-                    size: 11, color: AdminPalette.mutedInk),
-              ],
-            ),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: accent,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ChecklistRowData {
   final int step;
   final String title;
@@ -1359,6 +3202,7 @@ class _ChecklistTile extends StatelessWidget {
               : ElevatedButton(
                   onPressed: item.onTap,
                   style: ElevatedButton.styleFrom(
+                      backgroundColor: AdminPalette.orangeDark,
                       minimumSize: const Size(0, 36)),
                   child: Text(item.actionLabel),
                 ),

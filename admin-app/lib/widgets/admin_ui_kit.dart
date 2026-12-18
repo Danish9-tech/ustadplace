@@ -75,6 +75,27 @@ class AdminStatusPill extends StatelessWidget {
         borderColor: AdminPalette.hairline,
       );
 
+  factory AdminStatusPill.orange(String label) => AdminStatusPill(
+        label: label,
+        textColor: AdminPalette.orangeDark,
+        bgColor: AdminPalette.orangeSoft,
+        borderColor: AdminPalette.orangeBorder,
+      );
+
+  factory AdminStatusPill.teal(String label) => AdminStatusPill(
+        label: label,
+        textColor: AdminPalette.teal,
+        bgColor: AdminPalette.tealSoft,
+        borderColor: AdminPalette.tealBorder,
+      );
+
+  factory AdminStatusPill.indigo(String label) => AdminStatusPill(
+        label: label,
+        textColor: AdminPalette.indigo,
+        bgColor: AdminPalette.indigoSoft,
+        borderColor: const Color(0xFFC7D2FE),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Container(
