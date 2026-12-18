@@ -669,13 +669,17 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                g.header,
-                                style: const TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.9,
-                                  color: AdminPalette.sidebarMuted,
+                              Expanded(
+                                child: Text(
+                                  g.header,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.9,
+                                    color: AdminPalette.sidebarMuted,
+                                  ),
                                 ),
                               ),
                               Icon(

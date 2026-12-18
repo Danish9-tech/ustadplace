@@ -1304,11 +1304,14 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Showing ${startIdx + 1}–$endIdx of ${filteredFeed.length}',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AdminPalette.mutedInk,
+                    Expanded(
+                      child: Text(
+                        'Showing ${startIdx + 1}–$endIdx of ${filteredFeed.length}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AdminPalette.mutedInk,
+                        ),
                       ),
                     ),
                     Row(
@@ -1862,12 +1865,13 @@ class _LiveFieldMapCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
-                    mainAxisSize: MainAxisSize.min,
+                  const Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       Icon(Icons.near_me_outlined,
                           size: 14, color: AdminPalette.mutedInk),
-                      SizedBox(width: 6),
                       Text(
                         'Live Field Map — Online Technicians & Open Jobs',
                         style: TextStyle(
