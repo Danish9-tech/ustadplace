@@ -7,7 +7,9 @@ import 'package:ustadplace_admin/services/admin_supabase_service.dart';
 import 'package:ustadplace_admin/theme/admin_theme.dart';
 
 void main() {
-  testWidgets('AdminAuthScreen renders login fields and Explore Live Admin Demo CTA', (tester) async {
+  testWidgets(
+      'AdminAuthScreen renders login fields and Explore Live Admin Demo CTA',
+      (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AdminTheme.light(),
@@ -19,7 +21,8 @@ void main() {
     expect(find.text('Explore Live Admin Demo'), findsOneWidget);
   });
 
-  testWidgets('AdminControlsTab renders Global App Switches and Pilot Zones in demo mode', (tester) async {
+  testWidgets('AdminControlsTab renders Global App Switches in demo mode',
+      (tester) async {
     AdminSupabaseService.instance.enterDemoSandbox();
     await tester.pumpWidget(
       MaterialApp(
@@ -34,17 +37,62 @@ void main() {
     expect(find.text('Require CNIC KYC to Bid'), findsOneWidget);
   });
 
-  testWidgets('AdminFleetKycTab renders KYC queue in demo mode', (tester) async {
+  testWidgets('AdminTechniciansTab renders technician roster in demo mode',
+      (tester) async {
     AdminSupabaseService.instance.enterDemoSandbox();
     await tester.pumpWidget(
       MaterialApp(
         theme: AdminTheme.light(),
         home: const Scaffold(
-          body: AdminFleetKycTab(initialSegment: 0),
+          body: AdminTechniciansTab(initialSegment: 0),
         ),
       ),
     );
     expect(find.text('Ansar Ahmed'), findsOneWidget);
     expect(find.text('Kamran Plumber'), findsOneWidget);
+  });
+
+  testWidgets(
+      'AdminCustomersTab renders customers only and excludes technicians',
+      (tester) async {
+    AdminSupabaseService.instance.enterDemoSandbox();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AdminTheme.light(),
+        home: const Scaffold(
+          body: AdminCustomersTab(initialSegment: 0),
+        ),
+      ),
+    );
+    expect(find.text('Bilal Raza'), findsOneWidget);
+    expect(find.text('Ansar Ahmed'), findsNothing);
+  });
+
+  testWidgets('AdminPassesTab renders pending payment request in demo mode',
+      (tester) async {
+    AdminSupabaseService.instance.enterDemoSandbox();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AdminTheme.light(),
+        home: const Scaffold(
+          body: AdminPassesTab(initialSegment: 0),
+        ),
+      ),
+    );
+    expect(find.text('Ref: TID-88492014'), findsOneWidget);
+  });
+
+  testWidgets('AdminReviewsSosTab renders SOS tickets in demo mode',
+      (tester) async {
+    AdminSupabaseService.instance.enterDemoSandbox();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AdminTheme.light(),
+        home: const Scaffold(
+          body: AdminReviewsSosTab(initialSegment: 1),
+        ),
+      ),
+    );
+    expect(find.text('Confirm ETA before technician arrives'), findsOneWidget);
   });
 }
