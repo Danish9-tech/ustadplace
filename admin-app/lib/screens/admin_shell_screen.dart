@@ -23,7 +23,6 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   final _globalSearchCtrl = TextEditingController();
   final Set<String> _collapsedGroups = {};
   bool _sidebarCollapsed = false;
-  bool _midnightContrast = false;
 
   int _tab = 0;
   // Tab indices:
@@ -43,11 +42,13 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   void initState() {
     super.initState();
     AdminSupabaseService.instance.addListener(_onServiceUpdate);
+    AdminThemeController.instance.addListener(_onServiceUpdate);
   }
 
   @override
   void dispose() {
     AdminSupabaseService.instance.removeListener(_onServiceUpdate);
+    AdminThemeController.instance.removeListener(_onServiceUpdate);
     _globalSearchCtrl.dispose();
     super.dispose();
   }
@@ -214,7 +215,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     ),
                     const SizedBox(height: 12),
                     if (workerHits.isNotEmpty) ...[
-                      const Text(
+                      Text(
                         'TECHNICIANS',
                         style: TextStyle(
                           fontSize: 10,
@@ -244,7 +245,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     ],
                     if (customerHits.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'CUSTOMERS',
                         style: TextStyle(
                           fontSize: 10,
@@ -273,7 +274,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     ],
                     if (jobHits.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'JOBS',
                         style: TextStyle(
                           fontSize: 10,
@@ -302,7 +303,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     ],
                     if (txHits.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'PASS PAYMENTS',
                         style: TextStyle(
                           fontSize: 10,
@@ -507,7 +508,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     },
                   ),
                   const Divider(height: 18),
-                  const Text(
+                  Text(
                     'RECENT DUTY & APP SYNC',
                     style: TextStyle(
                       fontSize: 10,
@@ -517,7 +518,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                   ),
                   const SizedBox(height: 6),
                   if (svc.liveActivity.isEmpty)
-                    const Text(
+                    Text(
                       'No recent transitions detected yet.',
                       style: TextStyle(
                           fontSize: 12, color: AdminPalette.mutedInk),
@@ -528,7 +529,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Text(
                           '• ${ev.actorName}: ${ev.action} (${ev.reason})',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             color: AdminPalette.ink,
                           ),
@@ -735,7 +736,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
       return Container(
         decoration: const BoxDecoration(
           color: AdminPalette.sidebarBg,
-          border: Border(right: BorderSide(color: AdminPalette.hairline)),
+          border: Border(right: BorderSide(color: AdminPalette.sidebarHairline)),
         ),
         child: SafeArea(
           child: Column(
@@ -809,14 +810,14 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                   ],
                 ),
               ),
-              Container(height: 1, color: AdminPalette.hairline),
+              Container(height: 1, color: AdminPalette.sidebarHairline),
               Expanded(
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(
                     compactRail ? 8 : 10,
-                    6,
+                    4,
                     compactRail ? 8 : 10,
-                    6,
+                    4,
                   ),
                   children: [
                     for (final g in groups) ...[
@@ -833,7 +834,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                           },
                           borderRadius: BorderRadius.circular(6),
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+                            padding: const EdgeInsets.fromLTRB(8, 4, 8, 1.5),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -886,7 +887,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                   ],
                 ),
               ),
-              Container(height: 1, color: AdminPalette.hairline),
+              Container(height: 1, color: AdminPalette.sidebarHairline),
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   compactRail ? 8 : 10,
@@ -972,8 +973,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         autofocus: true,
         child: Scaffold(
           key: _scaffoldKey,
-          backgroundColor:
-              _midnightContrast ? const Color(0xFF020617) : AdminPalette.canvas,
+          backgroundColor: AdminPalette.canvas,
           drawer: isWide
               ? null
               : Drawer(
@@ -985,8 +985,9 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                 ),
           appBar: AppBar(
             toolbarHeight: 58,
-            backgroundColor: AdminPalette.sidebarBg,
-            shape: const Border(
+            backgroundColor: AdminPalette.topbarBg,
+            foregroundColor: AdminPalette.ink,
+            shape: Border(
               bottom: BorderSide(color: AdminPalette.hairline),
             ),
             leading: isWide
@@ -1007,7 +1008,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                         controller: _globalSearchCtrl,
                         onChanged: (v) => setState(() => _globalSearch = v),
                         onSubmitted: _onGlobalSearchSubmit,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           color: AdminPalette.ink,
                         ),
@@ -1047,7 +1048,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                                               color:
                                                   AdminPalette.hairlineStrong),
                                         ),
-                                        child: const Text(
+                                        child: Text(
                                           'Ctrl+K',
                                           style: TextStyle(
                                             fontSize: 10,
@@ -1105,23 +1106,14 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     : const Icon(Icons.notifications_none, size: 19),
               ),
               IconButton(
-                tooltip: _midnightContrast
-                    ? 'Switch to Obsidian Slate'
-                    : 'Switch to Deep Midnight Contrast',
+                tooltip: AdminPalette.isDark
+                    ? 'Switch to Light Mode'
+                    : 'Switch to Dark Mode',
                 onPressed: () {
-                  setState(() => _midnightContrast = !_midnightContrast);
-                  showAdminFeedback(
-                    context,
-                    AdminActionResult(
-                      ok: true,
-                      message: _midnightContrast
-                          ? 'Deep Midnight contrast active.'
-                          : 'Obsidian Slate display active.',
-                    ),
-                  );
+                  AdminThemeController.instance.toggle();
                 },
                 icon: Icon(
-                  _midnightContrast
+                  AdminPalette.isDark
                       ? Icons.light_mode_outlined
                       : Icons.dark_mode_outlined,
                   size: 18,
@@ -1160,7 +1152,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                         children: [
                           Text(
                             svc.adminEmail,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
                               color: AdminPalette.ink,
@@ -1168,7 +1160,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                           ),
                           Text(
                             'Role: Admin • ${AdminConfig.envLabel}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10.5,
                               color: AdminPalette.mutedInk,
                             ),
@@ -1203,7 +1195,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                     backgroundColor: AdminPalette.subtleSurface,
                     child: Text(
                       _initialsFromEmail(svc.adminEmail),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
                         color: AdminPalette.ink,
@@ -1261,7 +1253,7 @@ class _SidebarNavTile extends StatelessWidget {
         duration: const Duration(milliseconds: 140),
         padding: EdgeInsets.symmetric(
           horizontal: compactRail ? 0 : 10,
-          vertical: compactRail ? 8 : 5.5,
+          vertical: compactRail ? 7 : 4.5,
         ),
         decoration: BoxDecoration(
           gradient: active

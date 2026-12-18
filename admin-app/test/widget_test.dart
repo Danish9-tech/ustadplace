@@ -30,6 +30,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => AdminThemeController.instance.setDark(false));
 
     AdminSupabaseService.instance.enterDemoSandbox();
     await tester.pumpWidget(
@@ -87,6 +88,16 @@ void main() {
     expect(find.text('Live App Duty & Field Sync'), findsOneWidget);
     expect(find.text('Recent Admin Audit Log'), findsOneWidget);
     expect(find.text('Full Audit Log →'), findsOneWidget);
+
+    // Light mode default + toggle to Dark mode and back
+    expect(AdminThemeController.instance.isDark, isFalse);
+    await tester.tap(find.byIcon(Icons.dark_mode_outlined));
+    await tester.pump();
+    expect(AdminThemeController.instance.isDark, isTrue);
+    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.light_mode_outlined));
+    await tester.pump();
+    expect(AdminThemeController.instance.isDark, isFalse);
 
     // Toggle Active Areas -> All Areas on Live Field Map
     await tester.tap(find.text('Active Areas'));

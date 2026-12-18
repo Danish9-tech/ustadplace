@@ -44,7 +44,7 @@ class _TabSectionHeader extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 color: AdminPalette.ink,
@@ -54,7 +54,7 @@ class _TabSectionHeader extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: const TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
+              style: TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
             ),
           ],
         ),
@@ -200,7 +200,7 @@ class _AdminLiveDispatchTabState extends State<AdminLiveDispatchTab> {
                 children: [
                   Text(
                     'Open & Active Queue (${openJobs.length})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       color: AdminPalette.ink,
@@ -208,7 +208,7 @@ class _AdminLiveDispatchTabState extends State<AdminLiveDispatchTab> {
                   ),
                   const SizedBox(height: 10),
                   if (openJobs.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Text(
                         'No open or active jobs awaiting dispatch.',
@@ -242,7 +242,7 @@ class _AdminLiveDispatchTabState extends State<AdminLiveDispatchTab> {
                                   Expanded(
                                     child: Text(
                                       j.titleEn,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                         color: AdminPalette.ink,
@@ -260,7 +260,7 @@ class _AdminLiveDispatchTabState extends State<AdminLiveDispatchTab> {
                               const SizedBox(height: 4),
                               Text(
                                 '${AdminConfig.tradeLabel(j.trade)} • ${j.customerName} • ${j.neighborhoodId} • ${formatPkr(j.effectivePricePkr)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: AdminPalette.mutedInk,
                                 ),
@@ -283,7 +283,7 @@ class _AdminLiveDispatchTabState extends State<AdminLiveDispatchTab> {
                     selectedJob != null
                         ? 'Matching Technicians for "${selectedJob.titleEn}"'
                         : 'Verified Technicians (${onlineTechs.length})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       color: AdminPalette.ink,
@@ -291,7 +291,7 @@ class _AdminLiveDispatchTabState extends State<AdminLiveDispatchTab> {
                   ),
                   const SizedBox(height: 10),
                   if (onlineTechs.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Text(
                         'No verified non-suspended technicians available.',
@@ -318,7 +318,7 @@ class _AdminLiveDispatchTabState extends State<AdminLiveDispatchTab> {
                                       Expanded(
                                         child: Text(
                                           w.fullName,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
                                             color: AdminPalette.ink,
@@ -333,7 +333,7 @@ class _AdminLiveDispatchTabState extends State<AdminLiveDispatchTab> {
                                   const SizedBox(height: 3),
                                   Text(
                                     '${AdminConfig.tradeLabel(w.trade)} • ${w.neighborhoodId} • ${formatPkr(w.startingRatePkr)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       color: AdminPalette.mutedInk,
                                     ),
@@ -422,7 +422,7 @@ class AdminZonesTradesTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Service Trades Supply & Demand',
                 style: TextStyle(
                   fontSize: 15,
@@ -454,7 +454,7 @@ class AdminZonesTradesTab extends StatelessWidget {
                           Expanded(
                             child: Text(
                               '${t.labelEn} (${t.labelUr})',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: AdminPalette.ink,
@@ -483,7 +483,7 @@ class AdminZonesTradesTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Configured Neighborhood Sectors',
                 style: TextStyle(
                   fontSize: 15,
@@ -509,7 +509,7 @@ class AdminZonesTradesTab extends StatelessWidget {
                           children: [
                             Text(
                               z.nameEn,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: AdminPalette.ink,
@@ -517,7 +517,7 @@ class AdminZonesTradesTab extends StatelessWidget {
                             ),
                             Text(
                               '${z.zone} • (${z.lat.toStringAsFixed(4)}, ${z.lng.toStringAsFixed(4)})',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AdminPalette.mutedInk,
                               ),
@@ -641,7 +641,7 @@ class AdminRevenueTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Verified Pass Revenue by Payment Method',
                 style: TextStyle(
                   fontSize: 15,
@@ -651,7 +651,7 @@ class AdminRevenueTab extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               if (byProvider.isEmpty)
-                const Text(
+                Text(
                   'No verified pass transactions yet.',
                   style: TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
                 )
@@ -671,7 +671,7 @@ class AdminRevenueTab extends StatelessWidget {
                         children: [
                           Text(
                             e.key.toUpperCase(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AdminPalette.ink,
@@ -711,7 +711,7 @@ class _RevenueMetricBox extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: AdminPalette.mutedInk,
@@ -881,7 +881,7 @@ class _AdminBroadcastsTabState extends State<AdminBroadcastsTab> {
             children: [
               Text(
                 'Published Broadcasts (${svc.broadcasts.length})',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: AdminPalette.ink,
@@ -889,7 +889,7 @@ class _AdminBroadcastsTabState extends State<AdminBroadcastsTab> {
               ),
               const SizedBox(height: 10),
               if (svc.broadcasts.isEmpty)
-                const Text(
+                Text(
                   'No broadcasts published yet.',
                   style: TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
                 )
@@ -913,7 +913,7 @@ class _AdminBroadcastsTabState extends State<AdminBroadcastsTab> {
                             Expanded(
                               child: Text(
                                 b.title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: AdminPalette.ink,
@@ -926,7 +926,7 @@ class _AdminBroadcastsTabState extends State<AdminBroadcastsTab> {
                         const SizedBox(height: 4),
                         Text(
                           b.body,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             color: AdminPalette.mutedInk,
                           ),
@@ -982,7 +982,7 @@ class AdminRolesTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Active Operator Session',
                 style: TextStyle(
                   fontSize: 15,
@@ -993,14 +993,14 @@ class AdminRolesTab extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Signed in as: ${svc.adminEmail}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: AdminPalette.ink,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'All destructive actions require confirmation, audit reason, and server-side SECURITY DEFINER RPC validation.',
                 style: TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
               ),
@@ -1014,7 +1014,7 @@ class AdminRolesTab extends StatelessWidget {
             children: [
               Text(
                 'Admin Accounts in Profiles (${admins.length})',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: AdminPalette.ink,
@@ -1022,7 +1022,7 @@ class AdminRolesTab extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               if (admins.isEmpty)
-                const Text(
+                Text(
                   'No profile rows with role=admin loaded.',
                   style: TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
                 )
@@ -1044,7 +1044,7 @@ class AdminRolesTab extends StatelessWidget {
                             children: [
                               Text(
                                 a.fullName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: AdminPalette.ink,
@@ -1052,7 +1052,7 @@ class AdminRolesTab extends StatelessWidget {
                               ),
                               Text(
                                 '${a.phone.isEmpty ? a.id : a.phone} • Added ${formatShortDate(a.createdAt)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: AdminPalette.mutedInk,
                                 ),
@@ -1167,7 +1167,7 @@ class _AdminAuditLogTabState extends State<AdminAuditLogTab> {
         const SizedBox(height: 12),
         AdminCard(
           child: filtered.isEmpty
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
                   child: Text(
                     'No audit log entries match this filter.',
@@ -1195,7 +1195,7 @@ class _AdminAuditLogTabState extends State<AdminAuditLogTab> {
                                 Expanded(
                                   child: Text(
                                     '${log.action} • ${log.targetType}:${log.targetId}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                       color: AdminPalette.ink,
@@ -1214,7 +1214,7 @@ class _AdminAuditLogTabState extends State<AdminAuditLogTab> {
                             const SizedBox(height: 3),
                             Text(
                               'Actor: ${log.actorName}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AdminPalette.mutedInk,
                               ),
@@ -1231,7 +1231,7 @@ class _AdminAuditLogTabState extends State<AdminAuditLogTab> {
                             if (log.detail.isNotEmpty)
                               Text(
                                 log.detail,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: AdminPalette.mutedInk,
                                 ),

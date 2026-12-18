@@ -174,7 +174,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   Expanded(
                     child: Text(
                       job.titleEn,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: AdminPalette.ink,
@@ -202,7 +202,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                 const SizedBox(height: 8),
                 Text(
                   job.description,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     color: AdminPalette.mutedInk,
                   ),
@@ -228,7 +228,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
               ),
               if (bids.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Submitted Bids',
                   style: TextStyle(
                     fontSize: 13,
@@ -249,7 +249,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                     ),
                     child: Text(
                       '${b.workerName} • ${formatPkr(b.amountPkr)} • ${b.etaMinutes}m ETA (${b.status})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AdminPalette.ink,
@@ -261,7 +261,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                 const SizedBox(height: 12),
                 Text(
                   'Admin Notes (${notes.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                     color: AdminPalette.ink,
@@ -273,7 +273,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       '• ${n.authorName}: ${n.note}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AdminPalette.mutedInk,
                       ),
@@ -666,7 +666,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                const Text(
+                Text(
                   'Command Center',
                   style: TextStyle(
                     fontSize: 24,
@@ -678,7 +678,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                 const SizedBox(height: 2),
                 Text(
                   'Task-driven triage for UstadPlace Customer & Pro apps · Synced $syncedLabel',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: AdminPalette.mutedInk,
                   ),
@@ -698,7 +698,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
                   style: OutlinedButton.styleFrom(
                     backgroundColor: AdminPalette.card,
-                    side: const BorderSide(color: AdminPalette.hairlineStrong),
+                    side: BorderSide(color: AdminPalette.hairlineStrong),
                     minimumSize: const Size(0, 36),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
@@ -715,7 +715,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'NEEDS MY ACTION NOW',
                 style: TextStyle(
@@ -993,7 +993,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1137,7 +1137,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AdminPalette.hairline),
                   ),
-                  child: const Column(
+                  child: Column(
                     children: [
                       Icon(Icons.inbox_outlined,
                           size: 28, color: AdminPalette.mutedInk),
@@ -1173,7 +1173,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                           defaultVerticalAlignment:
                               TableCellVerticalAlignment.middle,
                           children: [
-                            const TableRow(
+                            TableRow(
                               decoration: BoxDecoration(
                                 border: Border(
                                   bottom: BorderSide(color: AdminPalette.hairline),
@@ -1189,7 +1189,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                             ),
                             for (final j in pageRows)
                               TableRow(
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   border: Border(
                                     bottom: BorderSide(
                                         color: AdminPalette.hairline),
@@ -1215,7 +1215,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                                                 j.titleEn,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 12.5,
                                                   fontWeight: FontWeight.w700,
                                                   color: AdminPalette.ink,
@@ -1237,7 +1237,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                                             '${j.customerName} • ${j.neighborhoodId}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 11,
                                               color: AdminPalette.mutedInk,
                                             ),
@@ -1253,7 +1253,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                                           horizontal: 10, vertical: 10),
                                       child: Text(
                                         AdminConfig.tradeLabel(j.trade),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                           color: AdminPalette.ink,
@@ -1268,7 +1268,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                                           horizontal: 10, vertical: 10),
                                       child: Text(
                                         formatPkr(j.effectivePricePkr),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
                                           color: AdminPalette.ink,
@@ -1294,7 +1294,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                                           horizontal: 10, vertical: 10),
                                       child: Text(
                                         formatShortDate(j.createdAt),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11,
                                           color: AdminPalette.mutedInk,
                                         ),
@@ -1318,7 +1318,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                       child: Text(
                         'Showing ${startIdx + 1}–$endIdx of ${filteredFeed.length}',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           color: AdminPalette.mutedInk,
                         ),
@@ -1335,7 +1335,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                         ),
                         Text(
                           'Page ${currentPage + 1} / $totalPages',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: AdminPalette.ink,
@@ -1369,7 +1369,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Operations checklist',
                           maxLines: 1,
@@ -1401,7 +1401,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                           const SizedBox(width: 4),
                           Text(
                             '$doneCount/${checklistItems.length}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AdminPalette.mutedInk,
@@ -1427,7 +1427,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Quick Automation Controls',
                           maxLines: 1,
@@ -1519,7 +1519,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Live App Duty & Field Sync',
                           maxLines: 1,
@@ -1536,7 +1536,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   ),
                   const SizedBox(height: 10),
                   if (svc.liveActivity.isEmpty)
-                    const Text(
+                    Text(
                       'Waiting for UstadPlace Pro & Customer app updates.',
                       style: TextStyle(
                           fontSize: 12, color: AdminPalette.mutedInk),
@@ -1560,7 +1560,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                                 children: [
                                   Text(
                                     '${ev.actorName} • ${ev.action}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: AdminPalette.ink,
@@ -1570,7 +1570,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                                     '${ev.reason} • ${ev.detail}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       color: AdminPalette.mutedInk,
                                     ),
@@ -1600,7 +1600,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Recent Admin Audit Log',
                           maxLines: 1,
@@ -1620,7 +1620,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   ),
                   const SizedBox(height: 10),
                   if (svc.auditLogs.isEmpty)
-                    const Text(
+                    Text(
                       'No admin actions logged yet.',
                       style: TextStyle(
                           fontSize: 12, color: AdminPalette.mutedInk),
@@ -1647,7 +1647,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                                     '${log.action} • ${log.targetType}:${log.targetId}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: AdminPalette.ink,
@@ -1657,7 +1657,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                                     'By ${log.actorName}${log.reason.isNotEmpty ? ' • ${log.reason}' : ''}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       color: AdminPalette.mutedInk,
                                     ),
@@ -1815,12 +1815,16 @@ class _TriageActionCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: tintHighlightCard
-              ? const Color(0xFF211016)
+              ? (AdminPalette.isDark
+                  ? const Color(0xFF211016)
+                  : AdminPalette.orangeSoft)
               : AdminPalette.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: tintHighlightCard
-                ? AdminPalette.roseBorder
+                ? (AdminPalette.isDark
+                    ? AdminPalette.roseBorder
+                    : AdminPalette.orangeBorder)
                 : (highlighted
                     ? accent.withValues(alpha: 0.45)
                     : AdminPalette.hairline),
@@ -1871,7 +1875,7 @@ class _TriageActionCard extends StatelessWidget {
               title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
                 color: AdminPalette.ink,
@@ -1882,7 +1886,7 @@ class _TriageActionCard extends StatelessWidget {
               subtitle,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 color: AdminPalette.mutedInk,
               ),
@@ -1946,7 +1950,7 @@ class _AccentKpiCard extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: AdminPalette.mutedInk,
@@ -1969,7 +1973,7 @@ class _AccentKpiCard extends StatelessWidget {
               value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: AdminPalette.ink,
@@ -2098,7 +2102,7 @@ class _LiveFieldMapCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Wrap(
+                  Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 6,
                     runSpacing: 4,
@@ -2117,7 +2121,7 @@ class _LiveFieldMapCard extends StatelessWidget {
                   ),
                   Text(
                     '${workersOk ? onlineCount : "Err"} online · ${jobsOk ? openJobCount : "Err"} open/active jobs · $activeZoneCount/${zones.length} active sectors',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       color: AdminPalette.mutedInk,
                     ),
@@ -2169,7 +2173,7 @@ class _LiveFieldMapCard extends StatelessWidget {
               height: 235,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: AdminPalette.obsidian,
+                color: AdminPalette.mapCanvas,
                 border: Border.all(color: AdminPalette.hairline),
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -2324,7 +2328,7 @@ class _MapZoomBtn extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
             color: AdminPalette.ink,
@@ -2361,7 +2365,7 @@ class _DarkMapLegendDot extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
               color: AdminPalette.ink,
@@ -2399,7 +2403,7 @@ class _FieldRadarPainter extends CustomPainter {
 
     // Subtle grid lines
     final gridPaint = Paint()
-      ..color = AdminPalette.hairline.withValues(alpha: 0.45)
+      ..color = const Color(0xFF1E293B).withValues(alpha: 0.55)
       ..strokeWidth = 1;
     for (int i = 1; i < 6; i++) {
       final dx = size.width * (i / 6);
@@ -2415,7 +2419,7 @@ class _FieldRadarPainter extends CustomPainter {
     for (final entry in const [
       (0.38, AdminPalette.orange),
       (0.70, AdminPalette.sky),
-      (1.00, AdminPalette.hairlineStrong),
+      (1.00, Color(0xFF334155)),
     ]) {
       canvas.drawCircle(
         center,
@@ -2616,13 +2620,13 @@ class _GmvByDayCard extends StatelessWidget {
                   children: [
                     Text(
                       'GMV by Day (${selectedRange.toLowerCase()})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color: AdminPalette.ink,
                       ),
                     ),
-                    const Text(
+                    Text(
                       'Completed job PKR volume',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -2680,7 +2684,10 @@ class _GmvByDayCard extends StatelessWidget {
             height: 215,
             width: double.infinity,
             child: CustomPaint(
-              painter: _GmvBarChartPainter(points: points),
+              painter: _GmvBarChartPainter(
+                points: points,
+                gridColor: AdminPalette.hairline,
+              ),
             ),
           ),
         ],
@@ -2691,8 +2698,12 @@ class _GmvByDayCard extends StatelessWidget {
 
 class _GmvBarChartPainter extends CustomPainter {
   final List<_DayGmvPoint> points;
+  final Color gridColor;
 
-  const _GmvBarChartPainter({required this.points});
+  const _GmvBarChartPainter({
+    required this.points,
+    required this.gridColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2708,7 +2719,7 @@ class _GmvBarChartPainter extends CustomPainter {
     final chartH = size.height - bottomPad - topPad;
 
     final gridPaint = Paint()
-      ..color = AdminPalette.hairline
+      ..color = gridColor
       ..strokeWidth = 1;
     for (int i = 0; i <= 4; i++) {
       final y = topPad + chartH * (i / 4);
@@ -2772,7 +2783,7 @@ class _GmvBarChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GmvBarChartPainter oldDelegate) =>
-      oldDelegate.points != points;
+      oldDelegate.points != points || oldDelegate.gridColor != gridColor;
 }
 
 class _DonutSlice {
@@ -2846,7 +2857,7 @@ class _JobsByStatusDonutCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Jobs by Status',
                   style: TextStyle(
@@ -2898,7 +2909,7 @@ class _JobsByStatusDonutCard extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   s.label,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: AdminPalette.ink,
@@ -2907,7 +2918,7 @@ class _JobsByStatusDonutCard extends StatelessWidget {
                               ),
                               Text(
                                 jobsOk ? '${s.count}' : 'Err',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
                                   color: AdminPalette.ink,
@@ -3011,7 +3022,7 @@ class _JobsByTradeCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Jobs by Trade',
                   style: TextStyle(
@@ -3039,7 +3050,7 @@ class _JobsByTradeCard extends StatelessWidget {
                       b.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: AdminPalette.mutedInk,
@@ -3067,10 +3078,14 @@ class _JobsByTradeCard extends StatelessWidget {
                                 ? math.max(12.0, c.maxWidth * (b.count / maxCount))
                                 : 0,
                             decoration: BoxDecoration(
-                              color: AdminPalette.subtleSurface,
+                              color: AdminPalette.isDark
+                                  ? AdminPalette.subtleSurface
+                                  : AdminPalette.sidebarBg,
                               borderRadius: BorderRadius.circular(4),
                               border: Border.all(
-                                  color: AdminPalette.hairlineStrong,
+                                  color: AdminPalette.isDark
+                                      ? AdminPalette.hairlineStrong
+                                      : AdminPalette.sidebarBg,
                                   width: 0.7),
                             ),
                           ),
@@ -3084,7 +3099,7 @@ class _JobsByTradeCard extends StatelessWidget {
                     child: Text(
                       jobsOk ? '${b.count}' : 'Err',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: AdminPalette.ink,
@@ -3348,7 +3363,7 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Global App Switches',
                     style: TextStyle(
                       fontSize: 15,
@@ -3357,7 +3372,7 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Control behavior across Customer App and UstadPlace Pro (`platform_settings`).',
                     style: TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
                   ),
@@ -3418,7 +3433,7 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Pass Pricing, Support & App Banner',
                     style: TextStyle(
                       fontSize: 15,
@@ -3520,7 +3535,7 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -3564,7 +3579,7 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                               children: [
                                 Text(
                                   z.nameEn,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: AdminPalette.ink,
@@ -3572,7 +3587,7 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                                 ),
                                 Text(
                                   '${z.zone} • ${z.surgeMultiplier.toStringAsFixed(2)}x surge',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 11,
                                       color: AdminPalette.mutedInk),
                                 ),
@@ -3630,12 +3645,12 @@ class _AdminControlsTabState extends State<AdminControlsTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Signed-in Admin',
+                        Text('Signed-in Admin',
                             style: TextStyle(
                                 fontSize: 12, color: AdminPalette.mutedInk)),
                         const SizedBox(height: 2),
                         Text(svc.adminEmail,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AdminPalette.ink,
@@ -3724,7 +3739,7 @@ class _ChecklistTile extends StatelessWidget {
                           size: 14, color: AdminPalette.emerald)
                       : Text(
                           '${item.step}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             color: AdminPalette.mutedInk,
@@ -3739,7 +3754,7 @@ class _ChecklistTile extends StatelessWidget {
               children: [
                 Text(
                   item.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AdminPalette.ink,

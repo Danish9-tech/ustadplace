@@ -164,7 +164,7 @@ class AdminOnOffRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AdminPalette.ink,
@@ -173,7 +173,7 @@ class AdminOnOffRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 11, color: AdminPalette.mutedInk),
+                  style: TextStyle(fontSize: 11, color: AdminPalette.mutedInk),
                 ),
               ],
             ),
@@ -237,7 +237,7 @@ Future<AdminConfirmResult?> showAdminConfirmDialog({
         backgroundColor: AdminPalette.card,
         title: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w800,
             color: AdminPalette.ink,
@@ -279,7 +279,7 @@ Future<AdminConfirmResult?> showAdminConfirmDialog({
               ],
               Text(
                 message,
-                style: const TextStyle(fontSize: 13, color: AdminPalette.mutedInk),
+                style: TextStyle(fontSize: 13, color: AdminPalette.mutedInk),
               ),
               if (showReasonField || requireReason) ...[
                 const SizedBox(height: 12),
@@ -446,7 +446,7 @@ class _StoragePhotoTileState extends State<StoragePhotoTile> {
                 children: [
                   Text(
                     widget.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: AdminPalette.ink,
@@ -508,7 +508,7 @@ class _StoragePhotoTileState extends State<StoragePhotoTile> {
               Image.network(
                 _resolved!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Center(
+                errorBuilder: (_, __, ___) => Center(
                   child: Icon(Icons.broken_image_outlined, size: 22, color: AdminPalette.mutedInk),
                 ),
               )
@@ -517,11 +517,11 @@ class _StoragePhotoTileState extends State<StoragePhotoTile> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.photo_camera_outlined, size: 18, color: AdminPalette.mutedInk),
+                    Icon(Icons.photo_camera_outlined, size: 18, color: AdminPalette.mutedInk),
                     const SizedBox(height: 4),
                     Text(
                       widget.rawUrl != null && widget.rawUrl!.isNotEmpty ? 'Uploaded' : 'None',
-                      style: const TextStyle(fontSize: 10, color: AdminPalette.mutedInk),
+                      style: TextStyle(fontSize: 10, color: AdminPalette.mutedInk),
                     ),
                   ],
                 ),

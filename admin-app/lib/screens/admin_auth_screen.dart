@@ -123,7 +123,7 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -257,7 +257,7 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                           : Text(isMfaStep ? 'Verify 2FA & Enter' : 'Sign In to Admin Command'),
                     ),
                     const SizedBox(height: 12),
-                    const Divider(color: AdminPalette.hairline, height: 1),
+                    Divider(color: AdminPalette.hairline, height: 1),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _openDemoSandbox,

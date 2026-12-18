@@ -345,17 +345,37 @@ class ProSupabaseService extends ChangeNotifier {
     final db = _client;
     if (db == null) return;
     final existing =
-        await db.from('profiles').select('id').eq('id', uid).maybeSingle();
-    if (existing == null) {
-      await db.from('profiles').insert({
-        'id': uid,
-        'full_name':
-            (name != null && name.trim().isNotEmpty) ? name.trim() : 'Karachi Technician',
-        'phone': (phone != null && phone.trim().isNotEmpty)
-            ? phone.trim()
-            : 'user-${uid.substring(0, 8)}',
-        'role': 'worker',
-      });
+        await db.from('profiles').select('id').eq('id', uid).limit(1);
+    if ((existing as List).isEmpty) {
+      final metaName =
+          db.auth.currentUser?.userMetadata?['full_name']?.toString().trim();
+      final resolvedName = (name != null && name.trim().isNotEmpty)
+          ? name.trim()
+          : (metaName != null && metaName.isNotEmpty
+              ? metaName
+              : 'Karachi Technician');
+      final authPhone = db.auth.currentUser?.phone?.trim();
+      final resolvedPhone = (phone != null && phone.trim().isNotEmpty)
+          ? phone.trim()
+          : (authPhone != null && authPhone.isNotEmpty
+              ? authPhone
+              : 'user-${uid.substring(0, 8)}');
+      try {
+        await db.from('profiles').insert({
+          'id': uid,
+          'full_name': resolvedName,
+          'phone': resolvedPhone,
+          'role': 'worker',
+        });
+      } catch (_) {
+        // Fallback if phone already exists on another profile row.
+        await db.from('profiles').insert({
+          'id': uid,
+          'full_name': resolvedName,
+          'phone': 'user-${uid.substring(0, 8)}',
+          'role': 'worker',
+        });
+      }
     }
   }
 
@@ -551,20 +571,32 @@ class ProSupabaseService extends ChangeNotifier {
           .from('worker_profiles')
           .update(patch)
           .eq('id', uid)
-          .select('id, is_online')
-          .maybeSingle();
+          .select('id, is_online');
 
-      if (updated == null) {
+      if ((updated as List).isEmpty) {
         await _ensureStarterWorkerRow(
           uid: uid,
           isOnline: isOnline,
           lat: lat,
           lng: lng,
         );
+        // protect_worker_insert_defaults forces is_online=false on INSERT;
+        // apply desired duty state immediately after starter row creation.
+        if (isOnline) {
+          await db.from('worker_profiles').update(patch).eq('id', uid);
+        }
       }
       return const ProAuthResult(ok: true);
     } catch (e) {
-      return ProAuthResult(ok: false, error: e.toString());
+      final msg = e.toString();
+      if (msg.contains('suspended technicians cannot go online')) {
+        return const ProAuthResult(
+          ok: false,
+          error:
+              'Account suspended — contact UstadPlace support to reactivate duty access.',
+        );
+      }
+      return ProAuthResult(ok: false, error: msg);
     }
   }
 
@@ -623,10 +655,9 @@ class ProSupabaseService extends ChangeNotifier {
             'updated_at': DateTime.now().toIso8601String(),
           })
           .eq('id', uid)
-          .select('id')
-          .maybeSingle();
+          .select('id');
 
-      if (updated == null) {
+      if ((updated as List).isEmpty) {
         await _ensureStarterWorkerRow(
           uid: uid,
           isOnline: false,

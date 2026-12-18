@@ -22,13 +22,16 @@ class _UstadPlaceAdminAppState extends State<UstadPlaceAdminApp> {
   Widget build(BuildContext context) {
     final authenticated = AdminSupabaseService.instance.hasAdminSession;
 
-    return MaterialApp(
-      title: 'UstadPlace Admin',
-      debugShowCheckedModeBanner: false,
-      theme: AdminTheme.light(),
-      home: authenticated
-          ? AdminShellScreen(onSignedOut: () => setState(() {}))
-          : AdminAuthScreen(onAuthenticated: () => setState(() {})),
+    return AnimatedBuilder(
+      animation: AdminThemeController.instance,
+      builder: (context, _) => MaterialApp(
+        title: 'UstadPlace Admin',
+        debugShowCheckedModeBanner: false,
+        theme: AdminTheme.current,
+        home: authenticated
+            ? AdminShellScreen(onSignedOut: () => setState(() {}))
+            : AdminAuthScreen(onAuthenticated: () => setState(() {})),
+      ),
     );
   }
 }

@@ -24,7 +24,7 @@ class _TabSegmentHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AdminPalette.card,
         border: Border(bottom: BorderSide(color: AdminPalette.hairline)),
       ),
@@ -114,7 +114,7 @@ class _EmptyQueueState extends StatelessWidget {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
+            style: TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
           ),
         ],
       ),
@@ -154,7 +154,7 @@ Future<void> _openNotesDialog({
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (notes.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Text(
                         'No internal admin notes yet.',
@@ -190,7 +190,7 @@ Future<void> _openNotesDialog({
                                 ),
                                 Text(
                                   formatShortDate(n.createdAt),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10,
                                     color: AdminPalette.mutedInk,
                                   ),
@@ -491,7 +491,7 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
                   w.passExpiresAt != null
                       ? 'Current expiry: ${formatShortDate(w.passExpiresAt!)}'
                       : 'No active pass on record.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: AdminPalette.mutedInk,
                   ),
@@ -661,7 +661,7 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
                                       const SizedBox(height: 2),
                                       Text(
                                         '${AdminConfig.tradeLabel(w.trade)} • ${w.phone} • ${w.neighborhoodId}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           color: AdminPalette.mutedInk,
                                         ),
@@ -700,14 +700,14 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
                                 ),
                                 Text(
                                   'Rating: ${w.rating.toStringAsFixed(1)} (${w.reviewCount})',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AdminPalette.mutedInk,
                                   ),
                                 ),
                                 Text(
                                   'Jobs: ${w.completedJobs}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AdminPalette.mutedInk,
                                   ),
@@ -992,7 +992,7 @@ class _AdminCustomersTabState extends State<AdminCustomersTab> {
         content: SizedBox(
           width: 460,
           child: jobs.isEmpty
-              ? const Text(
+              ? Text(
                   'This customer has not posted any jobs yet.',
                   style: TextStyle(fontSize: 12, color: AdminPalette.mutedInk),
                 )
@@ -1032,7 +1032,7 @@ class _AdminCustomersTabState extends State<AdminCustomersTab> {
                                 const SizedBox(height: 4),
                                 Text(
                                   '${AdminConfig.tradeLabel(j.trade)} • ${formatPkr(j.effectivePricePkr)} • ${formatShortDate(j.createdAt)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: AdminPalette.mutedInk,
                                   ),
@@ -1140,7 +1140,7 @@ class _AdminCustomersTabState extends State<AdminCustomersTab> {
                                       const SizedBox(height: 2),
                                       Text(
                                         '${c.phone.isEmpty ? 'No phone' : c.phone} • Language: ${c.preferredLanguage.toUpperCase()}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           color: AdminPalette.mutedInk,
                                         ),
@@ -1167,14 +1167,14 @@ class _AdminCustomersTabState extends State<AdminCustomersTab> {
                                 ),
                                 Text(
                                   'Completed Spend: ${formatPkr(totalSpend)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AdminPalette.mutedInk,
                                   ),
                                 ),
                                 Text(
                                   'Joined: ${formatShortDate(c.createdAt)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AdminPalette.mutedInk,
                                   ),
@@ -1522,7 +1522,7 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
                                       const SizedBox(height: 2),
                                       Text(
                                         '${AdminConfig.tradeLabel(j.trade)} • ${j.neighborhoodId} • ${formatPkr(j.effectivePricePkr)}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           color: AdminPalette.mutedInk,
                                         ),
@@ -1548,7 +1548,7 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
                               const SizedBox(height: 6),
                               Text(
                                 j.description,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   color: AdminPalette.mutedInk,
                                 ),
@@ -1575,7 +1575,7 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
                                 ),
                                 Text(
                                   'Created: ${formatShortDate(j.createdAt)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: AdminPalette.mutedInk,
                                   ),
@@ -1946,21 +1946,21 @@ class _AdminPassesTabState extends State<AdminPassesTab> {
                                 if (tx.walletPhone.isNotEmpty)
                                   Text(
                                     'Wallet: ${tx.walletPhone}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       color: AdminPalette.mutedInk,
                                     ),
                                   ),
                                 Text(
                                   'Current expiry: ${tx.workerPassExpiresAt != null ? formatShortDate(tx.workerPassExpiresAt!) : 'None'}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: AdminPalette.mutedInk,
                                   ),
                                 ),
                                 Text(
                                   'Submitted: ${formatShortDate(tx.createdAt)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: AdminPalette.mutedInk,
                                   ),
@@ -1971,7 +1971,7 @@ class _AdminPassesTabState extends State<AdminPassesTab> {
                               const SizedBox(height: 6),
                               Text(
                                 'Admin note: ${tx.note}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: AdminPalette.mutedInk,
                                   fontWeight: FontWeight.w600,
@@ -2060,7 +2060,7 @@ class _AdminPassesTabState extends State<AdminPassesTab> {
                                   const SizedBox(height: 2),
                                   Text(
                                     '${AdminConfig.tradeLabel(w.trade)} • ${w.phone}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       color: AdminPalette.mutedInk,
                                     ),
@@ -2356,7 +2356,7 @@ class _AdminReviewsSosTabState extends State<AdminReviewsSosTab> {
                               const SizedBox(height: 6),
                               Text(
                                 'Moderation reason: ${r.moderationReason}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: AdminPalette.mutedInk,
                                   fontWeight: FontWeight.w600,
@@ -2366,7 +2366,7 @@ class _AdminReviewsSosTabState extends State<AdminReviewsSosTab> {
                             const SizedBox(height: 6),
                             Text(
                               formatShortDate(r.createdAt),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AdminPalette.mutedInk,
                               ),
@@ -2468,7 +2468,7 @@ class _AdminReviewsSosTabState extends State<AdminReviewsSosTab> {
                                       const SizedBox(height: 2),
                                       Text(
                                         '${t.reporterName} (${t.reporterRole}) • ${t.category} • ${formatShortDate(t.createdAt)}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           color: AdminPalette.mutedInk,
                                         ),
