@@ -26,7 +26,7 @@ void main() {
   testWidgets(
       'AdminShellScreen & Command Center render 1:1 dark Operations Console UI',
       (tester) async {
-    tester.view.physicalSize = const Size(1440, 3200);
+    tester.view.physicalSize = const Size(1440, 3600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -55,7 +55,12 @@ void main() {
     expect(find.text('Audit Log'), findsOneWidget);
     expect(find.text('Ctrl+K'), findsOneWidget);
 
-    // Command Center triage, 6 KPIs, map, 30D GMV toggle, charts, dispatch feed
+    // Top-bar utility icons (bell, contrast toggle, sidebar collapse)
+    expect(find.byIcon(Icons.notifications_none), findsOneWidget);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.menu_open_rounded), findsOneWidget);
+
+    // Command Center triage, 6 KPIs, map, 30D GMV toggle, charts, dispatch & sync feeds
     expect(find.text('USTADPLACE OPERATIONS CONSOLE'), findsOneWidget);
     expect(find.text('NEEDS MY ACTION NOW'), findsOneWidget);
     expect(find.text('KYC Verification Pending'), findsOneWidget);
@@ -66,6 +71,8 @@ void main() {
     expect(find.text('Completed GMV'), findsOneWidget);
     expect(find.text('Pass Revenue'), findsOneWidget);
     expect(find.text('Live Field Map — Online Technicians & Open Jobs'), findsOneWidget);
+    expect(find.text('Radar'), findsOneWidget);
+    expect(find.text('Active Areas'), findsOneWidget);
     expect(find.text('GMV by Day (30d)'), findsOneWidget);
     expect(find.text('7D'), findsOneWidget);
     expect(find.text('30D'), findsOneWidget);
@@ -77,6 +84,20 @@ void main() {
     expect(find.text('Save filter'), findsOneWidget);
     expect(find.text('Export CSV'), findsOneWidget);
     expect(find.text('Operations checklist'), findsOneWidget);
+    expect(find.text('Live App Duty & Field Sync'), findsOneWidget);
+    expect(find.text('Recent Admin Audit Log'), findsOneWidget);
+    expect(find.text('Full Audit Log →'), findsOneWidget);
+
+    // Toggle Active Areas -> All Areas on Live Field Map
+    await tester.tap(find.text('Active Areas'));
+    await tester.pump();
+    expect(find.text('All Areas'), findsOneWidget);
+
+    // Collapse sidebar to icon rail
+    await tester.tap(find.byIcon(Icons.menu_open_rounded));
+    await tester.pump();
+    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+    expect(find.text('Command Center'), findsOneWidget);
   });
 
   testWidgets('Operations screens render Revenue, Zones, and Audit Log in demo mode',

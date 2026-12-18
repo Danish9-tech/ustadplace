@@ -38,6 +38,7 @@ class AdminSupabaseService extends ChangeNotifier {
   final Map<String, String> _sectionErrors = {};
   RealtimeChannel? _channel;
   Timer? _debounce;
+  Timer? _pollTimer;
 
   bool get isDemoMode => _demoMode;
   bool get isLoading => _loading;
@@ -82,6 +83,7 @@ class AdminSupabaseService extends ChangeNotifier {
   List<AdminBroadcast> broadcasts = [];
   List<AdminZone> zones = [];
   List<AdminAuditItem> auditLogs = [];
+  List<AdminAuditItem> liveActivity = [];
   AdminPlatformSettings platformSettings = AdminPlatformSettings.defaults();
 
   List<AdminUserAccount> get customers =>
@@ -236,7 +238,7 @@ class AdminSupabaseService extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshSnapshot() async {
+  Future<void> refreshSnapshot({bool silent = false}) async {
     if (_demoMode) {
       _lastSyncAt = DateTime.now();
       _lastQuerySuccess = true;
@@ -245,6 +247,7 @@ class AdminSupabaseService extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    if (_loading) return;
     final client = _client;
     if (client == null || !hasAdminSession) {
       _lastError = 'No admin session. Please sign in again.';
@@ -255,10 +258,15 @@ class AdminSupabaseService extends ChangeNotifier {
       return;
     }
 
+    final prevWorkersById = {for (final w in workers) w.id: w};
+    final prevJobsById = {for (final j in jobs) j.id: j};
+    final prevPassesById = {for (final p in passTransactions) p.id: p};
+    final prevTicketsById = {for (final t in supportTickets) t.id: t};
+
     _loading = true;
     _lastError = null;
     _sectionErrors.clear();
-    notifyListeners();
+    if (!silent) notifyListeners();
 
     final profileMap = <String, Map<String, dynamic>>{};
     final workerRowList = <Map<String, dynamic>>[];
@@ -409,10 +417,124 @@ class AdminSupabaseService extends ChangeNotifier {
       }).toList();
     }
 
+    _recordLiveActivityTransitions(
+      prevWorkersById: prevWorkersById,
+      prevJobsById: prevJobsById,
+      prevPassesById: prevPassesById,
+      prevTicketsById: prevTicketsById,
+    );
+
     _lastQuerySuccess = results.every((ok) => ok);
     _lastSyncAt = DateTime.now();
     _loading = false;
     notifyListeners();
+  }
+
+  void _recordLiveActivityTransitions({
+    required Map<String, AdminWorker> prevWorkersById,
+    required Map<String, AdminJob> prevJobsById,
+    required Map<String, AdminPassTx> prevPassesById,
+    required Map<String, AdminSupportTicket> prevTicketsById,
+  }) {
+    final now = DateTime.now();
+    final events = <AdminAuditItem>[];
+
+    if (prevWorkersById.isEmpty && liveActivity.isEmpty) {
+      final sortedWorkers = [...workers]..sort((a, b) =>
+          (b.updatedAt ?? DateTime(2020)).compareTo(a.updatedAt ?? DateTime(2020)));
+      for (final w in sortedWorkers.take(8)) {
+        events.add(AdminAuditItem(
+          id: 'duty-init-${w.id}',
+          actorName: w.fullName,
+          action: w.isOnline ? 'worker_online' : 'worker_offline',
+          targetType: 'ustad-pro',
+          targetId: w.neighborhoodId,
+          reason: w.isOnline ? 'Active on duty radar' : 'Duty off / paused',
+          detail: '${AdminConfig.tradeLabel(w.trade)} • ${w.phone}',
+          createdAt: w.updatedAt ?? now,
+        ));
+      }
+      liveActivity = events;
+      return;
+    }
+
+    for (final w in workers) {
+      final prev = prevWorkersById[w.id];
+      if (prev == null) continue;
+      if (prev.isOnline != w.isOnline) {
+        events.add(AdminAuditItem(
+          id: 'duty-${w.id}-${now.millisecondsSinceEpoch}',
+          actorName: w.fullName,
+          action: w.isOnline ? 'worker_went_online' : 'worker_went_offline',
+          targetType: 'ustad-pro',
+          targetId: w.neighborhoodId,
+          reason: w.isOnline ? 'Switched ON in UstadPlace Pro' : 'Switched OFF in UstadPlace Pro',
+          detail: '${AdminConfig.tradeLabel(w.trade)} • ${w.phone}',
+          createdAt: w.updatedAt ?? now,
+        ));
+      }
+    }
+
+    for (final j in jobs) {
+      final prev = prevJobsById[j.id];
+      if (prev == null) {
+        events.add(AdminAuditItem(
+          id: 'job-new-${j.id}-${now.millisecondsSinceEpoch}',
+          actorName: j.customerName,
+          action: 'new_job_posted',
+          targetType: 'customer-app',
+          targetId: j.neighborhoodId,
+          reason: j.titleEn,
+          detail: '${AdminConfig.tradeLabel(j.trade)} • ${formatPkr(j.effectivePricePkr)}',
+          createdAt: j.createdAt,
+        ));
+      } else if (prev.status != j.status) {
+        events.add(AdminAuditItem(
+          id: 'job-st-${j.id}-${now.millisecondsSinceEpoch}',
+          actorName: j.customerName,
+          action: 'job_${j.status}',
+          targetType: 'job_request',
+          targetId: j.id,
+          reason: '${prev.status} → ${j.status}',
+          detail: j.titleEn,
+          createdAt: now,
+        ));
+      }
+    }
+
+    for (final p in passTransactions) {
+      if (!prevPassesById.containsKey(p.id)) {
+        events.add(AdminAuditItem(
+          id: 'pass-new-${p.id}',
+          actorName: p.workerName,
+          action: 'pass_submitted',
+          targetType: 'ustad-pro',
+          targetId: p.referenceCode,
+          reason: '${formatPkr(p.amountPkr)} (${p.provider})',
+          detail: 'Pass request ${p.status}',
+          createdAt: p.createdAt,
+        ));
+      }
+    }
+
+    for (final t in supportTickets) {
+      if (!prevTicketsById.containsKey(t.id)) {
+        events.add(AdminAuditItem(
+          id: 'sos-new-${t.id}',
+          actorName: t.reporterName,
+          action: 'ticket_created',
+          targetType: t.reporterRole,
+          targetId: t.category,
+          reason: t.subject,
+          detail: 'Priority: ${t.priority}',
+          createdAt: t.createdAt,
+        ));
+      }
+    }
+
+    if (events.isNotEmpty) {
+      liveActivity = [...events, ...liveActivity].take(40).toList();
+    }
   }
 
   List<Map<String, dynamic>> _rawBids = [];
@@ -608,11 +730,19 @@ class AdminSupabaseService extends ChangeNotifier {
   }
 
   void subscribeRealtime() {
-    if (_demoMode || _client == null || _channel != null) return;
+    if (_demoMode || _client == null) return;
+    _pollTimer ??= Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => refreshSnapshot(silent: true),
+    );
+    if (_channel != null) return;
     final client = _client!;
     void triggerSync(PostgresChangePayload _) {
       _debounce?.cancel();
-      _debounce = Timer(const Duration(milliseconds: 350), refreshSnapshot);
+      _debounce = Timer(
+        const Duration(milliseconds: 250),
+        () => refreshSnapshot(silent: true),
+      );
     }
 
     _channel = client
@@ -621,6 +751,12 @@ class AdminSupabaseService extends ChangeNotifier {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'worker_profiles',
+          callback: triggerSync,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'profiles',
           callback: triggerSync,
         )
         .onPostgresChanges(
@@ -656,7 +792,31 @@ class AdminSupabaseService extends ChangeNotifier {
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
+          table: 'neighborhood_zones',
+          callback: triggerSync,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
           table: 'platform_settings',
+          callback: triggerSync,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'admin_audit_logs',
+          callback: triggerSync,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'admin_notes',
+          callback: triggerSync,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'broadcasts',
           callback: triggerSync,
         )
         .subscribe();
@@ -664,10 +824,42 @@ class AdminSupabaseService extends ChangeNotifier {
 
   void _unsubscribeRealtime() {
     _debounce?.cancel();
+    _pollTimer?.cancel();
+    _pollTimer = null;
     if (_channel != null && _client != null) {
       _client!.removeChannel(_channel!);
     }
     _channel = null;
+  }
+
+  Future<void> logCnicReveal(String workerId) async {
+    if (_demoMode) {
+      _prependDemoAudit('cnic_revealed', 'worker_profile', workerId, 'Viewed unmasked CNIC');
+      notifyListeners();
+      return;
+    }
+    try {
+      await _client?.rpc('admin_log_cnic_reveal', params: {
+        'p_worker_id': workerId,
+        'p_reason': 'Admin revealed CNIC in console',
+      });
+      await refreshSnapshot(silent: true);
+    } catch (_) {}
+  }
+
+  Future<void> logKycMediaView(String workerId, List<String> docSlots) async {
+    if (_demoMode) {
+      _prependDemoAudit('kyc_media_viewed', 'worker_profile', workerId, docSlots.join(', '));
+      notifyListeners();
+      return;
+    }
+    try {
+      await _client?.rpc('admin_log_kyc_media_view', params: {
+        'p_worker_id': workerId,
+        'p_doc_slots': docSlots,
+      });
+      await refreshSnapshot(silent: true);
+    } catch (_) {}
   }
 
   Future<AdminActionResult> reviewKyc({
@@ -947,6 +1139,15 @@ class AdminSupabaseService extends ChangeNotifier {
           error: 'Update was blocked by permissions or customer was not found.',
         );
       }
+      try {
+        await _client!.rpc('admin_add_note', params: {
+          'p_entity_type': 'customer',
+          'p_entity_id': customerId,
+          'p_note': blocked
+              ? 'Customer BLOCKED${reason != null && reason.isNotEmpty ? ': $reason' : ''}'
+              : 'Customer UNBLOCKED${reason != null && reason.isNotEmpty ? ': $reason' : ''}',
+        });
+      } catch (_) {}
       await refreshSnapshot();
       return AdminActionResult(
         ok: true,
@@ -1111,6 +1312,13 @@ class AdminSupabaseService extends ChangeNotifier {
           error: 'Update was blocked by permissions or ticket was not found.',
         );
       }
+      try {
+        await _client!.rpc('admin_add_note', params: {
+          'p_entity_type': 'ticket',
+          'p_entity_id': ticketId,
+          'p_note': 'Ticket marked $status: $adminNote',
+        });
+      } catch (_) {}
       await refreshSnapshot();
       return const AdminActionResult(ok: true, message: 'Support ticket updated.');
     } catch (e) {
@@ -1151,6 +1359,13 @@ class AdminSupabaseService extends ChangeNotifier {
           error: 'Update was blocked by permissions or review was not found.',
         );
       }
+      try {
+        await _client!.rpc('admin_add_note', params: {
+          'p_entity_type': 'review',
+          'p_entity_id': reviewId,
+          'p_note': 'Review $status${reason != null && reason.isNotEmpty ? ': $reason' : ''}',
+        });
+      } catch (_) {}
       await refreshSnapshot();
       return AdminActionResult(ok: true, message: 'Review marked $status.');
     } catch (e) {
@@ -1222,6 +1437,13 @@ class AdminSupabaseService extends ChangeNotifier {
           error: 'Broadcast insert was blocked by permissions.',
         );
       }
+      try {
+        await _client!.rpc('admin_add_note', params: {
+          'p_entity_type': 'broadcast',
+          'p_entity_id': '${rows.first['id']}',
+          'p_note': 'Broadcast ($audience): ${title.trim()}',
+        });
+      } catch (_) {}
       await refreshSnapshot();
       return const AdminActionResult(ok: true, message: 'Broadcast published.');
     } catch (e) {
@@ -1701,6 +1923,28 @@ class AdminSupabaseService extends ChangeNotifier {
         reason: 'Demo Sandbox ready',
         detail: 'Demo Sandbox ready for Customer & Pro testing',
         createdAt: DateTime.now(),
+      ),
+    ];
+    liveActivity = [
+      AdminAuditItem(
+        id: 'duty-init-w-demo-1',
+        actorName: 'Ansar Ahmed',
+        action: 'worker_online',
+        targetType: 'ustad-pro',
+        targetId: 'johar-7',
+        reason: 'Active on duty radar',
+        detail: 'Electrician • +92 336 2377416',
+        createdAt: DateTime.now(),
+      ),
+      AdminAuditItem(
+        id: 'duty-init-w-demo-2',
+        actorName: 'Kamran Plumber',
+        action: 'worker_offline',
+        targetType: 'ustad-pro',
+        targetId: 'johar-13',
+        reason: 'Duty off / paused',
+        detail: 'Plumber • +92 300 4419820',
+        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
       ),
     ];
   }

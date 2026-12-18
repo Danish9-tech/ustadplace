@@ -714,6 +714,8 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
                                 ),
                                 InkWell(
                                   onTap: () {
+                                    final willReveal =
+                                        !revealed && w.cnicNumber.isNotEmpty;
                                     setState(() {
                                       if (revealed) {
                                         _revealedCnicIds.remove(w.id);
@@ -721,6 +723,10 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
                                         _revealedCnicIds.add(w.id);
                                       }
                                     });
+                                    if (willReveal) {
+                                      AdminSupabaseService.instance
+                                          .logCnicReveal(w.id);
+                                    }
                                   },
                                   child: Text(
                                     'CNIC: ${w.cnicNumber.isEmpty ? 'Not submitted' : (revealed ? w.cnicNumber : maskCnic(w.cnicNumber))} ${w.cnicNumber.isEmpty ? '' : (revealed ? '(Hide)' : '(Reveal)')}',
@@ -759,33 +765,51 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
                             ],
                             if (showPhotos) ...[
                               const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: StoragePhotoTile(
-                                      label: 'CNIC Front',
-                                      rawUrl: w.kycFrontUrl,
-                                      defaultBucket: 'kyc-documents',
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: StoragePhotoTile(
+                                        label: 'CNIC Front',
+                                        rawUrl: w.kycFrontUrl,
+                                        defaultBucket: 'kyc-documents',
+                                        onOpened: () => AdminSupabaseService
+                                            .instance
+                                            .logKycMediaView(
+                                          w.id,
+                                          const ['kyc_front'],
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: StoragePhotoTile(
-                                      label: 'CNIC Back',
-                                      rawUrl: w.kycBackUrl,
-                                      defaultBucket: 'kyc-documents',
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: StoragePhotoTile(
+                                        label: 'CNIC Back',
+                                        rawUrl: w.kycBackUrl,
+                                        defaultBucket: 'kyc-documents',
+                                        onOpened: () => AdminSupabaseService
+                                            .instance
+                                            .logKycMediaView(
+                                          w.id,
+                                          const ['kyc_back'],
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: StoragePhotoTile(
-                                      label: 'Live Selfie',
-                                      rawUrl: w.kycSelfieUrl,
-                                      defaultBucket: 'kyc-documents',
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: StoragePhotoTile(
+                                        label: 'Live Selfie',
+                                        rawUrl: w.kycSelfieUrl,
+                                        defaultBucket: 'kyc-documents',
+                                        onOpened: () => AdminSupabaseService
+                                            .instance
+                                            .logKycMediaView(
+                                          w.id,
+                                          const ['kyc_selfie'],
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
+                                  ],
+                                ),
                             ],
                             const SizedBox(height: 12),
                             Wrap(

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../config/admin_config.dart';
 import '../models/admin_models.dart';
@@ -20,6 +22,7 @@ class AdminOverviewTab extends StatefulWidget {
   final VoidCallback onJumpToLiveDispatch;
   final VoidCallback onJumpToZonesTrades;
   final VoidCallback onJumpToRevenue;
+  final VoidCallback onJumpToAuditLog;
 
   const AdminOverviewTab({
     super.key,
@@ -33,6 +36,7 @@ class AdminOverviewTab extends StatefulWidget {
     required this.onJumpToLiveDispatch,
     required this.onJumpToZonesTrades,
     required this.onJumpToRevenue,
+    required this.onJumpToAuditLog,
   });
 
   @override
@@ -47,6 +51,8 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
   int _feedPage = 0;
   String _gmvRange = '30D'; // 7D, 30D, 90D, ALL
   double _mapZoom = 1.0;
+  bool _useStreetMap = false;
+  bool _mapAllZones = false;
   String? _savedFilterSummary;
 
   static const int _pageSize = 5;
@@ -900,11 +906,15 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
               workersOk: workersOk,
               jobsOk: jobsOk,
               zoom: _mapZoom,
+              useStreetMap: _useStreetMap,
+              showAllZones: _mapAllZones,
+              onToggleStreetMap: (v) => setState(() => _useStreetMap = v),
+              onToggleAllZones: (v) => setState(() => _mapAllZones = v),
               onZoomIn: () => setState(() {
-                _mapZoom = math.min(2.5, _mapZoom + 0.3);
+                _mapZoom = math.min(2.8, _mapZoom + 0.35);
               }),
               onZoomOut: () => setState(() {
-                _mapZoom = math.max(0.7, _mapZoom - 0.3);
+                _mapZoom = math.max(0.7, _mapZoom - 0.35);
               }),
               onInspectTechnicians: () => widget.onJumpToTechnicians(0),
               onInspectJobs: () => widget.onJumpToJobs(0),
@@ -1496,6 +1506,199 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
             );
           },
         ),
+        const SizedBox(height: 14),
+
+        // LIVE TECHNICIAN DUTY & RECENT ADMIN AUDIT LOG
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final twoCol = constraints.maxWidth >= 900;
+            final dutyCard = AdminCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Live App Duty & Field Sync',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AdminPalette.ink,
+                          ),
+                        ),
+                      ),
+                      AdminStatusPill.emerald('8s Live Sync'),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (svc.liveActivity.isEmpty)
+                    const Text(
+                      'Waiting for UstadPlace Pro & Customer app updates.',
+                      style: TextStyle(
+                          fontSize: 12, color: AdminPalette.mutedInk),
+                    )
+                  else
+                    for (final ev in svc.liveActivity.take(6))
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AdminPalette.obsidian,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AdminPalette.hairline),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${ev.actorName} • ${ev.action}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AdminPalette.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${ev.reason} • ${ev.detail}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AdminPalette.mutedInk,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              formatShortDate(ev.createdAt),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: AdminPalette.sidebarMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+            );
+
+            final auditCard = AdminCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Recent Admin Audit Log',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AdminPalette.ink,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: widget.onJumpToAuditLog,
+                        child: const Text('Full Audit Log →'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (svc.auditLogs.isEmpty)
+                    const Text(
+                      'No admin actions logged yet.',
+                      style: TextStyle(
+                          fontSize: 12, color: AdminPalette.mutedInk),
+                    )
+                  else
+                    for (final log in svc.auditLogs.take(6))
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AdminPalette.obsidian,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AdminPalette.hairline),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${log.action} • ${log.targetType}:${log.targetId}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AdminPalette.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    'By ${log.actorName}${log.reason.isNotEmpty ? ' • ${log.reason}' : ''}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AdminPalette.mutedInk,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              formatShortDate(log.createdAt),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: AdminPalette.sidebarMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+            );
+
+            if (!twoCol) {
+              return Column(
+                children: [
+                  dutyCard,
+                  const SizedBox(height: 14),
+                  auditCard,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: dutyCard),
+                const SizedBox(width: 14),
+                Expanded(child: auditCard),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -1830,6 +2033,10 @@ class _LiveFieldMapCard extends StatelessWidget {
   final bool workersOk;
   final bool jobsOk;
   final double zoom;
+  final bool useStreetMap;
+  final bool showAllZones;
+  final ValueChanged<bool> onToggleStreetMap;
+  final ValueChanged<bool> onToggleAllZones;
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onInspectTechnicians;
@@ -1843,14 +2050,40 @@ class _LiveFieldMapCard extends StatelessWidget {
     required this.workersOk,
     required this.jobsOk,
     required this.zoom,
+    required this.useStreetMap,
+    required this.showAllZones,
+    required this.onToggleStreetMap,
+    required this.onToggleAllZones,
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onInspectTechnicians,
     required this.onInspectJobs,
   });
 
+  LatLng _computeCenter() {
+    final activeZones = zones.where((z) => z.isActive).toList();
+    final targetZones =
+        showAllZones ? zones : (activeZones.isNotEmpty ? activeZones : zones);
+    final pts = <LatLng>[
+      for (final m in markers) LatLng(m.lat, m.lng),
+      for (final z in targetZones) LatLng(z.lat, z.lng),
+    ];
+    if (pts.isEmpty) {
+      return const LatLng(
+        AdminConfig.defaultCenterLat,
+        AdminConfig.defaultCenterLng,
+      );
+    }
+    final avgLat = pts.fold<double>(0, (s, p) => s + p.latitude) / pts.length;
+    final avgLng = pts.fold<double>(0, (s, p) => s + p.longitude) / pts.length;
+    return LatLng(avgLat, avgLng);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final center = _computeCenter();
+    final activeZoneCount = zones.where((z) => z.isActive).length;
+
     return AdminCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -1883,7 +2116,7 @@ class _LiveFieldMapCard extends StatelessWidget {
                     ],
                   ),
                   Text(
-                    '${workersOk ? onlineCount : "Err"} online technicians · ${jobsOk ? openJobCount : "Err"} open/active jobs plotted',
+                    '${workersOk ? onlineCount : "Err"} online · ${jobsOk ? openJobCount : "Err"} open/active jobs · $activeZoneCount/${zones.length} active sectors',
                     style: const TextStyle(
                       fontSize: 11,
                       color: AdminPalette.mutedInk,
@@ -1913,6 +2146,16 @@ class _LiveFieldMapCard extends StatelessWidget {
                       label: 'Open Job (${jobsOk ? openJobCount : "Err"})',
                     ),
                   ),
+                  _MapModeToggleBtn(
+                    label: useStreetMap ? 'Street Map' : 'Radar',
+                    active: true,
+                    onTap: () => onToggleStreetMap(!useStreetMap),
+                  ),
+                  _MapModeToggleBtn(
+                    label: showAllZones ? 'All Areas' : 'Active Areas',
+                    active: showAllZones,
+                    onTap: () => onToggleAllZones(!showAllZones),
+                  ),
                   _MapZoomBtn(label: '+', onTap: onZoomIn),
                   _MapZoomBtn(label: '−', onTap: onZoomOut),
                 ],
@@ -1923,23 +2166,137 @@ class _LiveFieldMapCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              height: 230,
+              height: 235,
               width: double.infinity,
               decoration: BoxDecoration(
                 color: AdminPalette.obsidian,
                 border: Border.all(color: AdminPalette.hairline),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: CustomPaint(
-                painter: _FieldRadarPainter(
-                  markers: markers,
-                  zones: zones,
-                  zoom: zoom,
-                ),
-              ),
+              child: useStreetMap
+                  ? FlutterMap(
+                      key: ValueKey('osm-$showAllZones-${zoom.toStringAsFixed(1)}'),
+                      options: MapOptions(
+                        initialCenter: center,
+                        initialZoom: (showAllZones ? 11.4 : 13.3) + (zoom - 1.0) * 1.4,
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate:
+                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: AdminConfig.bundleId,
+                        ),
+                        CircleLayer(
+                          circles: [
+                            for (final z in zones)
+                              if (showAllZones || z.isActive)
+                                CircleMarker(
+                                  point: LatLng(z.lat, z.lng),
+                                  radius: z.isActive ? 240 : 180,
+                                  useRadiusInMeter: true,
+                                  color: (z.isActive
+                                          ? AdminPalette.teal
+                                          : AdminPalette.sidebarMuted)
+                                      .withValues(alpha: 0.16),
+                                  borderColor: z.isActive
+                                      ? AdminPalette.teal
+                                      : AdminPalette.sidebarMuted,
+                                  borderStrokeWidth: 1.2,
+                                ),
+                          ],
+                        ),
+                        MarkerLayer(
+                          markers: [
+                            for (int i = 0; i < markers.length; i++)
+                              Marker(
+                                point: LatLng(
+                                  markers[i].lat +
+                                      math.sin(i * 1.7) * 0.00045,
+                                  markers[i].lng +
+                                      math.cos(i * 1.7) * 0.00055,
+                                ),
+                                width: 96,
+                                height: 28,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: markers[i].isWorker
+                                        ? AdminPalette.emerald
+                                        : AdminPalette.orangeDark,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                        color: Colors.white, width: 1.4),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      markers[i].label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : CustomPaint(
+                      painter: _FieldRadarPainter(
+                        markers: markers,
+                        zones: zones,
+                        zoom: zoom,
+                        showAllZones: showAllZones,
+                      ),
+                    ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MapModeToggleBtn extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _MapModeToggleBtn({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? AdminPalette.orangeSoft : AdminPalette.subtleSurface,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: active
+                ? AdminPalette.orangeBorder
+                : AdminPalette.hairlineStrong,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: active ? AdminPalette.orange : AdminPalette.mutedInk,
+          ),
+        ),
       ),
     );
   }
@@ -2020,12 +2377,21 @@ class _FieldRadarPainter extends CustomPainter {
   final List<_MapRadarPin> markers;
   final List<AdminZone> zones;
   final double zoom;
+  final bool showAllZones;
 
   const _FieldRadarPainter({
     required this.markers,
     required this.zones,
     required this.zoom,
+    required this.showAllZones,
   });
+
+  String _shortZoneName(String raw) {
+    return raw
+        .replaceAll('Gulistan-e-Johar Block ', 'Johar B.')
+        .replaceAll('Gulshan-e-Iqbal Block ', 'Gulshan ')
+        .replaceAll('North Nazimabad Block ', 'N.Nazimabad ');
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2061,31 +2427,35 @@ class _FieldRadarPainter extends CustomPainter {
       );
     }
 
+    final activeZones = zones.where((z) => z.isActive).toList();
+    final scopeZones =
+        showAllZones ? zones : (activeZones.isNotEmpty ? activeZones : zones);
+
     final lats = <double>[
       for (final m in markers) m.lat,
-      for (final z in zones) z.lat,
+      for (final z in scopeZones) z.lat,
     ];
     final lngs = <double>[
       for (final m in markers) m.lng,
-      for (final z in zones) z.lng,
+      for (final z in scopeZones) z.lng,
     ];
     double minLat = lats.isEmpty
-        ? AdminConfig.defaultCenterLat - 0.03
+        ? AdminConfig.defaultCenterLat - 0.02
         : lats.reduce(math.min);
     double maxLat = lats.isEmpty
-        ? AdminConfig.defaultCenterLat + 0.03
+        ? AdminConfig.defaultCenterLat + 0.02
         : lats.reduce(math.max);
     double minLng = lngs.isEmpty
-        ? AdminConfig.defaultCenterLng - 0.04
+        ? AdminConfig.defaultCenterLng - 0.03
         : lngs.reduce(math.min);
     double maxLng = lngs.isEmpty
-        ? AdminConfig.defaultCenterLng + 0.04
+        ? AdminConfig.defaultCenterLng + 0.03
         : lngs.reduce(math.max);
 
     final midLat = (minLat + maxLat) / 2;
     final midLng = (minLng + maxLng) / 2;
-    final halfSpanLat = math.max(0.015, (maxLat - minLat) / 2) / zoom;
-    final halfSpanLng = math.max(0.02, (maxLng - minLng) / 2) / zoom;
+    final halfSpanLat = math.max(0.014, ((maxLat - minLat) / 2) * 1.15) / zoom;
+    final halfSpanLng = math.max(0.018, ((maxLng - minLng) / 2) * 1.15) / zoom;
 
     minLat = midLat - halfSpanLat;
     maxLat = midLat + halfSpanLat;
@@ -2093,7 +2463,7 @@ class _FieldRadarPainter extends CustomPainter {
     maxLng = midLng + halfSpanLng;
 
     Offset project(double lat, double lng) {
-      const pad = 32.0;
+      const pad = 34.0;
       final nx = (lng - minLng) / (maxLng - minLng);
       final ny = 1.0 - (lat - minLat) / (maxLat - minLat);
       return Offset(
@@ -2102,22 +2472,58 @@ class _FieldRadarPainter extends CustomPainter {
       );
     }
 
-    // Zone labels
-    for (final z in zones.take(6)) {
+    // Zone dots & de-cluttered short labels
+    final placedLabelCenters = <Offset>[];
+    for (final z in scopeZones) {
       final pt = project(z.lat, z.lng);
-      canvas.drawCircle(pt, 2, Paint()..color = AdminPalette.sidebarMuted);
-      _drawText(
-        canvas,
-        z.nameEn,
-        pt + const Offset(5, -6),
-        const TextStyle(fontSize: 9, color: AdminPalette.sidebarMuted),
+      canvas.drawCircle(
+        pt,
+        z.isActive ? 3.2 : 2.2,
+        Paint()
+          ..color = z.isActive
+              ? AdminPalette.teal.withValues(alpha: 0.75)
+              : AdminPalette.sidebarMuted.withValues(alpha: 0.55),
       );
+
+      final overlaps = placedLabelCenters.any(
+        (existing) =>
+            (existing.dx - pt.dx).abs() < 64 && (existing.dy - pt.dy).abs() < 16,
+      );
+      if (!overlaps) {
+        placedLabelCenters.add(pt);
+        _drawText(
+          canvas,
+          _shortZoneName(z.nameEn),
+          pt + const Offset(5, -6),
+          TextStyle(
+            fontSize: 9,
+            fontWeight: z.isActive ? FontWeight.w700 : FontWeight.w500,
+            color: z.isActive
+                ? AdminPalette.teal.withValues(alpha: 0.9)
+                : AdminPalette.sidebarMuted,
+          ),
+        );
+      }
     }
 
-    // Live markers with pill tags
+    // Live markers with deterministic collision spread so overlapping points stay visible
+    final placedPinOffsets = <Offset>[];
     for (int i = 0; i < markers.length; i++) {
       final m = markers[i];
-      final pt = project(m.lat, m.lng);
+      var pt = project(m.lat, m.lng);
+      int tries = 0;
+      while (tries < 8 &&
+          placedPinOffsets.any((o) => (o - pt).distance < 22)) {
+        final angle = tries * 1.35 + (m.isWorker ? 0.4 : 2.1);
+        final dist = 20.0 + (tries * 4);
+        pt = Offset(
+          (pt.dx + math.cos(angle) * dist).clamp(24.0, size.width - 78.0),
+          (pt.dy + math.sin(angle) * dist).clamp(18.0, size.height - 18.0),
+        );
+        tries++;
+      }
+      placedPinOffsets.add(pt);
+
       final color = m.isWorker ? AdminPalette.emerald : AdminPalette.orange;
       canvas.drawCircle(
         pt,
@@ -2125,7 +2531,7 @@ class _FieldRadarPainter extends CustomPainter {
         Paint()..color = color.withValues(alpha: 0.22),
       );
       canvas.drawCircle(pt, 5, Paint()..color = color);
-      if (i < 10) {
+      if (i < 12) {
         final tp = TextPainter(
           text: TextSpan(
             text: m.label,
@@ -2138,7 +2544,7 @@ class _FieldRadarPainter extends CustomPainter {
           textDirection: TextDirection.ltr,
           maxLines: 1,
           ellipsis: '...',
-        )..layout(maxWidth: 80);
+        )..layout(maxWidth: 76);
         final tagRect = RRect.fromRectAndRadius(
           Rect.fromLTWH(pt.dx + 6, pt.dy - 10, tp.width + 10, tp.height + 4),
           const Radius.circular(999),
@@ -2172,7 +2578,8 @@ class _FieldRadarPainter extends CustomPainter {
   bool shouldRepaint(covariant _FieldRadarPainter oldDelegate) =>
       oldDelegate.markers != markers ||
       oldDelegate.zones != zones ||
-      oldDelegate.zoom != zoom;
+      oldDelegate.zoom != zoom ||
+      oldDelegate.showAllZones != showAllZones;
 }
 
 class _DayGmvPoint {

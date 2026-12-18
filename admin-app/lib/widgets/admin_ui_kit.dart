@@ -377,12 +377,14 @@ class StoragePhotoTile extends StatefulWidget {
   final String label;
   final String? rawUrl;
   final String defaultBucket;
+  final VoidCallback? onOpened;
 
   const StoragePhotoTile({
     super.key,
     required this.label,
     required this.rawUrl,
     this.defaultBucket = 'kyc-documents',
+    this.onOpened,
   });
 
   @override
@@ -428,6 +430,7 @@ class _StoragePhotoTileState extends State<StoragePhotoTile> {
 
   void _openPreview(BuildContext context) {
     if (_resolved == null) return;
+    widget.onOpened?.call();
     showDialog<void>(
       context: context,
       builder: (_) => Dialog(

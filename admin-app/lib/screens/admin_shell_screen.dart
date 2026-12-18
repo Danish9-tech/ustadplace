@@ -22,6 +22,8 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _globalSearchCtrl = TextEditingController();
   final Set<String> _collapsedGroups = {};
+  bool _sidebarCollapsed = false;
+  bool _midnightContrast = false;
 
   int _tab = 0;
   // Tab indices:
@@ -371,6 +373,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           onJumpToLiveDispatch: () => _jumpTo(7, navId: 'live_dispatch'),
           onJumpToZonesTrades: () => _jumpTo(8, navId: 'zones_trades'),
           onJumpToRevenue: () => _jumpTo(9, navId: 'revenue'),
+          onJumpToAuditLog: () => _jumpTo(12, navId: 'audit_log'),
         );
       case 1:
         return AdminTechniciansTab(
@@ -425,6 +428,132 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     final pendingReviews =
         svc.reviews.where((r) => r.moderationStatus == 'pending').length;
     final openJobs = svc.jobs.where((j) => j.status == 'open').length;
+    final expiringSoonCount =
+        svc.workers.where((w) => w.isPassExpiringSoon).length;
+
+    void openAlertsDialog() {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AdminPalette.card,
+          title: const Row(
+            children: [
+              Icon(Icons.notifications_active_outlined,
+                  size: 18, color: AdminPalette.orange),
+              SizedBox(width: 8),
+              Text(
+                'Live Alerts & Activity',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: AdminStatusPill.amber('$pendingKyc'),
+                    title: const Text('KYC Verification Pending',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                    trailing: const Icon(Icons.chevron_right, size: 16),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _jumpTo(1, segment: 1, navId: 'kyc_review');
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: AdminStatusPill.orange('$pendingPasses'),
+                    title: const Text('Pass Payments Pending Approval',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                    trailing: const Icon(Icons.chevron_right, size: 16),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _jumpTo(4, segment: 0, navId: 'payment_approvals');
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: AdminStatusPill.rose('$openSos'),
+                    title: const Text('Open SOS & Safety Tickets',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                    trailing: const Icon(Icons.chevron_right, size: 16),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _jumpTo(5, segment: 1, navId: 'support_sos');
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: AdminStatusPill.teal('$expiringSoonCount'),
+                    title: const Text('Passes Expiring Within 48h',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                    trailing: const Icon(Icons.chevron_right, size: 16),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _jumpTo(4, segment: 3, navId: 'pass_ledger');
+                    },
+                  ),
+                  const Divider(height: 18),
+                  const Text(
+                    'RECENT DUTY & APP SYNC',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: AdminPalette.mutedInk,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  if (svc.liveActivity.isEmpty)
+                    const Text(
+                      'No recent transitions detected yet.',
+                      style: TextStyle(
+                          fontSize: 12, color: AdminPalette.mutedInk),
+                    )
+                  else
+                    for (final ev in svc.liveActivity.take(5))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '• ${ev.actorName}: ${ev.action} (${ev.reason})',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AdminPalette.ink,
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _jumpTo(12, navId: 'audit_log');
+              },
+              child: const Text('Open Audit Log'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    }
 
     final isWide = MediaQuery.of(context).size.width >= 960;
 
@@ -599,7 +728,10 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
       ),
     ];
 
-    Widget buildSidebar({required bool closeDrawerOnTap}) {
+    Widget buildSidebar({
+      required bool closeDrawerOnTap,
+      required bool compactRail,
+    }) {
       return Container(
         decoration: const BoxDecoration(
           color: AdminPalette.sidebarBg,
@@ -610,96 +742,133 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                padding: EdgeInsets.fromLTRB(
+                  compactRail ? 10 : 12,
+                  10,
+                  compactRail ? 10 : 10,
+                  10,
+                ),
                 child: Row(
+                  mainAxisAlignment: compactRail
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AdminPalette.orange, AdminPalette.orangeDark],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+                    if (!compactRail) ...[
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              AdminPalette.orange,
+                              AdminPalette.orangeDark,
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: const Icon(
-                        Icons.bolt_rounded,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'UstadPlace',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
+                        child: const Icon(
+                          Icons.bolt_rounded,
                           color: Colors.white,
-                          letterSpacing: -0.2,
+                          size: 17,
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 9),
+                      const Expanded(
+                        child: Text(
+                          'UstadPlace',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (!closeDrawerOnTap)
+                      IconButton(
+                        tooltip: compactRail ? 'Expand sidebar' : 'Collapse sidebar',
+                        onPressed: () =>
+                            setState(() => _sidebarCollapsed = !_sidebarCollapsed),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 28, minHeight: 28),
+                        icon: Icon(
+                          compactRail
+                              ? Icons.chevron_right_rounded
+                              : Icons.menu_open_rounded,
+                          size: 18,
+                          color: AdminPalette.sidebarText,
+                        ),
+                      ),
                   ],
                 ),
               ),
               Container(height: 1, color: AdminPalette.hairline),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                  padding: EdgeInsets.fromLTRB(
+                    compactRail ? 8 : 10,
+                    6,
+                    compactRail ? 8 : 10,
+                    6,
+                  ),
                   children: [
                     for (final g in groups) ...[
-                      InkWell(
-                        onTap: () {
-                          setState(() {
-                            if (_collapsedGroups.contains(g.header)) {
-                              _collapsedGroups.remove(g.header);
-                            } else {
-                              _collapsedGroups.add(g.header);
-                            }
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(6),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  g.header,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.9,
-                                    color: AdminPalette.sidebarMuted,
+                      if (!compactRail)
+                        InkWell(
+                          onTap: () {
+                            setState(() {
+                              if (_collapsedGroups.contains(g.header)) {
+                                _collapsedGroups.remove(g.header);
+                              } else {
+                                _collapsedGroups.add(g.header);
+                              }
+                            });
+                          },
+                          borderRadius: BorderRadius.circular(6),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    g.header,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.9,
+                                      color: AdminPalette.sidebarMuted,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              Icon(
-                                _collapsedGroups.contains(g.header)
-                                    ? Icons.keyboard_arrow_right
-                                    : Icons.keyboard_arrow_down,
-                                size: 13,
-                                color: AdminPalette.sidebarMuted,
-                              ),
-                            ],
+                                Icon(
+                                  _collapsedGroups.contains(g.header)
+                                      ? Icons.keyboard_arrow_right
+                                      : Icons.keyboard_arrow_down,
+                                  size: 12,
+                                  color: AdminPalette.sidebarMuted,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      if (!_collapsedGroups.contains(g.header))
+                      if (compactRail || !_collapsedGroups.contains(g.header))
                         for (final item in g.items)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 2),
+                            padding: const EdgeInsets.only(bottom: 1.5),
                             child: _SidebarNavTile(
                               item: item,
                               active: _activeNavId == item.id,
+                              compactRail: compactRail,
                               onTap: () {
                                 _jumpTo(
                                   item.tab,
@@ -719,53 +888,68 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
               ),
               Container(height: 1, color: AdminPalette.hairline),
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                padding: EdgeInsets.fromLTRB(
+                  compactRail ? 8 : 10,
+                  6,
+                  compactRail ? 8 : 10,
+                  8,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    InkWell(
-                      onTap: () async {
-                        await svc.signOut();
-                        widget.onSignedOut();
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 7,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.logout_rounded,
-                              size: 15,
-                              color: AdminPalette.sidebarText,
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Sign out',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                    Tooltip(
+                      message: 'Sign out',
+                      child: InkWell(
+                        onTap: () async {
+                          await svc.signOut();
+                          widget.onSignedOut();
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compactRail ? 0 : 8,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: compactRail
+                                ? MainAxisAlignment.center
+                                : MainAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.logout_rounded,
+                                size: 15,
                                 color: AdminPalette.sidebarText,
                               ),
-                            ),
-                          ],
+                              if (!compactRail) ...[
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Sign out',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AdminPalette.sidebarText,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      child: Text(
-                        'OPS CONSOLE · UNIFIED',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: AdminPalette.sidebarMuted,
+                    if (!compactRail)
+                      const Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        child: Text(
+                          'OPS CONSOLE · UNIFIED',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: AdminPalette.sidebarMuted,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -788,12 +972,16 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         autofocus: true,
         child: Scaffold(
           key: _scaffoldKey,
-          backgroundColor: AdminPalette.canvas,
+          backgroundColor:
+              _midnightContrast ? const Color(0xFF020617) : AdminPalette.canvas,
           drawer: isWide
               ? null
               : Drawer(
                   backgroundColor: AdminPalette.sidebarBg,
-                  child: buildSidebar(closeDrawerOnTap: true),
+                  child: buildSidebar(
+                    closeDrawerOnTap: true,
+                    compactRail: false,
+                  ),
                 ),
           appBar: AppBar(
             toolbarHeight: 58,
@@ -903,24 +1091,42 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                       )
                     : const Icon(Icons.refresh, size: 18),
               ),
-              if (totalPendingAlerts > 0)
-                IconButton(
-                  tooltip: '$totalPendingAlerts pending queue items',
-                  onPressed: () {
-                    if (pendingKyc > 0) {
-                      _jumpTo(1, segment: 1, navId: 'kyc_review');
-                    } else if (pendingPasses > 0) {
-                      _jumpTo(4, segment: 0, navId: 'payment_approvals');
-                    } else {
-                      _jumpTo(5, segment: 1, navId: 'support_sos');
-                    }
-                  },
-                  icon: Badge(
-                    label: Text('$totalPendingAlerts'),
-                    backgroundColor: AdminPalette.orange,
-                    child: const Icon(Icons.notifications_none, size: 19),
-                  ),
+              IconButton(
+                tooltip: totalPendingAlerts > 0
+                    ? '$totalPendingAlerts pending queue alerts'
+                    : 'Live Alerts & Queue Overview',
+                onPressed: openAlertsDialog,
+                icon: totalPendingAlerts > 0
+                    ? Badge(
+                        label: Text('$totalPendingAlerts'),
+                        backgroundColor: AdminPalette.orange,
+                        child: const Icon(Icons.notifications_none, size: 19),
+                      )
+                    : const Icon(Icons.notifications_none, size: 19),
+              ),
+              IconButton(
+                tooltip: _midnightContrast
+                    ? 'Switch to Obsidian Slate'
+                    : 'Switch to Deep Midnight Contrast',
+                onPressed: () {
+                  setState(() => _midnightContrast = !_midnightContrast);
+                  showAdminFeedback(
+                    context,
+                    AdminActionResult(
+                      ok: true,
+                      message: _midnightContrast
+                          ? 'Deep Midnight contrast active.'
+                          : 'Obsidian Slate display active.',
+                    ),
+                  );
+                },
+                icon: Icon(
+                  _midnightContrast
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  size: 18,
                 ),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: svc.isLive
@@ -931,8 +1137,67 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 14, left: 4),
-                child: Tooltip(
-                  message: svc.adminEmail,
+                child: PopupMenuButton<String>(
+                  tooltip: svc.adminEmail,
+                  color: AdminPalette.card,
+                  onSelected: (val) async {
+                    if (val == 'roles') {
+                      _jumpTo(11, navId: 'admins_roles');
+                    } else if (val == 'controls') {
+                      _jumpTo(6, navId: 'controls');
+                    } else if (val == 'audit') {
+                      _jumpTo(12, navId: 'audit_log');
+                    } else if (val == 'signout') {
+                      await svc.signOut();
+                      widget.onSignedOut();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem<String>(
+                      enabled: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            svc.adminEmail,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AdminPalette.ink,
+                            ),
+                          ),
+                          Text(
+                            'Role: Admin • ${AdminConfig.envLabel}',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: AdminPalette.mutedInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                      value: 'roles',
+                      child: Text('Admins & Roles'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'controls',
+                      child: Text('Platform Controls'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'audit',
+                      child: Text('Audit Log'),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                      value: 'signout',
+                      child: Text(
+                        'Sign out',
+                        style: TextStyle(color: AdminPalette.rose),
+                      ),
+                    ),
+                  ],
                   child: CircleAvatar(
                     radius: 15,
                     backgroundColor: AdminPalette.subtleSurface,
@@ -952,9 +1217,13 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           body: isWide
               ? Row(
                   children: [
-                    SizedBox(
-                      width: 236,
-                      child: buildSidebar(closeDrawerOnTap: false),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      width: _sidebarCollapsed ? 62 : 228,
+                      child: buildSidebar(
+                        closeDrawerOnTap: false,
+                        compactRail: _sidebarCollapsed,
+                      ),
                     ),
                     Expanded(child: _buildActiveTab()),
                   ],
@@ -969,22 +1238,31 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 class _SidebarNavTile extends StatelessWidget {
   final _NavItem item;
   final bool active;
+  final bool compactRail;
   final VoidCallback onTap;
 
   const _SidebarNavTile({
     required this.item,
     required this.active,
+    this.compactRail = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final tooltipMsg = item.badgeCount > 0
+        ? '${item.label} (${item.badgeCount})'
+        : item.label;
+
+    final tile = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
+        padding: EdgeInsets.symmetric(
+          horizontal: compactRail ? 0 : 10,
+          vertical: compactRail ? 8 : 5.5,
+        ),
         decoration: BoxDecoration(
           gradient: active
               ? const LinearGradient(
@@ -993,48 +1271,62 @@ class _SidebarNavTile extends StatelessWidget {
               : null,
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Row(
-          children: [
-            Icon(
-              active ? item.activeIcon : item.icon,
-              size: 16,
-              color: active ? Colors.white : AdminPalette.sidebarText,
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+        child: compactRail
+            ? Center(
+                child: Icon(
+                  active ? item.activeIcon : item.icon,
+                  size: 17,
                   color: active ? Colors.white : AdminPalette.sidebarText,
                 ),
-              ),
-            ),
-            if (item.badgeCount > 0)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: active
-                      ? Colors.white.withValues(alpha: 0.22)
-                      : AdminPalette.sidebarSurface,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '${item.badgeCount}',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: active ? Colors.white : AdminPalette.orange,
+              )
+            : Row(
+                children: [
+                  Icon(
+                    active ? item.activeIcon : item.icon,
+                    size: 15,
+                    color: active ? Colors.white : AdminPalette.sidebarText,
                   ),
-                ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                        color: active ? Colors.white : AdminPalette.sidebarText,
+                      ),
+                    ),
+                  ),
+                  if (item.badgeCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? Colors.white.withValues(alpha: 0.22)
+                            : AdminPalette.sidebarSurface,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${item.badgeCount}',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: active ? Colors.white : AdminPalette.orange,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
       ),
     );
+
+    if (compactRail) {
+      return Tooltip(message: tooltipMsg, child: tile);
+    }
+    return tile;
   }
 }
 
