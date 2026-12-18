@@ -182,14 +182,146 @@ class AdminOnOffRow extends StatelessWidget {
   }
 }
 
+class AdminConfirmResult {
+  final bool confirmed;
+  final String reason;
+  const AdminConfirmResult({required this.confirmed, this.reason = ''});
+}
+
+Future<AdminConfirmResult?> showAdminConfirmDialog({
+  required BuildContext context,
+  required String title,
+  required String message,
+  String confirmLabel = 'Confirm',
+  bool destructive = false,
+  bool showReasonField = false,
+  bool requireReason = false,
+  String reasonLabel = 'Reason (audit log)',
+  String initialReason = '',
+}) {
+  final ctrl = TextEditingController(text: initialReason);
+  String? validationError;
+
+  return showDialog<AdminConfirmResult>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setModalState) => AlertDialog(
+        backgroundColor: AdminPalette.card,
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                message,
+                style: const TextStyle(fontSize: 13, color: AdminPalette.mutedInk),
+              ),
+              if (showReasonField || requireReason) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: ctrl,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: requireReason ? '$reasonLabel *' : reasonLabel,
+                    errorText: validationError,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final text = ctrl.text.trim();
+              if (requireReason && text.isEmpty) {
+                setModalState(() => validationError = 'Reason is required.');
+                return;
+              }
+              Navigator.of(ctx).pop(AdminConfirmResult(confirmed: true, reason: text));
+            },
+            style: destructive
+                ? ElevatedButton.styleFrom(backgroundColor: AdminPalette.rose)
+                : null,
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+List<Widget> buildSectionErrorBanners(
+  AdminSupabaseService svc,
+  Map<String, String> watchedTables,
+) {
+  return svc.sectionErrors.entries
+      .where((e) => watchedTables.containsKey(e.key))
+      .map(
+        (e) => Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AdminPalette.roseSoft,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AdminPalette.rose),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.error_outline, color: AdminPalette.rose, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${watchedTables[e.key]} failed: ${e.value}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AdminPalette.rose,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
+                child: svc.isLoading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Retry',
+                        style: TextStyle(
+                          color: AdminPalette.rose,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      )
+      .toList();
+}
+
 class StoragePhotoTile extends StatefulWidget {
   final String label;
   final String? rawUrl;
+  final String defaultBucket;
 
   const StoragePhotoTile({
     super.key,
     required this.label,
     required this.rawUrl,
+    this.defaultBucket = 'kyc-documents',
   });
 
   @override
@@ -209,7 +341,8 @@ class _StoragePhotoTileState extends State<StoragePhotoTile> {
   @override
   void didUpdateWidget(covariant StoragePhotoTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.rawUrl != widget.rawUrl) {
+    if (oldWidget.rawUrl != widget.rawUrl ||
+        oldWidget.defaultBucket != widget.defaultBucket) {
       _load();
     }
   }
@@ -221,7 +354,10 @@ class _StoragePhotoTileState extends State<StoragePhotoTile> {
       return;
     }
     setState(() => _loading = true);
-    final url = await AdminSupabaseService.instance.resolveStorageUrl(raw);
+    final url = await AdminSupabaseService.instance.resolveStorageUrl(
+      raw,
+      defaultBucket: widget.defaultBucket,
+    );
     if (!mounted) return;
     setState(() {
       _resolved = url;
@@ -293,7 +429,13 @@ class _StoragePhotoTileState extends State<StoragePhotoTile> {
           fit: StackFit.expand,
           children: [
             if (_loading)
-              const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+              const Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
             else if (_resolved != null)
               Image.network(
                 _resolved!,
@@ -351,7 +493,9 @@ void showAdminFeedback(BuildContext context, AdminActionResult result) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: result.ok ? AdminPalette.ink : AdminPalette.rose,
       content: Text(
-        result.ok ? (result.message ?? 'Updated successfully.') : (result.error ?? 'Operation failed.'),
+        result.ok
+            ? (result.message ?? 'Updated successfully.')
+            : (result.error ?? 'Operation failed.'),
         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
       ),
     ),
