@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../config/admin_config.dart';
 import '../services/admin_supabase_service.dart';
 import '../theme/admin_theme.dart';
 import '../widgets/admin_ui_kit.dart';
 import 'admin_fleet_and_jobs.dart';
+import 'admin_operations_tabs.dart';
 import 'admin_overview_and_controls.dart';
 
 class AdminShellScreen extends StatefulWidget {
@@ -17,8 +20,14 @@ class AdminShellScreen extends StatefulWidget {
 class _AdminShellScreenState extends State<AdminShellScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _globalSearchCtrl = TextEditingController();
+  final Set<String> _collapsedGroups = {};
 
   int _tab = 0;
+  // Tab indices:
+  // 0 = Command Center, 1 = Technicians, 2 = Customers, 3 = Jobs,
+  // 4 = Passes, 5 = Reviews & SOS, 6 = Controls,
+  // 7 = Live Dispatch, 8 = Zones & Trades, 9 = Revenue,
+  // 10 = Broadcasts, 11 = Admins & Roles, 12 = Audit Log
   int _techSegment = 0;
   int _customerSegment = 0;
   int _jobsSegment = 0;
@@ -66,14 +75,33 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         case 4:
           _passesSegment = segment;
           _activeNavId =
-              navId ?? (segment == 0 ? 'pass_approvals' : 'passes_ledger');
+              navId ?? (segment == 0 ? 'payment_approvals' : 'pass_ledger');
           break;
         case 5:
           _reviewsSosSegment = segment;
-          _activeNavId = navId ?? (segment == 1 ? 'sos_support' : 'reviews');
+          _activeNavId =
+              navId ?? (segment == 1 ? 'support_sos' : 'review_moderation');
           break;
-        default:
+        case 6:
           _activeNavId = navId ?? 'controls';
+          break;
+        case 7:
+          _activeNavId = navId ?? 'live_dispatch';
+          break;
+        case 8:
+          _activeNavId = navId ?? 'zones_trades';
+          break;
+        case 9:
+          _activeNavId = navId ?? 'revenue';
+          break;
+        case 10:
+          _activeNavId = navId ?? 'broadcasts';
+          break;
+        case 11:
+          _activeNavId = navId ?? 'admins_roles';
+          break;
+        case 12:
+          _activeNavId = navId ?? 'audit_log';
           break;
       }
     });
@@ -88,33 +116,240 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         w.fullName.toLowerCase().contains(q) ||
         w.phone.toLowerCase().contains(q) ||
         w.cnicNumber.toLowerCase().contains(q))) {
-      _jumpTo(1, segment: 0);
+      _jumpTo(1, segment: 0, navId: 'technicians');
       return;
     }
     if (svc.customers.any((c) =>
         c.fullName.toLowerCase().contains(q) ||
         c.phone.toLowerCase().contains(q))) {
-      _jumpTo(2, segment: 0);
+      _jumpTo(2, segment: 0, navId: 'customers');
       return;
     }
     if (svc.jobs.any((j) =>
         j.titleEn.toLowerCase().contains(q) ||
         j.customerName.toLowerCase().contains(q) ||
         j.id.toLowerCase().contains(q))) {
-      _jumpTo(3, segment: 0);
+      _jumpTo(3, segment: 0, navId: 'jobs');
       return;
     }
     if (svc.passTransactions.any((p) =>
         p.referenceCode.toLowerCase().contains(q) ||
         p.workerName.toLowerCase().contains(q))) {
-      _jumpTo(4, segment: 0);
+      _jumpTo(4, segment: 0, navId: 'payment_approvals');
     }
+  }
+
+  Future<void> _openQuickCommandPalette() async {
+    final ctrl = TextEditingController(text: _globalSearch);
+    String query = _globalSearch;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final svc = AdminSupabaseService.instance;
+          final q = query.trim().toLowerCase();
+          final workerHits = svc.workers
+              .where((w) =>
+                  q.isEmpty ||
+                  w.fullName.toLowerCase().contains(q) ||
+                  w.phone.toLowerCase().contains(q) ||
+                  w.cnicNumber.toLowerCase().contains(q))
+              .take(4)
+              .toList();
+          final customerHits = svc.customers
+              .where((c) =>
+                  q.isEmpty ||
+                  c.fullName.toLowerCase().contains(q) ||
+                  c.phone.toLowerCase().contains(q))
+              .take(3)
+              .toList();
+          final jobHits = svc.jobs
+              .where((j) =>
+                  q.isEmpty ||
+                  j.titleEn.toLowerCase().contains(q) ||
+                  j.customerName.toLowerCase().contains(q) ||
+                  j.id.toLowerCase().contains(q))
+              .take(4)
+              .toList();
+          final txHits = svc.passTransactions
+              .where((t) =>
+                  q.isEmpty ||
+                  t.referenceCode.toLowerCase().contains(q) ||
+                  t.workerName.toLowerCase().contains(q))
+              .take(3)
+              .toList();
+
+          return AlertDialog(
+            backgroundColor: AdminPalette.card,
+            title: const Row(
+              children: [
+                Icon(Icons.search, size: 18, color: AdminPalette.orange),
+                SizedBox(width: 8),
+                Text(
+                  'Quick Search (Ctrl+K)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 520,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: ctrl,
+                      autofocus: true,
+                      onChanged: (v) => setModalState(() => query = v),
+                      decoration: const InputDecoration(
+                        hintText:
+                            'Search name, phone, CNIC, job ID, or TX ref...',
+                        prefixIcon: Icon(Icons.search, size: 17),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (workerHits.isNotEmpty) ...[
+                      const Text(
+                        'TECHNICIANS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AdminPalette.mutedInk,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      for (final w in workerHits)
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.engineering_outlined,
+                              size: 16, color: AdminPalette.emerald),
+                          title: Text(w.fullName,
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          subtitle: Text('${w.trade} • ${w.phone}',
+                              style: const TextStyle(fontSize: 11)),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            _globalSearchCtrl.text = w.fullName;
+                            setState(() => _globalSearch = w.fullName);
+                            _jumpTo(1, segment: 0, navId: 'technicians');
+                          },
+                        ),
+                    ],
+                    if (customerHits.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'CUSTOMERS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AdminPalette.mutedInk,
+                        ),
+                      ),
+                      for (final c in customerHits)
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.person_outline,
+                              size: 16, color: AdminPalette.sky),
+                          title: Text(c.fullName,
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          subtitle: Text(c.phone,
+                              style: const TextStyle(fontSize: 11)),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            _globalSearchCtrl.text = c.fullName;
+                            setState(() => _globalSearch = c.fullName);
+                            _jumpTo(2, segment: 0, navId: 'customers');
+                          },
+                        ),
+                    ],
+                    if (jobHits.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'JOBS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AdminPalette.mutedInk,
+                        ),
+                      ),
+                      for (final j in jobHits)
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.work_outline,
+                              size: 16, color: AdminPalette.orange),
+                          title: Text(j.titleEn,
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          subtitle: Text('${j.customerName} • ${j.status}',
+                              style: const TextStyle(fontSize: 11)),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            _globalSearchCtrl.text = j.titleEn;
+                            setState(() => _globalSearch = j.titleEn);
+                            _jumpTo(3, segment: 0, navId: 'jobs');
+                          },
+                        ),
+                    ],
+                    if (txHits.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'PASS PAYMENTS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AdminPalette.mutedInk,
+                        ),
+                      ),
+                      for (final tx in txHits)
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.payments_outlined,
+                              size: 16, color: AdminPalette.indigo),
+                          title: Text(
+                            '${tx.workerName} • ${tx.referenceCode}',
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                              '${formatPkr(tx.amountPkr)} • ${tx.status}',
+                              style: const TextStyle(fontSize: 11)),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            _globalSearchCtrl.text = tx.referenceCode;
+                            setState(() => _globalSearch = tx.referenceCode);
+                            _jumpTo(4, segment: 0, navId: 'payment_approvals');
+                          },
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   String _initialsFromEmail(String email) {
     final clean = email.split('@').first.trim();
     if (clean.isEmpty) return 'AD';
-    final parts = clean.split(RegExp(r'[._\-\s]+')).where((p) => p.isNotEmpty).toList();
+    final parts =
+        clean.split(RegExp(r'[._\-\s]+')).where((p) => p.isNotEmpty).toList();
     if (parts.length >= 2) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
     }
@@ -132,6 +367,9 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           onJumpToPasses: (seg) => _jumpTo(4, segment: seg),
           onJumpToReviewsSos: (seg) => _jumpTo(5, segment: seg),
           onJumpToControls: () => _jumpTo(6),
+          onJumpToLiveDispatch: () => _jumpTo(7, navId: 'live_dispatch'),
+          onJumpToZonesTrades: () => _jumpTo(8, navId: 'zones_trades'),
+          onJumpToRevenue: () => _jumpTo(9, navId: 'revenue'),
         );
       case 1:
         return AdminTechniciansTab(
@@ -158,8 +396,20 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           initialSegment: _reviewsSosSegment,
           externalSearch: _globalSearch,
         );
-      default:
+      case 6:
         return AdminControlsTab(onSignedOut: widget.onSignedOut);
+      case 7:
+        return AdminLiveDispatchTab(externalSearch: _globalSearch);
+      case 8:
+        return AdminZonesTradesTab(onJumpToControls: () => _jumpTo(6));
+      case 9:
+        return const AdminRevenueTab();
+      case 10:
+        return const AdminBroadcastsTab();
+      case 11:
+        return const AdminRolesTab();
+      default:
+        return AdminAuditLogTab(externalSearch: _globalSearch);
     }
   }
 
@@ -171,6 +421,8 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         svc.passTransactions.where((p) => p.status == 'pending').length;
     final openSos =
         svc.supportTickets.where((t) => t.status != 'resolved').length;
+    final pendingReviews =
+        svc.reviews.where((r) => r.moderationStatus == 'pending').length;
     final openJobs = svc.jobs.where((j) => j.status == 'open').length;
 
     final isWide = MediaQuery.of(context).size.width >= 960;
@@ -202,22 +454,31 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             badgeCount: pendingKyc,
           ),
           _NavItem(
-            id: 'pass_approvals',
+            id: 'payment_approvals',
             tab: 4,
             segment: 0,
             icon: Icons.receipt_long_outlined,
             activeIcon: Icons.receipt_long,
-            label: 'Pass Approvals',
+            label: 'Payment Approvals',
             badgeCount: pendingPasses,
           ),
           _NavItem(
-            id: 'sos_support',
+            id: 'support_sos',
             tab: 5,
             segment: 1,
             icon: Icons.sos_outlined,
             activeIcon: Icons.sos,
-            label: 'SOS & Support',
+            label: 'Support & SOS',
             badgeCount: openSos,
+          ),
+          _NavItem(
+            id: 'review_moderation',
+            tab: 5,
+            segment: 0,
+            icon: Icons.star_outline_rounded,
+            activeIcon: Icons.star_rounded,
+            label: 'Review Moderation',
+            badgeCount: pendingReviews,
           ),
         ],
       ),
@@ -230,7 +491,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             segment: 0,
             icon: Icons.engineering_outlined,
             activeIcon: Icons.engineering,
-            label: 'Technicians (Ustads)',
+            label: 'Technicians',
           ),
           _NavItem(
             id: 'customers',
@@ -251,8 +512,24 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             segment: 0,
             icon: Icons.work_outline,
             activeIcon: Icons.work,
-            label: 'Jobs & Dispatch',
+            label: 'Jobs',
+          ),
+          _NavItem(
+            id: 'live_dispatch',
+            tab: 7,
+            segment: 0,
+            icon: Icons.sensors,
+            activeIcon: Icons.sensors,
+            label: 'Live Dispatch',
             badgeCount: openJobs,
+          ),
+          const _NavItem(
+            id: 'zones_trades',
+            tab: 8,
+            segment: 0,
+            icon: Icons.place_outlined,
+            activeIcon: Icons.place,
+            label: 'Zones & Trades',
           ),
         ],
       ),
@@ -260,12 +537,33 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         header: 'MONEY',
         items: [
           _NavItem(
-            id: 'passes_ledger',
+            id: 'pass_ledger',
             tab: 4,
             segment: 1,
-            icon: Icons.payments_outlined,
-            activeIcon: Icons.payments,
+            icon: Icons.credit_card_outlined,
+            activeIcon: Icons.credit_card,
             label: 'Pass Ledger',
+          ),
+          _NavItem(
+            id: 'revenue',
+            tab: 9,
+            segment: 0,
+            icon: Icons.trending_up_rounded,
+            activeIcon: Icons.trending_up_rounded,
+            label: 'Revenue',
+          ),
+        ],
+      ),
+      const _NavGroup(
+        header: 'COMMUNICATION',
+        items: [
+          _NavItem(
+            id: 'broadcasts',
+            tab: 10,
+            segment: 0,
+            icon: Icons.campaign_outlined,
+            activeIcon: Icons.campaign,
+            label: 'Broadcasts',
           ),
         ],
       ),
@@ -273,20 +571,28 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         header: 'SYSTEM',
         items: [
           _NavItem(
-            id: 'reviews',
-            tab: 5,
-            segment: 0,
-            icon: Icons.reviews_outlined,
-            activeIcon: Icons.reviews,
-            label: 'Review Moderation',
-          ),
-          _NavItem(
             id: 'controls',
             tab: 6,
             segment: 0,
             icon: Icons.tune_outlined,
             activeIcon: Icons.tune,
-            label: 'Controls & Zones',
+            label: 'Controls',
+          ),
+          _NavItem(
+            id: 'admins_roles',
+            tab: 11,
+            segment: 0,
+            icon: Icons.admin_panel_settings_outlined,
+            activeIcon: Icons.admin_panel_settings,
+            label: 'Admins & Roles',
+          ),
+          _NavItem(
+            id: 'audit_log',
+            tab: 12,
+            segment: 0,
+            icon: Icons.history_rounded,
+            activeIcon: Icons.history_rounded,
+            label: 'Audit Log',
           ),
         ],
       ),
@@ -294,160 +600,145 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 
     Widget buildSidebar({required bool closeDrawerOnTap}) {
       return Container(
-        color: AdminPalette.sidebarBg,
+        decoration: const BoxDecoration(
+          color: AdminPalette.sidebarBg,
+          border: Border(right: BorderSide(color: AdminPalette.hairline)),
+        ),
         child: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
                 child: Row(
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 30,
+                      height: 30,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [AdminPalette.orange, AdminPalette.orangeDark],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
-                        borderRadius: BorderRadius.circular(11),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AdminPalette.orange.withValues(alpha: 0.35),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
+                        borderRadius: BorderRadius.circular(9),
                       ),
                       child: const Icon(
                         Icons.bolt_rounded,
                         color: Colors.white,
-                        size: 20,
+                        size: 18,
                       ),
                     ),
-                    const SizedBox(width: 11),
+                    const SizedBox(width: 10),
                     const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'UstadPlace',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          Text(
-                            'Operations Console',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AdminPalette.sidebarMuted,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        'UstadPlace',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.2,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(height: 1, color: AdminPalette.sidebarSurface),
+              Container(height: 1, color: AdminPalette.hairline),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                   children: [
                     for (final g in groups) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 5),
-                        child: Text(
-                          g.header,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.9,
-                            color: AdminPalette.sidebarMuted,
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            if (_collapsedGroups.contains(g.header)) {
+                              _collapsedGroups.remove(g.header);
+                            } else {
+                              _collapsedGroups.add(g.header);
+                            }
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                g.header,
+                                style: const TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.9,
+                                  color: AdminPalette.sidebarMuted,
+                                ),
+                              ),
+                              Icon(
+                                _collapsedGroups.contains(g.header)
+                                    ? Icons.keyboard_arrow_right
+                                    : Icons.keyboard_arrow_down,
+                                size: 13,
+                                color: AdminPalette.sidebarMuted,
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      for (final item in g.items)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: _SidebarNavTile(
-                            item: item,
-                            active: _activeNavId == item.id,
-                            onTap: () {
-                              _jumpTo(
-                                item.tab,
-                                segment: item.segment,
-                                navId: item.id,
-                              );
-                              if (closeDrawerOnTap &&
-                                  Navigator.of(context).canPop()) {
-                                Navigator.of(context).pop();
-                              }
-                            },
+                      if (!_collapsedGroups.contains(g.header))
+                        for (final item in g.items)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: _SidebarNavTile(
+                              item: item,
+                              active: _activeNavId == item.id,
+                              onTap: () {
+                                _jumpTo(
+                                  item.tab,
+                                  segment: item.segment,
+                                  navId: item.id,
+                                );
+                                if (closeDrawerOnTap &&
+                                    Navigator.of(context).canPop()) {
+                                  Navigator.of(context).pop();
+                                }
+                              },
+                            ),
                           ),
-                        ),
                     ],
                   ],
                 ),
               ),
-              Container(height: 1, color: AdminPalette.sidebarSurface),
+              Container(height: 1, color: AdminPalette.hairline),
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      child: Text(
-                        svc.adminEmail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AdminPalette.sidebarMuted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
                     InkWell(
                       onTap: () async {
                         await svc.signOut();
                         widget.onSignedOut();
                       },
-                      borderRadius: BorderRadius.circular(11),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 9,
+                      borderRadius: BorderRadius.circular(10),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 7,
                         ),
-                        decoration: BoxDecoration(
-                          color: AdminPalette.sidebarSurface,
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: const Row(
+                        child: Row(
                           children: [
                             Icon(
                               Icons.logout_rounded,
-                              size: 16,
+                              size: 15,
                               color: AdminPalette.sidebarText,
                             ),
-                            SizedBox(width: 9),
+                            SizedBox(width: 8),
                             Text(
-                              'Sign Out',
+                              'Sign out',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -455,6 +746,18 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      child: Text(
+                        'OPS CONSOLE · UNIFIED',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: AdminPalette.sidebarMuted,
                         ),
                       ),
                     ),
@@ -467,125 +770,193 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
       );
     }
 
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: AdminPalette.canvas,
-      drawer: isWide
-          ? null
-          : Drawer(
-              backgroundColor: AdminPalette.sidebarBg,
-              child: buildSidebar(closeDrawerOnTap: true),
-            ),
-      appBar: AppBar(
-        toolbarHeight: 62,
-        shape: const Border(bottom: BorderSide(color: AdminPalette.hairline)),
-        leading: isWide
-            ? null
-            : IconButton(
-                tooltip: 'Navigation menu',
-                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                icon: const Icon(Icons.menu),
-              ),
-        title: Row(
-          children: [
-            Expanded(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: TextField(
-                  controller: _globalSearchCtrl,
-                  onChanged: (v) => setState(() => _globalSearch = v),
-                  onSubmitted: _onGlobalSearchSubmit,
-                  style: const TextStyle(fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'Search Ustads, customers, jobs, ref...',
-                    hintStyle: const TextStyle(
-                      fontSize: 12,
-                      color: AdminPalette.mutedInk,
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.search,
-                      size: 17,
-                      color: AdminPalette.mutedInk,
-                    ),
-                    suffixIcon: _globalSearch.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            onPressed: () {
-                              _globalSearchCtrl.clear();
-                              setState(() => _globalSearch = '');
-                            },
-                            icon: const Icon(Icons.close, size: 16),
-                          ),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
-                  ),
+    final totalPendingAlerts = pendingKyc + pendingPasses + openSos;
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+            _openQuickCommandPalette,
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+            _openQuickCommandPalette,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          key: _scaffoldKey,
+          backgroundColor: AdminPalette.canvas,
+          drawer: isWide
+              ? null
+              : Drawer(
+                  backgroundColor: AdminPalette.sidebarBg,
+                  child: buildSidebar(closeDrawerOnTap: true),
                 ),
-              ),
+          appBar: AppBar(
+            toolbarHeight: 58,
+            backgroundColor: AdminPalette.sidebarBg,
+            shape: const Border(
+              bottom: BorderSide(color: AdminPalette.hairline),
             ),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: svc.isLive
-                ? AdminStatusPill.emerald('LIVE')
-                : (svc.isDemoMode
-                    ? AdminStatusPill.amber('DEMO')
-                    : AdminStatusPill.rose('OFFLINE')),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: OutlinedButton.icon(
-              onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 34),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-              icon: svc.isLoading
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh, size: 16),
-              label: Text(isWide ? 'Refresh all' : 'Sync'),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: Tooltip(
-              message: svc.adminEmail,
-              child: CircleAvatar(
-                radius: 16,
-                backgroundColor: AdminPalette.ink,
-                child: Text(
-                  _initialsFromEmail(svc.adminEmail),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+            leading: isWide
+                ? null
+                : IconButton(
+                    tooltip: 'Navigation menu',
+                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                    icon: const Icon(Icons.menu),
                   ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: isWide
-          ? Row(
+            title: Row(
               children: [
-                SizedBox(
-                  width: 248,
-                  child: buildSidebar(closeDrawerOnTap: false),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: TextField(
+                        controller: _globalSearchCtrl,
+                        onChanged: (v) => setState(() => _globalSearch = v),
+                        onSubmitted: _onGlobalSearchSubmit,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AdminPalette.ink,
+                        ),
+                        decoration: InputDecoration(
+                          hintText:
+                              'Search name, phone, CNIC, job ID, TX ref...',
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            size: 16,
+                            color: AdminPalette.sidebarMuted,
+                          ),
+                          suffixIcon: _globalSearch.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Clear',
+                                  onPressed: () {
+                                    _globalSearchCtrl.clear();
+                                    setState(() => _globalSearch = '');
+                                  },
+                                  icon: const Icon(Icons.close, size: 15),
+                                )
+                              : InkWell(
+                                  onTap: _openQuickCommandPalette,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: Center(
+                                      widthFactor: 1,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AdminPalette.subtleSurface,
+                                          borderRadius:
+                                              BorderRadius.circular(5),
+                                          border: Border.all(
+                                              color:
+                                                  AdminPalette.hairlineStrong),
+                                        ),
+                                        child: const Text(
+                                          'Ctrl+K',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: AdminPalette.mutedInk,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                Expanded(child: _buildActiveTab()),
               ],
-            )
-          : _buildActiveTab(),
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: svc.isDemoMode
+                    ? AdminStatusPill.amber('DEMO')
+                    : (AdminConfig.isProduction
+                        ? AdminStatusPill.rose('PRODUCTION')
+                        : AdminStatusPill.sky(AdminConfig.envLabel)),
+              ),
+              IconButton(
+                tooltip: 'Sync all tables',
+                onPressed: svc.isLoading ? null : () => svc.refreshSnapshot(),
+                icon: svc.isLoading
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh, size: 18),
+              ),
+              if (totalPendingAlerts > 0)
+                IconButton(
+                  tooltip: '$totalPendingAlerts pending queue items',
+                  onPressed: () {
+                    if (pendingKyc > 0) {
+                      _jumpTo(1, segment: 1, navId: 'kyc_review');
+                    } else if (pendingPasses > 0) {
+                      _jumpTo(4, segment: 0, navId: 'payment_approvals');
+                    } else {
+                      _jumpTo(5, segment: 1, navId: 'support_sos');
+                    }
+                  },
+                  icon: Badge(
+                    label: Text('$totalPendingAlerts'),
+                    backgroundColor: AdminPalette.orange,
+                    child: const Icon(Icons.notifications_none, size: 19),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: svc.isLive
+                    ? AdminStatusPill.emerald('LIVE')
+                    : (svc.isDemoMode
+                        ? AdminStatusPill.amber('DEMO')
+                        : AdminStatusPill.rose('OFFLINE')),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 14, left: 4),
+                child: Tooltip(
+                  message: svc.adminEmail,
+                  child: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: AdminPalette.subtleSurface,
+                    child: Text(
+                      _initialsFromEmail(svc.adminEmail),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: AdminPalette.ink,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          body: isWide
+              ? Row(
+                  children: [
+                    SizedBox(
+                      width: 236,
+                      child: buildSidebar(closeDrawerOnTap: false),
+                    ),
+                    Expanded(child: _buildActiveTab()),
+                  ],
+                )
+              : _buildActiveTab(),
+        ),
+      ),
     );
   }
 }
@@ -605,33 +976,33 @@ class _SidebarNavTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(10),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
         decoration: BoxDecoration(
           gradient: active
               ? const LinearGradient(
                   colors: [AdminPalette.orange, AdminPalette.orangeDark],
                 )
               : null,
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
           children: [
             Icon(
               active ? item.activeIcon : item.icon,
-              size: 17,
+              size: 16,
               color: active ? Colors.white : AdminPalette.sidebarText,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 9),
             Expanded(
               child: Text(
                 item.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: active ? FontWeight.w800 : FontWeight.w600,
                   color: active ? Colors.white : AdminPalette.sidebarText,
                 ),
@@ -639,10 +1010,10 @@ class _SidebarNavTile extends StatelessWidget {
             ),
             if (item.badgeCount > 0)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 decoration: BoxDecoration(
                   color: active
-                      ? Colors.white.withValues(alpha: 0.24)
+                      ? Colors.white.withValues(alpha: 0.22)
                       : AdminPalette.sidebarSurface,
                   borderRadius: BorderRadius.circular(999),
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ustadplace_admin/screens/admin_auth_screen.dart';
 import 'package:ustadplace_admin/screens/admin_fleet_and_jobs.dart';
+import 'package:ustadplace_admin/screens/admin_operations_tabs.dart';
 import 'package:ustadplace_admin/screens/admin_overview_and_controls.dart';
 import 'package:ustadplace_admin/screens/admin_shell_screen.dart';
 import 'package:ustadplace_admin/services/admin_supabase_service.dart';
@@ -23,7 +24,7 @@ void main() {
   });
 
   testWidgets(
-      'AdminShellScreen & Command Center render dark sidebar, triage cards, map, charts, and dispatch feed',
+      'AdminShellScreen & Command Center render 1:1 dark Operations Console UI',
       (tester) async {
     tester.view.physicalSize = const Size(1440, 3200);
     tester.view.devicePixelRatio = 1.0;
@@ -38,27 +39,64 @@ void main() {
       ),
     );
 
-    // Dark sidebar groups & items
-    expect(find.text('Operations Console'), findsOneWidget);
+    // Dark sidebar groups & 1:1 items
     expect(find.text('WORK QUEUES'), findsOneWidget);
     expect(find.text('Command Center'), findsNWidgets(2));
     expect(find.text('KYC Review'), findsOneWidget);
-    expect(find.text('Pass Approvals'), findsOneWidget);
+    expect(find.text('Payment Approvals'), findsOneWidget);
+    expect(find.text('Support & SOS'), findsOneWidget);
+    expect(find.text('Review Moderation'), findsOneWidget);
+    expect(find.text('Live Dispatch'), findsOneWidget);
+    expect(find.text('Zones & Trades'), findsOneWidget);
+    expect(find.text('Pass Ledger'), findsOneWidget);
+    expect(find.text('Revenue'), findsOneWidget);
+    expect(find.text('Broadcasts'), findsOneWidget);
+    expect(find.text('Admins & Roles'), findsOneWidget);
+    expect(find.text('Audit Log'), findsOneWidget);
+    expect(find.text('Ctrl+K'), findsOneWidget);
 
-    // Command Center triage, KPIs, map, charts, feed
+    // Command Center triage, 6 KPIs, map, 30D GMV toggle, charts, dispatch feed
     expect(find.text('USTADPLACE OPERATIONS CONSOLE'), findsOneWidget);
     expect(find.text('NEEDS MY ACTION NOW'), findsOneWidget);
     expect(find.text('KYC Verification Pending'), findsOneWidget);
-    expect(find.text('Open Jobs With No Bids >10m'), findsOneWidget);
+    expect(find.text('Open Jobs With No Bids (>10m)'), findsOneWidget);
     expect(find.text('Verified Ustads'), findsOneWidget);
+    expect(find.text('Open Jobs'), findsOneWidget);
+    expect(find.text('Active Jobs'), findsOneWidget);
+    expect(find.text('Completed GMV'), findsOneWidget);
     expect(find.text('Pass Revenue'), findsOneWidget);
-    expect(find.text('Live Field Map'), findsOneWidget);
-    expect(find.text('GMV by Day (7d)'), findsOneWidget);
+    expect(find.text('Live Field Map — Online Technicians & Open Jobs'), findsOneWidget);
+    expect(find.text('GMV by Day (30d)'), findsOneWidget);
+    expect(find.text('7D'), findsOneWidget);
+    expect(find.text('30D'), findsOneWidget);
+    expect(find.text('90D'), findsOneWidget);
+    expect(find.text('ALL'), findsOneWidget);
     expect(find.text('Jobs by Status'), findsOneWidget);
     expect(find.text('Jobs by Trade'), findsOneWidget);
     expect(find.text('Live Dispatch Feed'), findsOneWidget);
+    expect(find.text('Save filter'), findsOneWidget);
     expect(find.text('Export CSV'), findsOneWidget);
     expect(find.text('Operations checklist'), findsOneWidget);
+  });
+
+  testWidgets('Operations screens render Revenue, Zones, and Audit Log in demo mode',
+      (tester) async {
+    AdminSupabaseService.instance.enterDemoSandbox();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AdminTheme.light(),
+        home: const Scaffold(body: AdminRevenueTab()),
+      ),
+    );
+    expect(find.text('Revenue & Unit Economics'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AdminTheme.light(),
+        home: const Scaffold(body: AdminAuditLogTab()),
+      ),
+    );
+    expect(find.text('Admin Audit Log'), findsOneWidget);
   });
 
   testWidgets('AdminControlsTab renders Global App Switches in demo mode',

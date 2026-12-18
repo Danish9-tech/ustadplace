@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/admin_config.dart';
 import '../services/admin_supabase_service.dart';
 import '../theme/admin_theme.dart';
 
@@ -18,7 +19,7 @@ class AdminCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: AdminPalette.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AdminPalette.hairline, width: 1),
       ),
       child: child,
@@ -51,33 +52,33 @@ class AdminStatusPill extends StatelessWidget {
         label: label,
         textColor: AdminPalette.amber,
         bgColor: AdminPalette.amberSoft,
-        borderColor: const Color(0xFFFDE68A),
+        borderColor: AdminPalette.amberBorder,
       );
 
   factory AdminStatusPill.sky(String label) => AdminStatusPill(
         label: label,
         textColor: AdminPalette.sky,
         bgColor: AdminPalette.skySoft,
-        borderColor: const Color(0xFFBFDBFE),
+        borderColor: AdminPalette.skyBorder,
       );
 
   factory AdminStatusPill.rose(String label) => AdminStatusPill(
         label: label,
         textColor: AdminPalette.rose,
         bgColor: AdminPalette.roseSoft,
-        borderColor: const Color(0xFFFECACA),
+        borderColor: AdminPalette.roseBorder,
       );
 
   factory AdminStatusPill.neutral(String label) => AdminStatusPill(
         label: label,
         textColor: AdminPalette.mutedInk,
         bgColor: AdminPalette.subtleSurface,
-        borderColor: AdminPalette.hairline,
+        borderColor: AdminPalette.hairlineStrong,
       );
 
   factory AdminStatusPill.orange(String label) => AdminStatusPill(
         label: label,
-        textColor: AdminPalette.orangeDark,
+        textColor: AdminPalette.orange,
         bgColor: AdminPalette.orangeSoft,
         borderColor: AdminPalette.orangeBorder,
       );
@@ -93,7 +94,7 @@ class AdminStatusPill extends StatelessWidget {
         label: label,
         textColor: AdminPalette.indigo,
         bgColor: AdminPalette.indigoSoft,
-        borderColor: const Color(0xFFC7D2FE),
+        borderColor: AdminPalette.indigoBorder,
       );
 
   @override
@@ -140,8 +141,8 @@ class AdminOnOffRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AdminPalette.canvas,
-        borderRadius: BorderRadius.circular(14),
+        color: AdminPalette.obsidian,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AdminPalette.hairline),
       ),
       child: Row(
@@ -150,9 +151,9 @@ class AdminOnOffRow extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: AdminPalette.card,
+              color: AdminPalette.subtleSurface,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AdminPalette.hairline),
+              border: Border.all(color: AdminPalette.hairlineStrong),
             ),
             child: Icon(icon, size: 17, color: AdminPalette.mutedInk),
           ),
@@ -163,7 +164,11 @@ class AdminOnOffRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AdminPalette.ink,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -184,7 +189,7 @@ class AdminOnOffRow extends StatelessWidget {
                 color: value ? AdminPalette.emeraldSoft : AdminPalette.subtleSurface,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: value ? AdminPalette.emeraldBorder : AdminPalette.hairline,
+                  color: value ? AdminPalette.emeraldBorder : AdminPalette.hairlineStrong,
                 ),
               ),
               child: Text(
@@ -221,6 +226,8 @@ Future<AdminConfirmResult?> showAdminConfirmDialog({
   String initialReason = '',
 }) {
   final ctrl = TextEditingController(text: initialReason);
+  final showProdWarn =
+      !AdminSupabaseService.instance.isDemoMode && AdminConfig.isProduction;
   String? validationError;
 
   return showDialog<AdminConfirmResult>(
@@ -230,13 +237,46 @@ Future<AdminConfirmResult?> showAdminConfirmDialog({
         backgroundColor: AdminPalette.card,
         title: Text(
           title,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: AdminPalette.ink,
+          ),
         ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (showProdWarn) ...[
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: AdminPalette.roseSoft,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AdminPalette.roseBorder),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded,
+                          size: 16, color: AdminPalette.rose),
+                      SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'PRODUCTION: You are modifying live data.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AdminPalette.rose,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               Text(
                 message,
                 style: const TextStyle(fontSize: 13, color: AdminPalette.mutedInk),
@@ -294,7 +334,7 @@ List<Widget> buildSectionErrorBanners(
           decoration: BoxDecoration(
             color: AdminPalette.roseSoft,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AdminPalette.rose),
+            border: Border.all(color: AdminPalette.roseBorder),
           ),
           child: Row(
             children: [
@@ -403,7 +443,11 @@ class _StoragePhotoTileState extends State<StoragePhotoTile> {
                 children: [
                   Text(
                     widget.label,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AdminPalette.ink,
+                    ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
@@ -441,7 +485,7 @@ class _StoragePhotoTileState extends State<StoragePhotoTile> {
       child: Container(
         height: 86,
         decoration: BoxDecoration(
-          color: AdminPalette.canvas,
+          color: AdminPalette.obsidian,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AdminPalette.hairline),
         ),
@@ -512,12 +556,23 @@ void showAdminFeedback(BuildContext context, AdminActionResult result) {
   messenger.showSnackBar(
     SnackBar(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: result.ok ? AdminPalette.ink : AdminPalette.rose,
+      backgroundColor:
+          result.ok ? AdminPalette.subtleSurface : AdminPalette.roseSoft,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: result.ok ? AdminPalette.emeraldBorder : AdminPalette.roseBorder,
+        ),
+      ),
       content: Text(
         result.ok
             ? (result.message ?? 'Updated successfully.')
             : (result.error ?? 'Operation failed.'),
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+        style: TextStyle(
+          color: result.ok ? AdminPalette.ink : AdminPalette.rose,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
       ),
     ),
   );

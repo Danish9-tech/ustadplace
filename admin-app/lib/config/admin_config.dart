@@ -25,6 +25,13 @@ class AdminConfig {
     defaultValue: '',
   );
 
+  static bool get isProduction =>
+      supabaseUrl.contains('ioyturmuiesolchebaly');
+  static bool get isStaging =>
+      supabaseUrl.contains('ogzmrnphabkmrwoecgxt');
+  static String get envLabel =>
+      isProduction ? 'PRODUCTION' : (isStaging ? 'STAGING' : 'DEV');
+
   static const double defaultCenterLat = 24.9180;
   static const double defaultCenterLng = 67.1245;
 

@@ -106,13 +106,20 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: AdminPalette.ink,
+                            gradient: const LinearGradient(
+                              colors: [
+                                AdminPalette.orange,
+                                AdminPalette.orangeDark,
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: const Icon(
-                            Icons.shield_outlined,
+                            Icons.bolt_rounded,
                             color: Colors.white,
-                            size: 22,
+                            size: 24,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -223,6 +230,7 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                         decoration: BoxDecoration(
                           color: AdminPalette.roseSoft,
                           borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AdminPalette.roseBorder),
                         ),
                         child: Text(
                           _error!,

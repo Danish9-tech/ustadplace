@@ -87,6 +87,9 @@ class AdminSupabaseService extends ChangeNotifier {
   List<AdminUserAccount> get customers =>
       userAccounts.where((u) => u.role == 'customer').toList();
 
+  List<AdminUserAccount> get adminUsers =>
+      userAccounts.where((u) => u.role == 'admin').toList();
+
   Future<void> initialize() async {
     if (_initialized) return;
     if (!isSupabaseConfigured) {
@@ -1613,6 +1616,14 @@ class AdminSupabaseService extends ChangeNotifier {
         role: 'worker',
         preferredLanguage: 'ur',
         createdAt: DateTime.now().subtract(const Duration(days: 18)),
+      ),
+      AdminUserAccount(
+        id: 'admin-demo-1',
+        fullName: 'Danish Admin',
+        phone: '+92 336 2377416',
+        role: 'admin',
+        preferredLanguage: 'en',
+        createdAt: DateTime.now().subtract(const Duration(days: 45)),
       ),
     ];
     passTransactions = [
