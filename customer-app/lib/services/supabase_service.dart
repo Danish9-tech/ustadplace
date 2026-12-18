@@ -387,7 +387,7 @@ class CustomerSupabaseService extends ChangeNotifier {
     if (db == null) return;
     final existing =
         await db.from('profiles').select('id').eq('id', uid).limit(1);
-    if ((existing as List).isEmpty) {
+    if (existing.isEmpty) {
       final metaName =
           db.auth.currentUser?.userMetadata?['full_name']?.toString().trim();
       final resolvedName = (fullName != null && fullName.trim().isNotEmpty)
@@ -435,8 +435,8 @@ class CustomerSupabaseService extends ChangeNotifier {
           .select('id, full_name, phone, is_blocked, blocked_reason')
           .eq('id', uid)
           .limit(1);
-      if ((rows as List).isEmpty) return null;
-      final row = rows.first as Map<String, dynamic>;
+      if (rows.isEmpty) return null;
+      final row = rows.first;
       return CustomerProfileInfo(
         id: row['id'].toString(),
         fullName: (row['full_name'] ?? currentUserName).toString(),
@@ -458,9 +458,7 @@ class CustomerSupabaseService extends ChangeNotifier {
           .select('id, name_en, name_ur, lat, lng')
           .eq('is_active', true)
           .order('id');
-      final mapped = (rows as List)
-          .map((e) => NeighborhoodZone.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final mapped = rows.map(NeighborhoodZone.fromJson).toList();
       return mapped.isEmpty ? _fallbackZones : mapped;
     } catch (_) {
       return _fallbackZones;
@@ -475,9 +473,7 @@ class CustomerSupabaseService extends ChangeNotifier {
           .select('*, profile:profiles(full_name, phone)')
           .eq('kyc_status', 'verified')
           .eq('is_suspended', false);
-      return (rows as List)
-          .map((e) => WorkerProfile.fromJson(e as Map<String, dynamic>))
-          .toList();
+      return rows.map(WorkerProfile.fromJson).toList();
     } catch (_) {
       return _demoMode ? _fallbackWorkers : const [];
     }
@@ -496,9 +492,7 @@ class CustomerSupabaseService extends ChangeNotifier {
           .eq('customer_id', uid)
           .order('created_at', ascending: false)
           .limit(30);
-      return (rows as List)
-          .map((e) => JobRequest.fromJson(e as Map<String, dynamic>))
-          .toList();
+      return rows.map(JobRequest.fromJson).toList();
     } catch (_) {
       return const [];
     }
