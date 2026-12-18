@@ -1027,11 +1027,15 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   ),
                 )
               else
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 740),
-                    child: Table(
+                LayoutBuilder(
+                  builder: (context, tableConstraints) {
+                    final tableWidth =
+                        math.max(740.0, tableConstraints.maxWidth);
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(
+                        width: tableWidth,
+                        child: Table(
                       columnWidths: const {
                         0: FlexColumnWidth(3.2),
                         1: FlexColumnWidth(1.3),
@@ -1157,7 +1161,9 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                       ],
                     ),
                   ),
-                ),
+                );
+              },
+            ),
             ],
           ),
         ),
