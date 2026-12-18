@@ -1180,11 +1180,16 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Operations checklist',
-                        style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w800),
+                      const Expanded(
+                        child: Text(
+                          'Operations checklist',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Row(
                         children: [
                           for (final item in checklistItems)
@@ -1232,10 +1237,14 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Quick Automation Controls',
-                            style: TextStyle(
-                                fontSize: 15, fontWeight: FontWeight.w800),
+                          const Expanded(
+                            child: Text(
+                              'Quick Automation Controls',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 15, fontWeight: FontWeight.w800),
+                            ),
                           ),
                           TextButton(
                             onPressed: widget.onJumpToControls,
@@ -1966,22 +1975,28 @@ class _GmvByDayCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'GMV by Day (7d)',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                  ),
-                  Text(
-                    'Completed job value over last 7 days',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AdminPalette.mutedInk,
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'GMV by Day (7d)',
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                     ),
-                  ),
-                ],
+                    Text(
+                      'Completed job value over last 7 days',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AdminPalette.mutedInk,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               AdminStatusPill.teal(
                 jobsOk ? formatPkr(totalWeekPkr) : 'Error',
               ),

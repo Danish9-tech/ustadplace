@@ -25,7 +25,7 @@ void main() {
   testWidgets(
       'AdminShellScreen & Command Center render dark sidebar, triage cards, map, charts, and dispatch feed',
       (tester) async {
-    tester.view.physicalSize = const Size(1440, 2800);
+    tester.view.physicalSize = const Size(1440, 3200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -37,7 +37,6 @@ void main() {
         home: AdminShellScreen(onSignedOut: () {}),
       ),
     );
-    await tester.pump();
 
     // Dark sidebar groups & items
     expect(find.text('Operations Console'), findsOneWidget);
