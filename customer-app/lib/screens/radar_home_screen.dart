@@ -627,15 +627,19 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Transform(
-                              transform: Matrix4.skewX(-0.14),
-                              child: const Text(
-                                'USTADPLACE',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.9,
+                            Flexible(
+                              child: Transform(
+                                transform: Matrix4.skewX(-0.14),
+                                child: const Text(
+                                  'USTADPLACE',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.9,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1006,10 +1010,14 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Your Active Requests',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 14),
+                            const Expanded(
+                              child: Text(
+                                'Your Active Requests',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800, fontSize: 14),
+                              ),
                             ),
                             TextButton(
                               onPressed: _openMyJobsDialog,
@@ -1111,13 +1119,17 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            widget.isUrdu
-                                ? 'قریبی تصدیق شدہ استاد (${visible.length})'
-                                : 'Nearby Verified Technicians (${visible.length})',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
+                          Expanded(
+                            child: Text(
+                              widget.isUrdu
+                                  ? 'قریبی تصدیق شدہ استاد (${visible.length})'
+                                  : 'Nearby Verified Technicians (${visible.length})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
                             ),
                           ),
                           TextButton.icon(
