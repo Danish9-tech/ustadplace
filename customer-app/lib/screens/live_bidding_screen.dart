@@ -232,26 +232,32 @@ class LiveBiddingScreen extends StatelessWidget {
                         ...quotes.map((q) {
                           final techName = q.technicianName ??
                               'Verified Ustad';
+                          final initials = techName
+                              .trim()
+                              .split(RegExp(r'\s+'))
+                              .where((p) => p.isNotEmpty)
+                              .take(2)
+                              .map((p) => p[0].toUpperCase())
+                              .join();
                           return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
+                            margin: const EdgeInsets.only(bottom: 14),
                             padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
-                            ),
+                            decoration: UstadTheme.cardDecoration(),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
                                   children: [
-                                    const CircleAvatar(
-                                      radius: 18,
-                                      backgroundColor: Color(0xFFECFDF5),
-                                      child: Icon(
-                                        Icons.verified_rounded,
-                                        color: Color(0xFF10B981),
-                                        size: 20,
+                                    CircleAvatar(
+                                      radius: 20,
+                                      backgroundColor: UstadTheme.brandInk,
+                                      child: Text(
+                                        initials.isEmpty ? 'UP' : initials,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 10),
@@ -260,18 +266,33 @@ class LiveBiddingScreen extends StatelessWidget {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(
-                                            techName,
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w800,
-                                            ),
+                                          Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  techName,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              const Icon(
+                                                Icons.verified_rounded,
+                                                color: UstadTheme.emerald,
+                                                size: 16,
+                                              ),
+                                            ],
                                           ),
                                           Text(
                                             '★ ${q.technicianRating.toStringAsFixed(1)} · ${q.technicianCompletedJobs} jobs completed',
                                             style: const TextStyle(
-                                              fontSize: 11,
-                                              color: Color(0xFF64748B),
+                                              fontSize: 11.5,
+                                              color: UstadTheme.slateMuted,
+                                              fontFeatures: UstadTheme.tabular,
                                             ),
                                           ),
                                         ],

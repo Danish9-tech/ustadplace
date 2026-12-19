@@ -257,12 +257,24 @@ class _JobChatScreenState extends State<JobChatScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: isMine
-                              ? const Color(0xFF0F172A)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(18),
+                              ? UstadTheme.brandInk
+                              : UstadTheme.surfaceCard,
+                          borderRadius: BorderRadius.only(
+                            topLeft: const Radius.circular(18),
+                            topRight: const Radius.circular(18),
+                            bottomLeft: Radius.circular(isMine ? 18 : 4),
+                            bottomRight: Radius.circular(isMine ? 4 : 18),
+                          ),
                           border: isMine
                               ? null
-                              : Border.all(color: const Color(0xFFE2E8F0)),
+                              : Border.all(color: UstadTheme.borderHairline),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x0A0F172A),
+                              blurRadius: 8,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: isVoice
                             ? Row(

@@ -604,16 +604,17 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                             ),
                                           ],
                                         ),
-                                        Text(
-                                          job.offerPricePkr != null
-                                              ? 'Rs. ${job.offerPricePkr}'
-                                              : 'Open Bid',
-                                          style: const TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w900,
-                                            color: ProTheme.amber,
+                                          Text(
+                                            job.offerPricePkr != null
+                                                ? 'PKR ${job.offerPricePkr}'
+                                                : 'Open Quote',
+                                            style: const TextStyle(
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.w900,
+                                              color: ProTheme.amber,
+                                              fontFeatures: ProTheme.tabular,
+                                            ),
                                           ),
-                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 6),

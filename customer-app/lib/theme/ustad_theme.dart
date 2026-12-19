@@ -2,28 +2,155 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class UstadTheme {
+  // Legacy / Yango splash aliases preserved for backwards compatibility
   static const Color yangoRed = Color(0xFFFF1E1E);
   static const Color yangoRedDark = Color(0xFFD91414);
+
+  // Doc 07 Modern Design System Tokens
+  static const Color brandInk = Color(0xFF0F172A);
+  static const Color brandTeal = Color(0xFF0D9488);
+  static const Color brandTealSoft = Color(0xFFCCFBF1);
   static const Color emerald = Color(0xFF10B981);
   static const Color emeraldDark = Color(0xFF059669);
-  static const Color obsidian = Color(0xFF09090B);
+  static const Color onlineSoftBg = Color(0xFFECFDF5);
+  static const Color obsidian = Color(0xFF0F172A);
   static const Color amber = Color(0xFFF59E0B);
-  static const Color crimson = Color(0xFFDC2626);
+  static const Color amberSoftBg = Color(0xFFFFFBEB);
+  static const Color amberInk = Color(0xFF92400E);
+  static const Color slateMuted = Color(0xFF64748B);
+  static const Color crimson = Color(0xFFEF4444);
+  static const Color crimsonSoftBg = Color(0xFFFEF2F2);
+  static const Color surfaceBg = Color(0xFFF8FAFC);
+  static const Color surfaceCard = Color(0xFFFFFFFF);
+  static const Color borderHairline = Color(0xFFE2E8F0);
+
+  // Geometry constants
+  static const double cardRadius = 20;
+  static const double buttonRadius = 14;
+  static const double pillRadius = 999;
+  static const double sheetRadius = 28;
+  static const double minTapHeight = 48;
+
+  // Tabular numerals for aligned PKR prices, timers, and ratings
+  static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
+
+  static BoxDecoration cardDecoration({
+    Color color = surfaceCard,
+    Color borderColor = borderHairline,
+    double radius = cardRadius,
+    bool elevated = true,
+  }) {
+    return BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: borderColor, width: 1),
+      boxShadow: elevated
+          ? const [
+              BoxShadow(
+                color: Color(0x0F0F172A),
+                blurRadius: 20,
+                offset: Offset(0, 8),
+              ),
+            ]
+          : null,
+    );
+  }
 
   static ThemeData daylight() {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: emerald,
+        seedColor: brandTeal,
         brightness: Brightness.light,
-        primary: obsidian,
-        secondary: emeraldDark,
+        primary: brandInk,
+        secondary: brandTeal,
+        surface: surfaceCard,
+        error: crimson,
       ),
-      scaffoldBackgroundColor: const Color(0xFFF3F4F6),
+      scaffoldBackgroundColor: surfaceBg,
+    );
+    final textTheme = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(
+      bodyColor: brandInk,
+      displayColor: brandInk,
     );
     return base.copyWith(
-      textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme),
+      textTheme: textTheme,
+      appBarTheme: AppBarTheme(
+        backgroundColor: surfaceCard,
+        foregroundColor: brandInk,
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+        titleTextStyle: textTheme.titleMedium?.copyWith(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: brandInk,
+          letterSpacing: -0.3,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: surfaceCard,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(cardRadius),
+          side: const BorderSide(color: borderHairline, width: 1),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: brandInk,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, minTapHeight),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
+          ),
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            fontSize: 14,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: brandInk,
+          minimumSize: const Size(0, minTapHeight),
+          side: const BorderSide(color: borderHairline, width: 1.2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
+          ),
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surfaceBg,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+          borderSide: const BorderSide(color: borderHairline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+          borderSide: const BorderSide(color: borderHairline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+          borderSide: const BorderSide(color: brandTeal, width: 1.6),
+        ),
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(pillRadius),
+        ),
+        side: const BorderSide(color: borderHairline),
+      ),
     );
   }
 
@@ -35,10 +162,10 @@ class UstadTheme {
         seedColor: emerald,
         brightness: Brightness.dark,
         primary: emerald,
-        secondary: emerald,
+        secondary: brandTeal,
         surface: const Color(0xFF111827),
       ),
-      scaffoldBackgroundColor: obsidian,
+      scaffoldBackgroundColor: const Color(0xFF09090B),
     );
     return base.copyWith(
       textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme),

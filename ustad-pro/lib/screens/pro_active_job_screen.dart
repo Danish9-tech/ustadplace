@@ -187,16 +187,105 @@ class _ProActiveJobScreenState extends State<ProActiveJobScreen> {
                     ),
                   ),
                   Text(
-                    'Rs. ${job.offerPricePkr ?? 1200}',
+                    'PKR ${job.offerPricePkr ?? 1200}',
                     style: const TextStyle(
                       color: ProTheme.amber,
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
+                      fontFeatures: ProTheme.tabular,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              Builder(
+                builder: (_) {
+                  final activeStep = job.status == 'completed'
+                      ? 4
+                      : job.workerProgressPct >= 75
+                          ? 3
+                          : job.workerProgressPct >= 50
+                              ? 2
+                              : job.workerProgressPct >= 25
+                                  ? 1
+                                  : 0;
+                  const steps = [
+                    'Confirmed',
+                    'On Way',
+                    'Arrived',
+                    'Working',
+                    'Done',
+                  ];
+                  return Column(
+                    children: [
+                      Row(
+                        children: List.generate(steps.length, (i) {
+                          final reached = i <= activeStep;
+                          return Expanded(
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: reached
+                                        ? ProTheme.emerald
+                                        : Colors.white12,
+                                    border: Border.all(
+                                      color: reached
+                                          ? ProTheme.emerald
+                                          : Colors.white30,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      reached
+                                          ? Icons.check_rounded
+                                          : Icons.circle,
+                                      size: reached ? 12 : 5,
+                                      color: reached
+                                          ? ProTheme.brandInk
+                                          : Colors.white38,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  steps[i],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: reached
+                                        ? FontWeight.w800
+                                        : FontWeight.w500,
+                                    color: reached
+                                        ? Colors.white
+                                        : Colors.white54,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: ((activeStep + 1) / steps.length)
+                              .clamp(0.2, 1.0),
+                          minHeight: 4,
+                          color: ProTheme.emerald,
+                          backgroundColor: Colors.white24,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
               Text(
                 widget.isUrdu ? job.titleUr : job.titleEn,
                 style: const TextStyle(

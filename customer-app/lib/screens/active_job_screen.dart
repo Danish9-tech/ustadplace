@@ -121,41 +121,86 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                   builder: (context, snap) {
                     final job = snap.data;
                     final pct = job?.workerProgressPct ?? 25;
-                    final statusText = (job?.status ?? 'arriving').toUpperCase();
+                    final status = (job?.status ?? 'assigned').toLowerCase();
+                    final activeStep = status == 'completed'
+                        ? 4
+                        : pct >= 75
+                            ? 3
+                            : pct >= 50
+                                ? 2
+                                : status == 'arriving' || pct >= 25
+                                    ? 1
+                                    : 0;
+                    const steps = [
+                      'Confirmed',
+                      'On Way',
+                      'Arrived',
+                      'Working',
+                      'Done',
+                    ];
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Technician Status: $statusText',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                ),
+                          children: List.generate(steps.length, (i) {
+                            final reached = i <= activeStep;
+                            return Expanded(
+                              child: Column(
+                                children: [
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: reached
+                                          ? UstadTheme.emerald
+                                          : Colors.white12,
+                                      border: Border.all(
+                                        color: reached
+                                            ? UstadTheme.emerald
+                                            : Colors.white30,
+                                      ),
+                                    ),
+                                    child: Center(
+                                      child: Icon(
+                                        reached
+                                            ? Icons.check_rounded
+                                            : Icons.circle,
+                                        size: reached ? 13 : 6,
+                                        color: reached
+                                            ? UstadTheme.brandInk
+                                            : Colors.white38,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    steps[i],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: reached
+                                          ? FontWeight.w800
+                                          : FontWeight.w500,
+                                      color: reached
+                                          ? Colors.white
+                                          : Colors.white54,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            Text(
-                              '$pct%',
-                              style: const TextStyle(
-                                color: UstadTheme.emerald,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                            );
+                          }),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 10),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(999),
                           child: LinearProgressIndicator(
-                            value: (pct / 100).clamp(0.1, 1.0),
-                            minHeight: 6,
+                            value: ((activeStep + 1) / steps.length)
+                                .clamp(0.2, 1.0),
+                            minHeight: 5,
                             color: UstadTheme.emerald,
                             backgroundColor: Colors.white24,
                           ),

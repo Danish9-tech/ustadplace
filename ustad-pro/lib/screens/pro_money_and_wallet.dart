@@ -158,46 +158,52 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
 
           // Pilot Mode Banner / Paid Pass Card (D-005 feature flag)
           if (!ProConfig.enablePaidPasses)
-            Card(
-              color: const Color(0xFFECFDF5),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: ProTheme.emerald.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.verified_rounded,
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: ProTheme.cardDecoration(
+                color: ProTheme.onlineSoftBg,
+                borderColor: ProTheme.emerald.withValues(alpha: 0.45),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: ProTheme.emerald.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.verified_rounded,
+                          color: ProTheme.emeraldDark,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          'Free Pilot Mode — 0% Commission',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
                             color: ProTheme.emeraldDark,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'Free Pilot Mode — 0% Commission',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                              color: ProTheme.emeraldDark,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'No pass is required during the pilot. Receive jobs, chat with customers, and keep 100% of your direct earnings (Cash / JazzCash / Easypaisa).',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: Color(0xFF065F46),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'No pass is required during the pilot. Receive jobs, chat with customers, and keep 100% of your direct earnings (Cash / JazzCash / Easypaisa).',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF065F46)),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             )
           else

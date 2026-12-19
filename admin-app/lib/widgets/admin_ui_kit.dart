@@ -19,8 +19,17 @@ class AdminCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: AdminPalette.card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AdminPalette.hairline, width: 1),
+        boxShadow: AdminPalette.isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x090F172A),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                ),
+              ],
       ),
       child: child,
     );

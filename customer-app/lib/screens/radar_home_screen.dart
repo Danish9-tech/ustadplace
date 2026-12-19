@@ -985,9 +985,9 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                       ),
                                     ),
                                     const Text(
-                                      '15s Urdu Voice → AI PKR Estimate & Live Bids',
+                                      'Voice Note & Photos → Compare Live Quotations',
                                       style: TextStyle(
-                                        color: UstadTheme.obsidian,
+                                        color: UstadTheme.brandInk,
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -1083,36 +1083,197 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                         const SizedBox(height: 8),
                       ],
 
-                      // Trade Quick-Pick Row
-                      SizedBox(
-                        height: 40,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(
-                                    'All (${_workers.where((w) => w.isOnline && !w.isBusy).length})'),
-                                selected: _selectedTrade == null,
-                                onSelected: (_) =>
-                                    setState(() => _selectedTrade = null),
+                      // Modern Bento Category Grid with Live Online Counts (D-006, D-007)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            widget.isUrdu
+                                ? 'سروس منتخب کریں'
+                                : 'All Repair Categories',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              color: UstadTheme.brandInk,
+                            ),
+                          ),
+                          if (_selectedTrade != null)
+                            TextButton(
+                              onPressed: () =>
+                                  setState(() => _selectedTrade = null),
+                              child: Text(
+                                'Show All (${_workers.where((w) => w.isOnline && !w.isBusy).length})',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: UstadTheme.onlineSoftBg,
+                                borderRadius: BorderRadius.circular(
+                                    UstadTheme.pillRadius),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: UstadTheme.emerald,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    '${_workers.where((w) => w.isOnline && !w.isBusy).length} Online',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: UstadTheme.emeraldDark,
+                                      fontFeatures: UstadTheme.tabular,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            ...TradeCategory.values.map(
-                              (t) => Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
-                                  label: Text(
-                                      widget.isUrdu ? t.labelUr : t.labelEn),
-                                  selected: _selectedTrade == t,
-                                  onSelected: (_) =>
-                                      setState(() => _selectedTrade = t),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: 1.9,
+                        children: TradeCategory.values.map((t) {
+                          final onlineCount = _workers
+                              .where((w) =>
+                                  w.isOnline && !w.isBusy && w.trade == t)
+                              .length;
+                          final isSelected = _selectedTrade == t;
+                          final hasOnline = onlineCount > 0;
+                          return InkWell(
+                            onTap: () => setState(() =>
+                                _selectedTrade = isSelected ? null : t),
+                            borderRadius: BorderRadius.circular(18),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? UstadTheme.brandInk
+                                    : UstadTheme.surfaceCard,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? UstadTheme.brandInk
+                                      : UstadTheme.borderHairline,
+                                  width: 1.2,
                                 ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x080F172A),
+                                    blurRadius: 12,
+                                    offset: Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Icon(
+                                        _tradeIcon(t),
+                                        size: 20,
+                                        color: isSelected
+                                            ? UstadTheme.emerald
+                                            : UstadTheme.brandTeal,
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: hasOnline
+                                              ? (isSelected
+                                                  ? UstadTheme.emerald
+                                                      .withValues(alpha: 0.22)
+                                                  : UstadTheme.onlineSoftBg)
+                                              : (isSelected
+                                                  ? Colors.white12
+                                                  : const Color(0xFFF1F5F9)),
+                                          borderRadius: BorderRadius.circular(
+                                              UstadTheme.pillRadius),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 6,
+                                              height: 6,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: hasOnline
+                                                    ? UstadTheme.emerald
+                                                    : UstadTheme.slateMuted,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              '$onlineCount Online',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w800,
+                                                fontFeatures:
+                                                    UstadTheme.tabular,
+                                                color: hasOnline
+                                                    ? (isSelected
+                                                        ? UstadTheme.emerald
+                                                        : UstadTheme
+                                                            .emeraldDark)
+                                                    : (isSelected
+                                                        ? Colors.white70
+                                                        : UstadTheme
+                                                            .slateMuted),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Text(
+                                    widget.isUrdu ? t.labelUr : t.labelEn,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: isSelected
+                                          ? Colors.white
+                                          : UstadTheme.brandInk,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
+                          );
+                        }).toList(),
                       ),
                       const SizedBox(height: 14),
 

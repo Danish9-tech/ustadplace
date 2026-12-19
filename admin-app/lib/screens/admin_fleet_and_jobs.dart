@@ -784,26 +784,47 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
         ...banners,
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: AdminPalette.orangeSoft,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AdminPalette.orangeBorder),
+          ),
           child: Row(
             children: [
-              Text(
-                '${filtered.length} technician${filtered.length == 1 ? '' : 's'} shown',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AdminPalette.mutedInk,
+              const Icon(
+                Icons.verified_user_outlined,
+                size: 18,
+                color: AdminPalette.orangeDark,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${filtered.length} technician${filtered.length == 1 ? '' : 's'} shown · Manual in-person onboarding (D-007)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AdminPalette.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: AdminPalette.orange,
                   foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 42),
                 ),
                 onPressed: _busy ? null : _openRegisterTechnicianDialog,
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
-                label: const Text('Register New Technician'),
+                label: const Text(
+                  'Register New Technician',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
               ),
             ],
           ),

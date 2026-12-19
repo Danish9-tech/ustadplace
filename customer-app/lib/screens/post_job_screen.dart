@@ -242,216 +242,369 @@ class _PostJobScreenState extends State<PostJobScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('30-Second Voice Job Composer')),
-      body: ListView(
+    Widget stepCard({
+      required String step,
+      required String title,
+      String? subtitle,
+      required Widget child,
+    }) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
-        children: [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              backgroundColor:
-                  _recording ? Colors.redAccent : UstadTheme.emeraldDark,
+        decoration: UstadTheme.cardDecoration(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: const BoxDecoration(
+                    color: UstadTheme.brandInk,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      step,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: UstadTheme.tabular,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: UstadTheme.brandInk,
+                        ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: UstadTheme.slateMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            onPressed: _toggleRecord,
-            icon: Icon(_recording ? Icons.stop_rounded : Icons.mic_rounded),
-            label: Text(
-              _recording
-                  ? 'Stop Recording & Analyze Urdu Voice'
-                  : 'Record 15s Urdu Voice Note',
+            const SizedBox(height: 12),
+            child,
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: UstadTheme.surfaceBg,
+      appBar: AppBar(title: const Text('Post a Repair Request')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          stepCard(
+            step: '1',
+            title: 'Select Service Category',
+            subtitle: 'Multiple online Ustads in this category will respond.',
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: TradeCategory.values
+                  .map(
+                    (t) => ChoiceChip(
+                      label: Text(
+                        t.labelEn,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: _trade == t
+                              ? Colors.white
+                              : UstadTheme.brandInk,
+                        ),
+                      ),
+                      selectedColor: UstadTheme.brandInk,
+                      checkmarkColor: UstadTheme.emerald,
+                      selected: _trade == t,
+                      onSelected: (_) => setState(() => _trade = t),
+                    ),
+                  )
+                  .toList(),
             ),
           ),
-          const SizedBox(height: 12),
-          if (_recordedAudioBytes != null) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: UstadTheme.emerald.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: UstadTheme.emerald.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.graphic_eq_rounded,
-                    color: UstadTheme.emeraldDark,
-                    size: 20,
+          stepCard(
+            step: '2',
+            title: 'Explain Problem & Voice Note',
+            subtitle: 'Speak in Urdu, Roman Urdu, or English — or type below.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: _recording
+                        ? UstadTheme.crimson
+                        : UstadTheme.brandTeal,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Voice note attached (${(_recordedAudioBytes!.length / 1024).toStringAsFixed(0)} KB)',
+                  onPressed: _toggleRecord,
+                  icon: Icon(_recording ? Icons.stop_rounded : Icons.mic_rounded),
+                  label: Text(
+                    _recording
+                        ? 'Recording… Tap to Stop & Attach Voice Note'
+                        : 'Record Voice Note (Bol kar masla batayein)',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                if (_recordedAudioBytes != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: UstadTheme.onlineSoftBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: UstadTheme.emerald.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.graphic_eq_rounded,
+                          color: UstadTheme.emeraldDark,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Voice note attached (${(_recordedAudioBytes!.length / 1024).toStringAsFixed(0)} KB)',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: UstadTheme.emeraldDark,
+                              fontFeatures: UstadTheme.tabular,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => setState(() {
+                            _recordedAudioBytes = null;
+                            _recordedAudioBase64 = null;
+                          }),
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _descCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Problem Description (English / Urdu / Roman Urdu)',
+                    hintText: 'e.g. UPS inverter trips main breaker when battery starts…',
+                  ),
+                ),
+                if (AppConfig.enableAiPriceEstimate) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _analyzing ? null : _runAiEstimator,
+                    icon: const Icon(Icons.auto_awesome_rounded),
+                    label: Text(
+                      _analyzing
+                          ? 'Estimating PKR...'
+                          : 'Estimate Fair PKR with Gemini',
+                    ),
+                  ),
+                  if (_aiSummary != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _aiSummary!,
                       style: const TextStyle(
-                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: UstadTheme.emeraldDark,
                       ),
                     ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => setState(() {
-                      _recordedAudioBytes = null;
-                      _recordedAudioBase64 = null;
-                    }),
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                  ),
+                  ],
                 ],
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          SizedBox(
-            height: 76,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                if (_photoBytesList.length < 5)
-                  InkWell(
-                    onTap: _pickPhotos,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      width: 96,
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.grey.shade300),
-                      ),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_a_photo_outlined, size: 22),
-                          SizedBox(height: 4),
-                          Text(
-                            'Add Photo',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ...List.generate(_photoBytesList.length, (i) {
-                  return Stack(
-                    children: [
-                      Container(
-                        width: 76,
-                        height: 76,
-                        margin: const EdgeInsets.only(right: 8),
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.grey.shade300),
-                        ),
-                        child: Image.memory(
-                          _photoBytesList[i],
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      Positioned(
-                        top: 2,
-                        right: 10,
-                        child: InkWell(
-                          onTap: () =>
-                              setState(() => _photoBytesList.removeAt(i)),
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: Colors.black54,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.close_rounded,
-                              color: Colors.white,
-                              size: 14,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                }),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _descCtrl,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Problem Description (English / Urdu / Roman Urdu)',
-              border: OutlineInputBorder(),
+          stepCard(
+            step: '3',
+            title: 'Attach Photos (Optional)',
+            subtitle: 'Clear photos help technicians send accurate quotes.',
+            child: SizedBox(
+              height: 82,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  if (_photoBytesList.length < 5)
+                    InkWell(
+                      onTap: _pickPhotos,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: 98,
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: BoxDecoration(
+                          color: UstadTheme.surfaceBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: UstadTheme.brandTeal.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.add_a_photo_outlined,
+                              size: 22,
+                              color: UstadTheme.brandTeal,
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Add Photo',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: UstadTheme.brandTeal,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ...List.generate(_photoBytesList.length, (i) {
+                    return Stack(
+                      children: [
+                        Container(
+                          width: 82,
+                          height: 82,
+                          margin: const EdgeInsets.only(right: 10),
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: UstadTheme.borderHairline),
+                          ),
+                          child: Image.memory(
+                            _photoBytesList[i],
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        Positioned(
+                          top: 4,
+                          right: 14,
+                          child: InkWell(
+                            onTap: () =>
+                                setState(() => _photoBytesList.removeAt(i)),
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                color: Colors.black54,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                                size: 13,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                ],
+              ),
             ),
           ),
-          if (AppConfig.enableAiPriceEstimate) ...[
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _analyzing ? null : _runAiEstimator,
-              icon: const Icon(Icons.auto_awesome_rounded),
-              label: Text(
-                _analyzing
-                    ? 'Estimating PKR...'
-                    : 'Estimate Fair PKR with Gemini',
-              ),
-            ),
-            if (_aiSummary != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _aiSummary!,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: UstadTheme.emeraldDark,
-                ),
-              ),
-            ],
-          ],
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            children: TradeCategory.values
-                .map(
-                  (t) => ChoiceChip(
-                    label: Text(t.labelEn),
-                    selected: _trade == t,
-                    onSelected: (_) => setState(() => _trade = t),
+          stepCard(
+            step: '4',
+            title: 'Location & Budget',
+            subtitle:
+                'Exact address is hidden until you confirm a technician quotation.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _addressCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'House / Street Landmark',
+                    prefixIcon: Icon(Icons.location_on_outlined, size: 20),
                   ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Your Offer Price: ${formatPkr(_offerPkr)}',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          Slider(
-            min: 400,
-            max: 6000,
-            divisions: 56,
-            value: _offerPkr.toDouble().clamp(400, 6000),
-            onChanged: (v) => setState(() => _offerPkr = (v / 100).round() * 100),
-          ),
-          TextField(
-            controller: _addressCtrl,
-            decoration: const InputDecoration(
-              labelText: 'House / Street Landmark',
-              border: OutlineInputBorder(),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Target Budget (Optional)',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: UstadTheme.slateMuted,
+                      ),
+                    ),
+                    Text(
+                      'PKR $_offerPkr',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: UstadTheme.brandInk,
+                        fontFeatures: UstadTheme.tabular,
+                      ),
+                    ),
+                  ],
+                ),
+                Slider(
+                  min: 400,
+                  max: 6000,
+                  divisions: 56,
+                  activeColor: UstadTheme.brandTeal,
+                  value: _offerPkr.toDouble().clamp(400, 6000),
+                  onChanged: (v) =>
+                      setState(() => _offerPkr = (v / 100).round() * 100),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
           SizedBox(
             height: 54,
-            child: FilledButton(
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: UstadTheme.brandInk,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
               onPressed: _submitting ? null : _submitJob,
-              child: Text(
+              icon: const Icon(Icons.send_rounded, size: 18),
+              label: Text(
                 _submitting
-                    ? 'Broadcasting...'
-                    : 'Broadcast to Nearby Verified Ustads',
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                    ? 'Sending to Online Ustads...'
+                    : 'Find Online Technicians',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),

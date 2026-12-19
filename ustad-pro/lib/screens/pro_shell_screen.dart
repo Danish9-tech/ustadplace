@@ -698,7 +698,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
                         ? ProTheme.amber
                         : worker.isOnline
                             ? ProTheme.emeraldDark
-                            : ProTheme.obsidian,
+                            : ProTheme.offlineSlate,
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: Colors.white.withValues(alpha: 0.4),
