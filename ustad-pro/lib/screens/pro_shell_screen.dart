@@ -9,6 +9,7 @@ import '../services/background_gps_service.dart';
 import '../services/pro_push_dispatch_service.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
+import 'pro_chat_screen.dart';
 import 'pro_inbox_tab.dart';
 import 'pro_jobs_tab.dart';
 import 'pro_kyc_screen.dart';
@@ -46,9 +47,8 @@ class _ProShellScreenState extends State<ProShellScreen> {
   int _todayJobsCount = 0;
 
   Map<String, dynamic>? _ringAlert;
-  int _ringSecondsLeft = ProConfig.dispatchTurnSeconds;
-  Timer? _ringTimer;
   StreamSubscription<Map<String, dynamic>>? _pushSub;
+  Timer? _heartbeatTimer;
 
   @override
   void initState() {
@@ -56,11 +56,17 @@ class _ProShellScreenState extends State<ProShellScreen> {
     _loadDashboardData();
     _pushSub = ProPushDispatchService.instance.incomingRingController.stream
         .listen(_triggerIncomingRingBanner);
+    // Periodic stale-online heartbeat every 4 minutes (PRO-03)
+    _heartbeatTimer = Timer.periodic(const Duration(minutes: 4), (_) {
+      if (_worker?.isOnline == true) {
+        ProSupabaseService.instance.sendHeartbeat();
+      }
+    });
   }
 
   @override
   void dispose() {
-    _ringTimer?.cancel();
+    _heartbeatTimer?.cancel();
     _pushSub?.cancel();
     super.dispose();
   }
@@ -131,7 +137,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
         ),
       );
     }
-    if (w.passDaysLeft <= 0) {
+    if (ProConfig.enablePaidPasses && w.passDaysLeft <= 0) {
       items.add(
         const ProDiagnosticIssue(
           id: 'pass',
@@ -146,24 +152,10 @@ class _ProShellScreenState extends State<ProShellScreen> {
   }
 
   void _triggerIncomingRingBanner(Map<String, dynamic> data) {
-    _ringTimer?.cancel();
     SystemSound.play(SystemSoundType.alert);
     HapticFeedback.heavyImpact();
     setState(() {
       _ringAlert = data;
-      _ringSecondsLeft = ProConfig.dispatchTurnSeconds;
-    });
-    _ringTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_ringSecondsLeft <= 1) {
-        timer.cancel();
-        setState(() => _ringAlert = null);
-      } else {
-        setState(() => _ringSecondsLeft -= 1);
-      }
     });
   }
 
@@ -212,7 +204,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
           content: Text(
             res.ok
                 ? (nextOnline
-                    ? 'Active ON — Receiving nearby requests & 10s alerts.'
+                    ? 'Active ON — Receiving nearby repair requests.'
                     : 'Offline — Incoming repair alerts paused.')
                 : (res.error ?? 'Could not update duty status.'),
           ),
@@ -232,131 +224,274 @@ class _ProShellScreenState extends State<ProShellScreen> {
     } catch (_) {}
   }
 
+  Future<void> _openJobChat(ProJobItem job) async {
+    final customerId = job.customerId ?? 'demo-customer';
+    final thread = await ProSupabaseService.instance.getOrCreateChatThread(
+      jobId: job.id,
+      customerId: customerId,
+    );
+    if (!mounted || thread == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProChatScreen(
+          thread: thread,
+          peerName: job.customerName,
+          jobTitle: widget.isUrdu ? job.titleUr : job.titleEn,
+          onOpenQuote: () => _openQuickBidSheet(job),
+        ),
+      ),
+    );
+  }
+
   void _openQuickBidSheet(ProJobItem job) {
     final baseAmount = job.offerPricePkr ?? _worker?.startingRatePkr ?? 800;
-    int bidPkr = baseAmount;
-    int etaMins = 15;
-    final noteCtrl = TextEditingController();
+    final laborCtrl = TextEditingController(text: '$baseAmount');
+    final partsCtrl = TextEditingController(text: '0');
+    final addCtrl = TextEditingController(text: '0');
+    final scopeCtrl = TextEditingController();
+    final warrantyCtrl = TextEditingController();
+    int etaMins = 20;
+    String? errorText;
+
+    int parseInt(TextEditingController c) =>
+        (int.tryParse(c.text.trim()) ?? 0).clamp(0, 500000);
 
     showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Dialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.isUrdu ? job.titleUr : job.titleEn,
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w900),
+        builder: (ctx, setSheetState) {
+          final labor = parseInt(laborCtrl);
+          final parts = parseInt(partsCtrl);
+          final additional = parseInt(addCtrl);
+          final totalPkr = labor + parts + additional;
+
+          return Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.isUrdu ? job.titleUr : job.titleEn,
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w900),
+                          ),
                         ),
+                        IconButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      '${job.customerName} · ${zoneLabel(job.neighborhoodId, widget.isUrdu)}',
+                      style: const TextStyle(
+                          fontSize: 12, color: ProTheme.inkMuted),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: laborCtrl,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setSheetState(() {}),
+                            decoration: const InputDecoration(
+                              labelText: 'Labor (PKR)',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: partsCtrl,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setSheetState(() {}),
+                            decoration: const InputDecoration(
+                              labelText: 'Parts (PKR)',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: addCtrl,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setSheetState(() {}),
+                            decoration: const InputDecoration(
+                              labelText: 'Additional (PKR)',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: ProTheme.emerald.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'TOTAL QUOTE',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: ProTheme.emeraldDark,
+                                  ),
+                                ),
+                                Text(
+                                  'PKR $totalPkr',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                    color: ProTheme.obsidian,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: scopeCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Work Scope (required)',
+                        hintText: 'e.g. Replace 32A breaker & test UPS load',
+                        border: OutlineInputBorder(),
+                        isDense: true,
                       ),
-                      IconButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.close_rounded),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: warrantyCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Warranty Terms (optional)',
+                        hintText: 'e.g. 7 days workmanship warranty',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      children: [15, 20, 30, 45].map((mins) {
+                        return ChoiceChip(
+                          label: Text('$mins min ETA'),
+                          selected: etaMins == mins,
+                          onSelected: (_) =>
+                              setSheetState(() => etaMins = mins),
+                        );
+                      }).toList(),
+                    ),
+                    if (errorText != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        errorText!,
+                        style: const TextStyle(
+                          color: ProTheme.crimson,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 4),
-              Text(
-                '${job.customerName} · ${zoneLabel(job.neighborhoodId, widget.isUrdu)}',
-                style: const TextStyle(fontSize: 12, color: ProTheme.inkMuted),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Your Quote (0% Platform Fee)',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [-200, 0, 200, 500].map((delta) {
-                  final amt = (baseAmount + delta).clamp(400, 50000);
-                  return ChoiceChip(
-                    label: Text('Rs. $amt'),
-                    selected: bidPkr == amt,
-                    onSelected: (_) => setSheetState(() => bidPkr = amt),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Arrival ETA',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [15, 30, 45].map((mins) {
-                  return ChoiceChip(
-                    label: Text('$mins min'),
-                    selected: etaMins == mins,
-                    onSelected: (_) => setSheetState(() => etaMins = mins),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Short note (e.g. Bringing tools + breaker)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: ProTheme.emeraldDark,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: () async {
-                    final res = await ProSupabaseService.instance.submitBid(
-                      jobId: job.id,
-                      amountPkr: bidPkr,
-                      etaMinutes: etaMins,
-                      note: noteCtrl.text,
-                    );
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                    await _loadDashboardData();
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          res.ok
-                              ? (ProSupabaseService.instance.isDemoMode
-                                  ? 'Demo Customer accepted Rs. $bidPkr! Enter PIN 4829 on Active Job.'
-                                  : 'Bid Rs. $bidPkr sent (0% commission)!')
-                              : (res.error ?? 'Could not submit bid.'),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            _openJobChat(job);
+                          },
+                          icon: const Icon(Icons.mic_none_rounded, size: 16),
+                          label: const Text('Chat'),
                         ),
-                      ),
-                    );
-                  },
-                  child: Text(
-                    'Send Bid — Rs. $bidPkr (0% Cut)',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SizedBox(
+                            height: 48,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: ProTheme.emeraldDark,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              onPressed: () async {
+                                if (scopeCtrl.text.trim().isEmpty) {
+                                  setSheetState(() => errorText =
+                                      'Work scope is required to send quote.');
+                                  return;
+                                }
+                                final res = await ProSupabaseService.instance
+                                    .submitStructuredQuotation(
+                                  jobId: job.id,
+                                  laborPkr: labor,
+                                  partsPkr: parts,
+                                  additionalPkr: additional,
+                                  workScope: scopeCtrl.text.trim(),
+                                  warrantyTerms: warrantyCtrl.text.trim(),
+                                  etaMinutes: etaMins,
+                                );
+                                if (ctx.mounted) Navigator.of(ctx).pop();
+                                await _loadDashboardData();
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      res.ok
+                                          ? 'Structured quotation PKR $totalPkr sent!'
+                                          : (res.error ??
+                                              'Could not submit quotation.'),
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Text(
+                                'Send Quote · PKR $totalPkr',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
-                ],
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -455,7 +590,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
         children: [
           body,
 
-          // 10-Second Incoming Ring Dispatch Overlay (Lock-Screen / Foreground Alert)
+          // Multi-Technician Incoming Job Alert Overlay (no 10s timeout)
           if (_ringAlert != null)
             Positioned(
               top: MediaQuery.of(context).padding.top + 10,
@@ -495,15 +630,15 @@ class _ProShellScreenState extends State<ProShellScreen> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: ProTheme.amber,
+                              color: ProTheme.emerald,
                               borderRadius: BorderRadius.circular(999),
                             ),
-                            child: Text(
-                              '${_ringSecondsLeft}s',
-                              style: const TextStyle(
+                            child: const Text(
+                              'OPEN',
+                              style: TextStyle(
                                 color: ProTheme.obsidian,
                                 fontWeight: FontWeight.w900,
-                                fontSize: 12,
+                                fontSize: 11,
                               ),
                             ),
                           ),
@@ -514,11 +649,10 @@ class _ProShellScreenState extends State<ProShellScreen> {
                         children: [
                           TextButton(
                             onPressed: () {
-                              _ringTimer?.cancel();
                               setState(() => _ringAlert = null);
                             },
                             child: const Text(
-                              'Silence',
+                              'Dismiss',
                               style: TextStyle(color: Colors.white70),
                             ),
                           ),
@@ -529,14 +663,13 @@ class _ProShellScreenState extends State<ProShellScreen> {
                               foregroundColor: ProTheme.obsidian,
                             ),
                             onPressed: () {
-                              _ringTimer?.cancel();
                               setState(() {
                                 _ringAlert = null;
                                 _tabIndex = 0;
                               });
                             },
                             child: const Text(
-                              'View & Bid Now',
+                              'View & Respond',
                               style: TextStyle(fontWeight: FontWeight.w900),
                             ),
                           ),

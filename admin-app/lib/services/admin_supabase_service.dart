@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/admin_config.dart';
@@ -963,6 +964,118 @@ class AdminSupabaseService extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<AdminActionResult> registerTechnician({
+    required String fullName,
+    required String phone,
+    required String trade,
+    required List<String> operatingBlocks,
+    String? cnicNumber,
+    String? notes,
+  }) async {
+    final cleanName = fullName.trim();
+    final cleanPhone = phone.trim();
+    if (cleanName.length < 2) {
+      return const AdminActionResult(
+        ok: false,
+        error: 'Enter technician full name (min 2 characters).',
+      );
+    }
+    if (cleanPhone.length < 10) {
+      return const AdminActionResult(
+        ok: false,
+        error: 'Enter a valid Pakistani phone number.',
+      );
+    }
+
+    if (_demoMode) {
+      final newId = 'w-demo-${DateTime.now().millisecondsSinceEpoch}';
+      final zoneId =
+          operatingBlocks.isNotEmpty ? operatingBlocks.first : 'johar-7';
+      workers = [
+        AdminWorker(
+          id: newId,
+          fullName: cleanName,
+          phone: cleanPhone,
+          trade: trade,
+          experienceYears: 1,
+          cnicNumber: (cnicNumber != null && cnicNumber.trim().isNotEmpty)
+              ? cnicNumber.trim()
+              : '42101-0000000-0',
+          kycStatus: 'verified',
+          isOnline: false,
+          isBusy: false,
+          isSuspended: false,
+          rating: 5.0,
+          reviewCount: 0,
+          completedJobs: 0,
+          startingRatePkr: 700,
+          neighborhoodId: zoneId,
+          lat: AdminConfig.defaultCenterLat,
+          lng: AdminConfig.defaultCenterLng,
+          passExpiresAt: DateTime.now().add(const Duration(days: 30)),
+          updatedAt: DateTime.now(),
+          bioEn: (notes != null && notes.trim().isNotEmpty)
+              ? notes.trim()
+              : 'Manually onboarded & verified in person by Admin.',
+        ),
+        ...workers,
+      ];
+      notifyListeners();
+      return AdminActionResult(
+        ok: true,
+        message: 'Registered $cleanName (Demo Sandbox, verified & offline).',
+      );
+    }
+
+    final token = _client?.auth.currentSession?.accessToken;
+    if (token == null || token.isEmpty) {
+      return const AdminActionResult(
+        ok: false,
+        error: 'Admin session token missing. Please sign in again.',
+      );
+    }
+
+    try {
+      final baseUrl = AdminConfig.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/admin/technicians'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'fullName': cleanName,
+              'phone': cleanPhone,
+              'trade': trade,
+              'operatingBlocks': operatingBlocks,
+              if (cnicNumber != null && cnicNumber.trim().isNotEmpty)
+                'cnicNumber': cnicNumber.trim(),
+              if (notes != null && notes.trim().isNotEmpty)
+                'notes': notes.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      final body = jsonDecode(response.body.isNotEmpty ? response.body : '{}');
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await refreshSnapshot();
+        return AdminActionResult(
+          ok: true,
+          message:
+              'Technician "$cleanName" registered & verified (starts offline).',
+        );
+      }
+
+      final errMsg = (body is Map && body['error'] != null)
+          ? body['error'].toString()
+          : 'Registration failed (${response.statusCode}).';
+      return AdminActionResult(ok: false, error: errMsg);
+    } catch (e) {
+      return AdminActionResult(ok: false, error: e.toString());
+    }
+  }
+
   Future<AdminActionResult> reviewKyc({
     required String workerId,
     required bool approve,
@@ -1704,6 +1817,7 @@ class AdminSupabaseService extends ChangeNotifier {
         acceptedBidId: r['accepted_bid_id']?.toString(),
         startPin: r['start_pin']?.toString(),
         cancelledReason: r['cancelled_reason']?.toString(),
+        zeroOnlineFlagged: r['zero_online_flagged'] == true,
         lat: (r['lat'] as num?)?.toDouble(),
         lng: (r['lng'] as num?)?.toDouble(),
         createdAt: _parseDate(r['created_at']),

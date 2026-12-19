@@ -60,6 +60,11 @@ class CustomerSupabaseService extends ChangeNotifier {
 
   final Map<String, StreamController<List<JobBid>>> _demoBidStreams = {};
   final Map<String, List<JobBid>> _demoBidsByJob = {};
+  final Map<String, StreamController<List<JobQuotation>>> _demoQuoteStreams = {};
+  final Map<String, List<JobQuotation>> _demoQuotesByJob = {};
+  final Map<String, List<ChatThread>> _demoThreadsByJob = {};
+  final Map<String, StreamController<List<ChatMessage>>> _demoMsgStreams = {};
+  final Map<String, List<ChatMessage>> _demoMsgsByThread = {};
   final List<JobRequest> _demoJobs = [];
   bool _demoMode = false;
 
@@ -465,15 +470,28 @@ class CustomerSupabaseService extends ChangeNotifier {
     }
   }
 
-  Future<List<WorkerProfile>> fetchVerifiedWorkers() async {
-    if (_demoMode || _client == null) return _fallbackWorkers;
+  Future<List<WorkerProfile>> fetchVerifiedWorkers({String? trade}) async {
+    if (_demoMode || _client == null) {
+      if (trade == null || trade.isEmpty) return _fallbackWorkers;
+      return _fallbackWorkers.where((w) => w.trade.dbValue == trade).toList();
+    }
     try {
-      final rows = await _client!
-          .from('worker_profiles')
-          .select('*, profile:profiles(full_name, phone)')
-          .eq('kyc_status', 'verified')
-          .eq('is_suspended', false);
-      return rows.map(WorkerProfile.fromJson).toList();
+      final raw = await _client!.rpc(
+        'get_online_public_workers',
+        params: {
+          'p_trade': (trade != null && trade.isNotEmpty) ? trade : null,
+        },
+      );
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map>()
+          .map(
+            (item) => WorkerProfile.fromJson({
+              ...Map<String, dynamic>.from(item),
+              'kyc_status': 'verified',
+            }),
+          )
+          .toList();
     } catch (_) {
       return _demoMode ? _fallbackWorkers : const [];
     }
@@ -664,6 +682,48 @@ class CustomerSupabaseService extends ChangeNotifier {
     );
   }
 
+  Future<String?> uploadJobMediaBytes({
+    required String folder,
+    required String filename,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    if (_isSandbox) return 'demo://job-media/$folder/$filename';
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) return null;
+    final objectPath = '$uid/$folder/$filename';
+    await db.storage.from('job-media').uploadBinary(
+          objectPath,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
+        );
+    return 'storage://job-media/$objectPath';
+  }
+
+  Future<String?> resolveJobMediaUrl(String? rawUrl) async {
+    if (rawUrl == null || rawUrl.trim().isEmpty) return null;
+    final clean = rawUrl.trim();
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return clean;
+    }
+    if (clean.startsWith('demo://') || _isSandbox) return null;
+    final db = _client;
+    if (db == null) return null;
+
+    String objectPath = clean;
+    if (clean.startsWith('storage://job-media/')) {
+      objectPath = clean.substring('storage://job-media/'.length);
+    } else if (clean.startsWith('job-media/')) {
+      objectPath = clean.substring('job-media/'.length);
+    }
+    try {
+      return await db.storage.from('job-media').createSignedUrl(objectPath, 300);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<JobRequest?> createJobRequest({
     required TradeCategory trade,
     required String titleEn,
@@ -675,6 +735,9 @@ class CustomerSupabaseService extends ChangeNotifier {
     required String addressNote,
     int? offerPricePkr,
     String? directWorkerId,
+    String? voiceNoteUrl,
+    List<String> photoUrls = const [],
+    bool zeroOnlineFlagged = false,
   }) async {
     if (_isSandbox) {
       final jobId = 'demo-job-${DateTime.now().millisecondsSinceEpoch}';
@@ -692,12 +755,18 @@ class CustomerSupabaseService extends ChangeNotifier {
         lng: lng,
         offerPricePkr: offerPricePkr,
         status: 'open',
+        voiceNoteUrl: voiceNoteUrl,
+        photoUrls: photoUrls,
+        zeroOnlineFlagged: zeroOnlineFlagged,
         createdAt: DateTime.now(),
       );
       _demoJobs.add(job);
       _demoBidsByJob[jobId] = [];
+      _demoQuotesByJob[jobId] = [];
       final ctrl =
           _demoBidStreams[jobId] ??= StreamController<List<JobBid>>.broadcast();
+      final qCtrl = _demoQuoteStreams[jobId] ??=
+          StreamController<List<JobQuotation>>.broadcast();
       Timer(const Duration(milliseconds: 1400), () {
         if (ctrl.isClosed) return;
         final base = offerPricePkr ?? 1200;
@@ -722,6 +791,27 @@ class CustomerSupabaseService extends ChangeNotifier {
           ),
         ];
         ctrl.add(List.unmodifiable(_demoBidsByJob[jobId]!));
+        if (!qCtrl.isClosed) {
+          _demoQuotesByJob[jobId] = [
+            JobQuotation(
+              id: 'quote-demo-1',
+              jobId: jobId,
+              technicianId: directWorkerId ?? 'demo-wrk-1',
+              laborPkr: (base * 0.7).round(),
+              partsPkr: (base * 0.3).round(),
+              additionalPkr: 0,
+              totalPkr: base,
+              workScope: 'Inspect, repair & test ${trade.labelEn} issue',
+              warrantyTerms: '7 days workmanship warranty',
+              status: 'pending',
+              technicianName: 'Ansar Ahmed',
+              technicianRating: 4.9,
+              technicianCompletedJobs: 64,
+              createdAt: DateTime.now(),
+            ),
+          ];
+          qCtrl.add(List.unmodifiable(_demoQuotesByJob[jobId]!));
+        }
       });
       return job;
     }
@@ -760,6 +850,10 @@ class CustomerSupabaseService extends ChangeNotifier {
           'location': 'SRID=4326;POINT($lng $lat)',
           'offer_price_pkr': offerPricePkr,
           'direct_worker_id': directWorkerId,
+          if (voiceNoteUrl != null && voiceNoteUrl.isNotEmpty)
+            'voice_note_url': voiceNoteUrl,
+          if (photoUrls.isNotEmpty) 'photo_urls': photoUrls,
+          'zero_online_flagged': zeroOnlineFlagged,
           'status': 'open',
         })
         .select('*')
@@ -843,6 +937,274 @@ class CustomerSupabaseService extends ChangeNotifier {
     final db = _client;
     if (db == null) return;
     await db.rpc('decline_worker_bid', params: {'p_bid_id': bidId});
+  }
+
+  Stream<List<JobQuotation>> watchJobQuotations(String jobId) {
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      final ctrl = _demoQuoteStreams[jobId] ??=
+          StreamController<List<JobQuotation>>.broadcast();
+      final existing = _demoQuotesByJob[jobId];
+      if (existing != null && existing.isNotEmpty) {
+        Future.microtask(() {
+          if (!ctrl.isClosed) ctrl.add(List.unmodifiable(existing));
+        });
+      }
+      return ctrl.stream;
+    }
+    final db = _client;
+    if (db == null) return const Stream.empty();
+    return db
+        .from('quotations')
+        .stream(primaryKey: ['id'])
+        .eq('job_id', jobId)
+        .order('created_at', ascending: false)
+        .map((rows) => rows.map(JobQuotation.fromJson).toList());
+  }
+
+  Future<String?> acceptQuotation({
+    required String jobId,
+    required String quotationId,
+    required String technicianId,
+    required int totalPkr,
+  }) async {
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      return '4829';
+    }
+    final db = _client;
+    if (db == null) return null;
+
+    // Prefer existing atomic accept_worker_bid RPC when a matching bid exists
+    try {
+      final bidRows = await db
+          .from('job_bids')
+          .select('id')
+          .eq('job_id', jobId)
+          .eq('worker_id', technicianId)
+          .limit(1);
+      if (bidRows.isNotEmpty) {
+        final bidId = bidRows.first['id'].toString();
+        final pin = await acceptBid(jobId: jobId, bidId: bidId);
+        await db
+            .from('quotations')
+            .update({'status': 'accepted', 'updated_at': DateTime.now().toIso8601String()})
+            .eq('id', quotationId);
+        await db
+            .from('quotations')
+            .update({'status': 'rejected', 'updated_at': DateTime.now().toIso8601String()})
+            .eq('job_id', jobId)
+            .neq('id', quotationId);
+        return pin;
+      }
+    } catch (_) {}
+
+    // Fallback: directly confirm quotation and close competing ones
+    await db
+        .from('quotations')
+        .update({'status': 'accepted', 'updated_at': DateTime.now().toIso8601String()})
+        .eq('id', quotationId);
+    await db
+        .from('quotations')
+        .update({'status': 'rejected', 'updated_at': DateTime.now().toIso8601String()})
+        .eq('job_id', jobId)
+        .neq('id', quotationId);
+    await db.from('job_requests').update({
+      'status': 'assigned',
+      'assigned_worker_id': technicianId,
+      'offer_price_pkr': totalPkr,
+    }).eq('id', jobId);
+    return null;
+  }
+
+  Stream<List<ChatThread>> watchJobChatThreads(String jobId) {
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      return Stream.value(
+        List.unmodifiable(_demoThreadsByJob[jobId] ?? const []),
+      );
+    }
+    final db = _client;
+    if (db == null) return const Stream.empty();
+    return db
+        .from('chat_threads')
+        .stream(primaryKey: ['id'])
+        .eq('job_id', jobId)
+        .order('created_at', ascending: false)
+        .map((rows) => rows.map(ChatThread.fromJson).toList());
+  }
+
+  Future<ChatThread?> getOrCreateChatThread({
+    required String jobId,
+    required String technicianId,
+    String? technicianName,
+  }) async {
+    final uid = currentUserId;
+    if (uid == null) return null;
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      final list = _demoThreadsByJob[jobId] ??= [];
+      final existing =
+          list.where((t) => t.technicianId == technicianId).toList();
+      if (existing.isNotEmpty) return existing.first;
+      final created = ChatThread(
+        id: 'demo-thread-$jobId-$technicianId',
+        jobId: jobId,
+        customerId: uid,
+        technicianId: technicianId,
+        technicianName: technicianName,
+        createdAt: DateTime.now(),
+      );
+      list.add(created);
+      return created;
+    }
+    final db = _client;
+    if (db == null) return null;
+    final existing = await db
+        .from('chat_threads')
+        .select('*')
+        .eq('job_id', jobId)
+        .eq('technician_id', technicianId)
+        .limit(1);
+    if (existing.isNotEmpty) {
+      return ChatThread.fromJson(existing.first);
+    }
+    final inserted = await db
+        .from('chat_threads')
+        .insert({
+          'job_id': jobId,
+          'customer_id': uid,
+          'technician_id': technicianId,
+        })
+        .select('*')
+        .single();
+    return ChatThread.fromJson(inserted);
+  }
+
+  Stream<List<ChatMessage>> watchChatMessages(String threadId) {
+    if (threadId.startsWith('demo-thread-') || _isSandbox) {
+      final ctrl = _demoMsgStreams[threadId] ??=
+          StreamController<List<ChatMessage>>.broadcast();
+      final existing = _demoMsgsByThread[threadId] ?? const [];
+      Future.microtask(() {
+        if (!ctrl.isClosed) ctrl.add(List.unmodifiable(existing));
+      });
+      return ctrl.stream;
+    }
+    final db = _client;
+    if (db == null) return const Stream.empty();
+    return db
+        .from('chat_messages')
+        .stream(primaryKey: ['id'])
+        .eq('thread_id', threadId)
+        .order('created_at', ascending: true)
+        .map((rows) => rows.map(ChatMessage.fromJson).toList());
+  }
+
+  Future<CustomerAuthResult> sendChatMessage({
+    required String threadId,
+    required String messageType, // 'text' | 'voice'
+    String? body,
+    String? voiceNoteUrl,
+    int? durationSec,
+  }) async {
+    final uid = currentUserId;
+    if (uid == null) {
+      return const CustomerAuthResult(ok: false, error: 'Sign in required.');
+    }
+    if (threadId.startsWith('demo-thread-') || _isSandbox) {
+      final list = _demoMsgsByThread[threadId] ??= [];
+      list.add(
+        ChatMessage(
+          id: 'msg-${DateTime.now().millisecondsSinceEpoch}',
+          threadId: threadId,
+          senderId: uid,
+          messageType: messageType,
+          body: body,
+          voiceNoteUrl: voiceNoteUrl,
+          durationSec: durationSec,
+          createdAt: DateTime.now(),
+        ),
+      );
+      final ctrl = _demoMsgStreams[threadId];
+      if (ctrl != null && !ctrl.isClosed) {
+        ctrl.add(List.unmodifiable(list));
+      }
+      return const CustomerAuthResult(ok: true);
+    }
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(ok: false, error: 'Offline.');
+    }
+    try {
+      await db.from('chat_messages').insert({
+        'thread_id': threadId,
+        'sender_id': uid,
+        'message_type': messageType,
+        if (body != null && body.trim().isNotEmpty) 'body': body.trim(),
+        if (voiceNoteUrl != null && voiceNoteUrl.isNotEmpty)
+          'voice_note_url': voiceNoteUrl,
+        if (durationSec != null) 'duration_sec': durationSec,
+      });
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Stream<List<ExtraWorkRequest>> watchExtraWorkRequests(String jobId) {
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      return const Stream.empty();
+    }
+    final db = _client;
+    if (db == null) return const Stream.empty();
+    return db
+        .from('extra_work_requests')
+        .stream(primaryKey: ['id'])
+        .eq('job_id', jobId)
+        .order('created_at', ascending: false)
+        .map((rows) => rows.map(ExtraWorkRequest.fromJson).toList());
+  }
+
+  Future<CustomerAuthResult> respondExtraWorkRequest({
+    required String requestId,
+    required String status, // 'approved' | 'rejected'
+  }) async {
+    if (requestId.startsWith('demo-') || _isSandbox) {
+      return const CustomerAuthResult(ok: true);
+    }
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(ok: false, error: 'Sign in required.');
+    }
+    try {
+      await db.from('extra_work_requests').update({
+        'status': status,
+        'responded_at': DateTime.now().toIso8601String(),
+      }).eq('id', requestId);
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<CustomerAuthResult> updateCustomerPaymentStatus({
+    required String jobId,
+    required String paymentMethodExpected,
+    required String paymentStatus, // 'paid' | 'partially_paid' | 'disputed'
+  }) async {
+    if (jobId.startsWith('demo-job-') || _isSandbox) {
+      return const CustomerAuthResult(ok: true);
+    }
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(ok: false, error: 'Sign in required.');
+    }
+    try {
+      await db.from('job_requests').update({
+        'payment_method_expected': paymentMethodExpected,
+        'payment_status': paymentStatus,
+      }).eq('id', jobId);
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      return CustomerAuthResult(ok: false, error: e.toString());
+    }
   }
 
   Future<CustomerAuthResult> completeAndReview({

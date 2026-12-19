@@ -302,7 +302,7 @@ class _ProProfileTabState extends State<ProProfileTab> {
                   ),
                   subtitle: Text(
                     w.isOnline
-                        ? 'Visible on customer radar & receiving 10s alerts.'
+                        ? 'Visible on customer radar & receiving job alerts.'
                         : 'Tap bottom-left DUTY Offline pill whenever ready for jobs.',
                   ),
                 ),

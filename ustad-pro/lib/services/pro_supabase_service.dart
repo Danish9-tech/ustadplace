@@ -31,6 +31,9 @@ class ProSupabaseService extends ChangeNotifier {
 
   final StreamController<List<ProJobItem>> _demoJobsController =
       StreamController<List<ProJobItem>>.broadcast();
+  final Map<String, List<ProChatThread>> _demoThreadsByJob = {};
+  final Map<String, StreamController<List<ProChatMessage>>> _demoMsgStreams = {};
+  final Map<String, List<ProChatMessage>> _demoMsgsByThread = {};
 
   ProWorkerProfile _demoWorker = ProWorkerProfile(
     id: 'demo-ustad-01',
@@ -202,6 +205,9 @@ class ProSupabaseService extends ChangeNotifier {
     }
   }
 
+  static const String manualRegistrationMessage =
+      'Technicians are registered in person by the UstadPlace team. Contact Admin to get verified.';
+
   Future<ProAuthResult> sendPhoneOtp(String rawPhone, {String? name}) async {
     final e164 = toE164Pakistan(rawPhone);
     if (e164 == null) {
@@ -220,14 +226,21 @@ class ProSupabaseService extends ChangeNotifier {
     try {
       await db.auth.signInWithOtp(
         phone: e164,
-        shouldCreateUser: true,
-        data: {
-          if (name != null && name.trim().isNotEmpty) 'full_name': name.trim(),
-          'requested_role': 'worker',
-        },
+        shouldCreateUser: false,
       );
       return const ProAuthResult(ok: true);
     } catch (e) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('signup') ||
+          msg.contains('signups') ||
+          msg.contains('not found') ||
+          msg.contains('otp_disabled') ||
+          msg.contains('user')) {
+        return const ProAuthResult(
+          ok: false,
+          error: manualRegistrationMessage,
+        );
+      }
       return ProAuthResult(ok: false, error: e.toString());
     }
   }
@@ -253,17 +266,16 @@ class ProSupabaseService extends ChangeNotifier {
       );
       final user = res.user;
       if (user == null) {
-        return const ProAuthResult(ok: false, error: 'OTP verification failed.');
+        return const ProAuthResult(ok: false, error: manualRegistrationMessage);
       }
       _demoMode = false;
-      await _ensureWorkerBaseProfile(
-        uid: user.id,
-        name: name,
-        phone: e164,
-      );
       notifyListeners();
       return const ProAuthResult(ok: true);
     } catch (e) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('not found') || msg.contains('signup')) {
+        return const ProAuthResult(ok: false, error: manualRegistrationMessage);
+      }
       return ProAuthResult(ok: false, error: e.toString());
     }
   }
@@ -285,12 +297,19 @@ class ProSupabaseService extends ChangeNotifier {
         password: password,
       );
       if (res.user == null) {
-        return const ProAuthResult(ok: false, error: 'Invalid credentials.');
+        return const ProAuthResult(ok: false, error: manualRegistrationMessage);
       }
       _demoMode = false;
       notifyListeners();
       return const ProAuthResult(ok: true);
     } catch (e) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('invalid login') || msg.contains('not found')) {
+        return const ProAuthResult(
+          ok: false,
+          error: manualRegistrationMessage,
+        );
+      }
       return ProAuthResult(ok: false, error: e.toString());
     }
   }
@@ -301,40 +320,10 @@ class ProSupabaseService extends ChangeNotifier {
     required String fullName,
     required String phone,
   }) async {
-    final db = _client;
-    if (db == null) {
-      return const ProAuthResult(
-        ok: false,
-        error: 'Supabase key not embedded — tap "Try Demo Sandbox" to test all features.',
-      );
-    }
-    try {
-      final normalizedPhone = toE164Pakistan(phone) ?? phone.trim();
-      final res = await db.auth.signUp(
-        email: email.trim(),
-        password: password,
-        data: {
-          'full_name': fullName.trim(),
-          'phone': normalizedPhone,
-          'requested_role': 'worker',
-        },
-      );
-      if (res.user == null) {
-        return const ProAuthResult(ok: false, error: 'Signup failed.');
-      }
-      if (res.session != null) {
-        await _ensureWorkerBaseProfile(
-          uid: res.user!.id,
-          name: fullName,
-          phone: normalizedPhone,
-        );
-      }
-      _demoMode = false;
-      notifyListeners();
-      return const ProAuthResult(ok: true);
-    } catch (e) {
-      return ProAuthResult(ok: false, error: e.toString());
-    }
+    return const ProAuthResult(
+      ok: false,
+      error: manualRegistrationMessage,
+    );
   }
 
   Future<void> _ensureWorkerBaseProfile({
@@ -560,6 +549,7 @@ class ProSupabaseService extends ChangeNotifier {
     try {
       final patch = <String, dynamic>{
         'is_online': isOnline,
+        if (isOnline) 'last_heartbeat_at': DateTime.now().toIso8601String(),
         'updated_at': DateTime.now().toIso8601String(),
       };
       if (lat != null && lng != null) {
@@ -850,6 +840,226 @@ class ProSupabaseService extends ChangeNotifier {
     }
   }
 
+  Future<String?> uploadJobMediaBytes({
+    required String folder,
+    required String filename,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    if (_demoMode) return 'demo://job-media/$folder/$filename';
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) return null;
+    final objectPath = '$uid/$folder/$filename';
+    await db.storage.from('job-media').uploadBinary(
+          objectPath,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
+        );
+    return 'storage://job-media/$objectPath';
+  }
+
+  Future<String?> resolveJobMediaUrl(String? rawUrl) async {
+    if (rawUrl == null || rawUrl.trim().isEmpty) return null;
+    final clean = rawUrl.trim();
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return clean;
+    }
+    if (clean.startsWith('demo://') || _demoMode) return null;
+    final db = _client;
+    if (db == null) return null;
+    String objectPath = clean;
+    if (clean.startsWith('storage://job-media/')) {
+      objectPath = clean.substring('storage://job-media/'.length);
+    } else if (clean.startsWith('job-media/')) {
+      objectPath = clean.substring('job-media/'.length);
+    }
+    try {
+      return await db.storage.from('job-media').createSignedUrl(objectPath, 300);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<ProChatThread?> getOrCreateChatThread({
+    required String jobId,
+    required String customerId,
+  }) async {
+    final uid = currentUserId;
+    if (uid == null) return null;
+    if (_demoMode) {
+      final list = _demoThreadsByJob[jobId] ??= [];
+      final existing = list.where((t) => t.technicianId == uid).toList();
+      if (existing.isNotEmpty) return existing.first;
+      final created = ProChatThread(
+        id: 'demo-thread-$jobId-$uid',
+        jobId: jobId,
+        customerId: customerId,
+        technicianId: uid,
+        createdAt: DateTime.now(),
+      );
+      list.add(created);
+      return created;
+    }
+    final db = _client;
+    if (db == null) return null;
+    final existing = await db
+        .from('chat_threads')
+        .select('*')
+        .eq('job_id', jobId)
+        .eq('technician_id', uid)
+        .limit(1);
+    if ((existing as List).isNotEmpty) {
+      return ProChatThread.fromJson(existing.first as Map<String, dynamic>);
+    }
+    final inserted = await db
+        .from('chat_threads')
+        .insert({
+          'job_id': jobId,
+          'customer_id': customerId,
+          'technician_id': uid,
+        })
+        .select('*')
+        .single();
+    return ProChatThread.fromJson(inserted);
+  }
+
+  Stream<List<ProChatMessage>> watchChatMessages(String threadId) {
+    if (_demoMode || threadId.startsWith('demo-thread-')) {
+      final ctrl = _demoMsgStreams[threadId] ??=
+          StreamController<List<ProChatMessage>>.broadcast();
+      final existing = _demoMsgsByThread[threadId] ?? const [];
+      Future.microtask(() {
+        if (!ctrl.isClosed) ctrl.add(List.unmodifiable(existing));
+      });
+      return ctrl.stream;
+    }
+    final db = _client;
+    if (db == null) return const Stream.empty();
+    return db
+        .from('chat_messages')
+        .stream(primaryKey: ['id'])
+        .eq('thread_id', threadId)
+        .order('created_at', ascending: true)
+        .map((rows) => rows.map(ProChatMessage.fromJson).toList());
+  }
+
+  Future<ProAuthResult> sendChatMessage({
+    required String threadId,
+    required String messageType, // 'text' | 'voice'
+    String? body,
+    String? voiceNoteUrl,
+    int? durationSec,
+  }) async {
+    final uid = currentUserId;
+    if (uid == null) {
+      return const ProAuthResult(ok: false, error: 'Sign in required.');
+    }
+    if (_demoMode || threadId.startsWith('demo-thread-')) {
+      final list = _demoMsgsByThread[threadId] ??= [];
+      list.add(
+        ProChatMessage(
+          id: 'msg-${DateTime.now().millisecondsSinceEpoch}',
+          threadId: threadId,
+          senderId: uid,
+          messageType: messageType,
+          body: body,
+          voiceNoteUrl: voiceNoteUrl,
+          durationSec: durationSec,
+          createdAt: DateTime.now(),
+        ),
+      );
+      final ctrl = _demoMsgStreams[threadId];
+      if (ctrl != null && !ctrl.isClosed) {
+        ctrl.add(List.unmodifiable(list));
+      }
+      return const ProAuthResult(ok: true);
+    }
+    final db = _client;
+    if (db == null) return const ProAuthResult(ok: false, error: 'Offline.');
+    try {
+      await db.from('chat_messages').insert({
+        'thread_id': threadId,
+        'sender_id': uid,
+        'message_type': messageType,
+        if (body != null && body.trim().isNotEmpty) 'body': body.trim(),
+        if (voiceNoteUrl != null && voiceNoteUrl.isNotEmpty)
+          'voice_note_url': voiceNoteUrl,
+        if (durationSec != null) 'duration_sec': durationSec,
+      });
+      return const ProAuthResult(ok: true);
+    } catch (e) {
+      return ProAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<ProAuthResult> submitStructuredQuotation({
+    required String jobId,
+    required int laborPkr,
+    required int partsPkr,
+    required int additionalPkr,
+    required String workScope,
+    String? warrantyTerms,
+    int etaMinutes = 20,
+  }) async {
+    final total = laborPkr + partsPkr + additionalPkr;
+    if (workScope.trim().isEmpty) {
+      return const ProAuthResult(
+        ok: false,
+        error: 'Work scope description is required.',
+      );
+    }
+    if (_demoMode) {
+      return submitBid(
+        jobId: jobId,
+        amountPkr: total,
+        etaMinutes: etaMinutes,
+        note: workScope,
+      );
+    }
+
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) {
+      return const ProAuthResult(ok: false, error: 'Sign in required.');
+    }
+
+    try {
+      await db.from('quotations').upsert(
+        {
+          'job_id': jobId,
+          'technician_id': uid,
+          'labor_pkr': laborPkr,
+          'parts_pkr': partsPkr,
+          'additional_pkr': additionalPkr,
+          'work_scope': workScope.trim(),
+          if (warrantyTerms != null && warrantyTerms.trim().isNotEmpty)
+            'warranty_terms': warrantyTerms.trim(),
+          'status': 'pending',
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        onConflict: 'job_id,technician_id',
+      );
+
+      // Keep job_bids synced for compatibility with existing accept_worker_bid RPC
+      await db.from('job_bids').upsert(
+        {
+          'job_id': jobId,
+          'worker_id': uid,
+          'amount_pkr': total,
+          'eta_minutes': etaMinutes,
+          'note': workScope.trim(),
+          'status': 'pending',
+        },
+        onConflict: 'job_id,worker_id',
+      );
+
+      return const ProAuthResult(ok: true);
+    } catch (e) {
+      return ProAuthResult(ok: false, error: e.toString());
+    }
+  }
+
   Future<ProAuthResult> verifyStartPin({
     required String jobId,
     required String pin,
@@ -901,7 +1111,57 @@ class ProSupabaseService extends ChangeNotifier {
         .update({'worker_progress_pct': pct.clamp(0, 100)}).eq('id', jobId);
   }
 
-  Future<ProAuthResult> completeJob(String jobId) async {
+  Future<void> sendHeartbeat() async {
+    if (_demoMode) return;
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) return;
+    try {
+      await db
+          .from('worker_profiles')
+          .update({'last_heartbeat_at': DateTime.now().toIso8601String()})
+          .eq('id', uid)
+          .eq('is_online', true);
+    } catch (_) {}
+  }
+
+  Future<ProAuthResult> submitExtraWorkRequest({
+    required String jobId,
+    required String description,
+    required int additionalPkr,
+  }) async {
+    if (description.trim().isEmpty || additionalPkr <= 0) {
+      return const ProAuthResult(
+        ok: false,
+        error: 'Enter a description and positive PKR amount.',
+      );
+    }
+    if (_demoMode) {
+      return const ProAuthResult(ok: true);
+    }
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) {
+      return const ProAuthResult(ok: false, error: 'Sign in required.');
+    }
+    try {
+      await db.from('extra_work_requests').insert({
+        'job_id': jobId,
+        'technician_id': uid,
+        'description': description.trim(),
+        'additional_pkr': additionalPkr,
+        'status': 'pending',
+      });
+      return const ProAuthResult(ok: true);
+    } catch (e) {
+      return ProAuthResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<ProAuthResult> completeJob(
+    String jobId, {
+    String paymentStatus = 'paid',
+  }) async {
     if (_demoMode) {
       final jobIdx = _demoJobs.indexWhere((j) => j.id == jobId);
       if (jobIdx >= 0) {
@@ -925,9 +1185,22 @@ class ProSupabaseService extends ChangeNotifier {
     final db = _client;
     if (db == null) return const ProAuthResult(ok: false, error: 'Offline.');
     try {
+      // Preserve customer 'disputed' status — technician claim cannot override it.
+      final existing = await db
+          .from('job_requests')
+          .select('payment_status')
+          .eq('id', jobId)
+          .limit(1);
+      final currentPaymentStatus = (existing is List && existing.isNotEmpty)
+          ? (existing.first['payment_status']?.toString() ?? 'unpaid')
+          : 'unpaid';
+      final nextPaymentStatus =
+          currentPaymentStatus == 'disputed' ? 'disputed' : paymentStatus;
+
       await db.from('job_requests').update({
         'status': 'completed',
         'worker_progress_pct': 100,
+        'payment_status': nextPaymentStatus,
         'completed_at': DateTime.now().toIso8601String(),
       }).eq('id', jobId);
       return const ProAuthResult(ok: true);

@@ -176,6 +176,7 @@ class ProWorkerProfile {
 
 class ProJobItem {
   final String id;
+  final String? customerId;
   final String customerName;
   final String customerPhone;
   final String trade;
@@ -194,12 +195,15 @@ class ProJobItem {
   final String? assignedWorkerId;
   final String? directWorkerId;
   final int workerProgressPct;
+  final String? voiceNoteUrl;
+  final List<String> photoUrls;
   final DateTime? pinVerifiedAt;
   final DateTime createdAt;
   final DateTime? completedAt;
 
   const ProJobItem({
     required this.id,
+    this.customerId,
     required this.customerName,
     required this.customerPhone,
     required this.trade,
@@ -218,6 +222,8 @@ class ProJobItem {
     this.assignedWorkerId,
     this.directWorkerId,
     this.workerProgressPct = 0,
+    this.voiceNoteUrl,
+    this.photoUrls = const [],
     this.pinVerifiedAt,
     required this.createdAt,
     this.completedAt,
@@ -233,6 +239,7 @@ class ProJobItem {
   }) {
     return ProJobItem(
       id: id,
+      customerId: customerId,
       customerName: customerName,
       customerPhone: customerPhone,
       trade: trade,
@@ -251,6 +258,8 @@ class ProJobItem {
       assignedWorkerId: assignedWorkerId ?? this.assignedWorkerId,
       directWorkerId: directWorkerId,
       workerProgressPct: workerProgressPct ?? this.workerProgressPct,
+      voiceNoteUrl: voiceNoteUrl,
+      photoUrls: photoUrls,
       pinVerifiedAt: pinVerifiedAt ?? this.pinVerifiedAt,
       createdAt: createdAt,
       completedAt: completedAt ?? this.completedAt,
@@ -258,8 +267,13 @@ class ProJobItem {
   }
 
   factory ProJobItem.fromJson(Map<String, dynamic> json) {
+    final rawPhotos = json['photo_urls'];
+    final photos = rawPhotos is List
+        ? rawPhotos.map((e) => e.toString()).where((s) => s.isNotEmpty).toList()
+        : const <String>[];
     return ProJobItem(
       id: json['id'].toString(),
+      customerId: json['customer_id']?.toString(),
       customerName: (json['customer_name'] ?? 'Homeowner').toString(),
       customerPhone: (json['customer_phone'] ?? '').toString(),
       trade: (json['trade'] ?? 'plumber').toString(),
@@ -278,10 +292,78 @@ class ProJobItem {
       assignedWorkerId: json['assigned_worker_id']?.toString(),
       directWorkerId: json['direct_worker_id']?.toString(),
       workerProgressPct: (json['worker_progress_pct'] as num?)?.toInt() ?? 0,
+      voiceNoteUrl: json['voice_note_url']?.toString(),
+      photoUrls: photos,
       pinVerifiedAt: DateTime.tryParse((json['pin_verified_at'] ?? '').toString()),
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
           DateTime.now(),
       completedAt: DateTime.tryParse((json['completed_at'] ?? '').toString()),
+    );
+  }
+}
+
+class ProChatThread {
+  final String id;
+  final String jobId;
+  final String customerId;
+  final String technicianId;
+  final DateTime createdAt;
+
+  const ProChatThread({
+    required this.id,
+    required this.jobId,
+    required this.customerId,
+    required this.technicianId,
+    required this.createdAt,
+  });
+
+  factory ProChatThread.fromJson(Map<String, dynamic> json) {
+    return ProChatThread(
+      id: json['id'].toString(),
+      jobId: json['job_id'].toString(),
+      customerId: json['customer_id'].toString(),
+      technicianId: json['technician_id'].toString(),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+          DateTime.now(),
+    );
+  }
+}
+
+class ProChatMessage {
+  final String id;
+  final String threadId;
+  final String senderId;
+  final String messageType; // text | voice | image | system
+  final String? body;
+  final String? voiceNoteUrl;
+  final String? mediaUrl;
+  final int? durationSec;
+  final DateTime createdAt;
+
+  const ProChatMessage({
+    required this.id,
+    required this.threadId,
+    required this.senderId,
+    required this.messageType,
+    this.body,
+    this.voiceNoteUrl,
+    this.mediaUrl,
+    this.durationSec,
+    required this.createdAt,
+  });
+
+  factory ProChatMessage.fromJson(Map<String, dynamic> json) {
+    return ProChatMessage(
+      id: json['id'].toString(),
+      threadId: json['thread_id'].toString(),
+      senderId: json['sender_id'].toString(),
+      messageType: (json['message_type'] ?? 'text').toString(),
+      body: json['body']?.toString(),
+      voiceNoteUrl: json['voice_note_url']?.toString(),
+      mediaUrl: json['media_url']?.toString(),
+      durationSec: (json['duration_sec'] as num?)?.toInt(),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+          DateTime.now(),
     );
   }
 }

@@ -208,6 +208,229 @@ async function createServer() {
     });
   });
 
+  // Manual in-person technician registration (D-007, ADM-01)
+  app.post('/api/admin/technicians', async (req: AuthenticatedRequest, res) => {
+    const ok = await requireOrVerifyAuth(req, res, { required: true });
+    if (!ok) return;
+    const user = req.verifiedUser!;
+    if (user.role !== 'admin') {
+      res.status(403).json({ error: 'Forbidden: admin role required.' });
+      return;
+    }
+    if (user.mfaEnrolled && user.aal !== 'aal2') {
+      res.status(403).json({
+        error: 'Forbidden: AAL2 MFA verification required for admin operations.',
+      });
+      return;
+    }
+
+    const {
+      fullName,
+      phone,
+      email,
+      password,
+      trade,
+      operatingBlocks,
+      cnicNumber,
+      notes,
+      neighborhoodId,
+      startingRatePkr,
+    } = req.body ?? {};
+
+    const cleanName = typeof fullName === 'string' ? fullName.trim() : '';
+    const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
+    const cleanEmail =
+      typeof email === 'string' && email.trim() ? email.trim() : undefined;
+    const cleanPassword =
+      typeof password === 'string' && password.trim().length >= 8
+        ? password.trim()
+        : undefined;
+    const cleanTrade = typeof trade === 'string' ? trade.trim() : '';
+
+    if (!cleanName || cleanName.length < 2) {
+      res.status(400).json({ error: 'fullName is required (min 2 characters).' });
+      return;
+    }
+    if (!cleanPhone || cleanPhone.length < 10) {
+      res.status(400).json({ error: 'Valid phone number is required.' });
+      return;
+    }
+    if (!VALID_TRADES.includes(cleanTrade as (typeof VALID_TRADES)[number])) {
+      res.status(400).json({
+        error: `Invalid trade. Must be one of: ${VALID_TRADES.join(', ')}.`,
+      });
+      return;
+    }
+
+    const supabaseUrl = (
+      process.env.SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL ||
+      ''
+    )
+      .trim()
+      .replace(/\/+$/, '');
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!supabaseUrl || !serviceRoleKey) {
+      res.status(503).json({
+        error:
+          'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+      return;
+    }
+
+    const normalizedDigits = cleanPhone.replace(/\D/g, '');
+    const e164Phone = normalizedDigits.startsWith('92')
+      ? `+${normalizedDigits}`
+      : normalizedDigits.startsWith('03')
+        ? `+92${normalizedDigits.slice(1)}`
+        : normalizedDigits.startsWith('3') && normalizedDigits.length === 10
+          ? `+92${normalizedDigits}`
+          : cleanPhone;
+
+    const blocks: string[] = Array.isArray(operatingBlocks)
+      ? operatingBlocks
+          .map((b) => String(b).trim())
+          .filter((b) => b.length > 0)
+      : typeof operatingBlocks === 'string'
+        ? operatingBlocks
+            .split(',')
+            .map((b) => b.trim())
+            .filter((b) => b.length > 0)
+        : [];
+
+    const serviceHeaders = {
+      'Content-Type': 'application/json',
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+    };
+
+    try {
+      const authPayload: Record<string, unknown> = {
+        phone: e164Phone,
+        phone_confirm: true,
+        app_metadata: { role: 'worker' },
+        user_metadata: { full_name: cleanName, onboarded_by: user.id },
+      };
+      if (cleanEmail) {
+        authPayload.email = cleanEmail;
+        authPayload.email_confirm = true;
+      }
+      if (cleanPassword) {
+        authPayload.password = cleanPassword;
+      }
+
+      const createUserRes = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
+        method: 'POST',
+        headers: serviceHeaders,
+        body: JSON.stringify(authPayload),
+      });
+      const createdUserBody = (await createUserRes.json().catch(() => ({}))) as {
+        id?: string;
+        msg?: string;
+        error?: string;
+        error_description?: string;
+      };
+      if (!createUserRes.ok || !createdUserBody.id) {
+        res.status(createUserRes.status >= 400 ? createUserRes.status : 500).json({
+          error:
+            createdUserBody.msg ||
+            createdUserBody.error_description ||
+            createdUserBody.error ||
+            'Failed to create Supabase Auth user for technician.',
+        });
+        return;
+      }
+
+      const techId = createdUserBody.id;
+
+      const profileRes = await fetch(`${supabaseUrl}/rest/v1/profiles`, {
+        method: 'POST',
+        headers: {
+          ...serviceHeaders,
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        },
+        body: JSON.stringify({
+          id: techId,
+          full_name: cleanName,
+          phone: e164Phone,
+          role: 'worker',
+        }),
+      });
+      if (!profileRes.ok) {
+        const errText = await profileRes.text();
+        res.status(500).json({
+          error: `Created auth user but failed to upsert profile: ${errText}`,
+        });
+        return;
+      }
+
+      const cleanZone =
+        typeof neighborhoodId === 'string' && neighborhoodId.trim()
+          ? neighborhoodId.trim()
+          : blocks[0] || 'johar-7';
+      const cleanRate = Math.max(
+        300,
+        Math.min(50000, Number(startingRatePkr) || 700)
+      );
+      const cleanCnic =
+        typeof cnicNumber === 'string' && cnicNumber.trim()
+          ? cnicNumber.trim()
+          : `VERIFIED-${techId.slice(0, 8)}`;
+      const cleanNotes =
+        typeof notes === 'string' && notes.trim()
+          ? notes.trim().slice(0, 500)
+          : 'Manually onboarded & verified in person by UstadPlace Admin.';
+
+      const workerRes = await fetch(`${supabaseUrl}/rest/v1/worker_profiles`, {
+        method: 'POST',
+        headers: {
+          ...serviceHeaders,
+          Prefer: 'resolution=merge-duplicates,return=representation',
+        },
+        body: JSON.stringify({
+          id: techId,
+          trade: cleanTrade,
+          cnic_number: cleanCnic,
+          kyc_status: 'verified',
+          is_online: false,
+          is_suspended: false,
+          onboarded_by: user.id,
+          operating_blocks: blocks,
+          neighborhood_id: cleanZone,
+          starting_rate_pkr: cleanRate,
+          bio_en: cleanNotes,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!workerRes.ok) {
+        const errText = await workerRes.text();
+        res.status(500).json({
+          error: `Created auth/profile but failed to upsert worker_profiles: ${errText}`,
+        });
+        return;
+      }
+
+      const workerRows = (await workerRes.json()) as Array<Record<string, unknown>>;
+      res.status(201).json({
+        ok: true,
+        technicianId: techId,
+        fullName: cleanName,
+        phone: e164Phone,
+        trade: cleanTrade,
+        operatingBlocks: blocks,
+        kycStatus: 'verified',
+        isOnline: false,
+        onboardedBy: user.id,
+        worker: workerRows[0] ?? null,
+      });
+    } catch (error: unknown) {
+      const err = error as { message?: string };
+      res.status(500).json({
+        error: err?.message || 'Failed to register technician.',
+      });
+    }
+  });
+
   app.post('/api/analyze-job', async (req: AuthenticatedRequest, res) => {
     const requireAuth = process.env.REQUIRE_SUPABASE_AUTH === 'true';
     const ok = await requireOrVerifyAuth(req, res, { required: requireAuth });
@@ -353,7 +576,7 @@ Extract:
     }
   });
 
-  // Dual-mode Yango sequential 10s dispatch + FCM lock-screen push trigger
+  // Option B multi-technician fan-out dispatch + FCM push trigger (D-001)
   app.post('/api/dispatch/trigger', async (req: AuthenticatedRequest, res) => {
     const requireAuth = process.env.REQUIRE_SUPABASE_AUTH === 'true';
     const ok = await requireOrVerifyAuth(req, res, { required: requireAuth });
@@ -365,17 +588,23 @@ Extract:
       return;
     }
 
+    const fanoutCap = Math.max(
+      1,
+      Math.min(50, Number(process.env.DISPATCH_FANOUT_CAP) || 10)
+    );
     const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const fcmServerKey = process.env.FCM_SERVER_KEY;
 
     let notifiedCount = 0;
     let queuedWorkerIds: string[] = [];
+    let targetWorkerIds: string[] = [];
 
     if (supabaseUrl && serviceRoleKey) {
       try {
+        const cleanBaseUrl = supabaseUrl.replace(/\/+$/, '');
         const workersRes = await fetch(
-          `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/worker_profiles?trade=eq.${encodeURIComponent(
+          `${cleanBaseUrl}/rest/v1/worker_profiles?trade=eq.${encodeURIComponent(
             trade
           )}&kyc_status=eq.verified&is_online=eq.true&is_suspended=eq.false&is_busy=eq.false&select=id,lat,lng,pass_expires_at`,
           {
@@ -403,13 +632,14 @@ Extract:
             .sort((a, b) => a.distSq - b.distSq);
 
           queuedWorkerIds = ranked.map((r) => r.id);
+          targetWorkerIds = queuedWorkerIds.slice(0, fanoutCap);
 
-          if (fcmServerKey && queuedWorkerIds.length > 0) {
-            const firstId = queuedWorkerIds[0];
+          if (fcmServerKey && targetWorkerIds.length > 0) {
+            const inFilter = targetWorkerIds
+              .map((id) => encodeURIComponent(id))
+              .join(',');
             const tokenRes = await fetch(
-              `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/device_push_tokens?user_id=eq.${encodeURIComponent(
-                firstId
-              )}&app_flavor=eq.pro&is_active=eq.true&select=fcm_token`,
+              `${cleanBaseUrl}/rest/v1/device_push_tokens?user_id=in.(${inFilter})&app_flavor=eq.pro&is_active=eq.true&select=user_id,fcm_token`,
               {
                 headers: {
                   apikey: serviceRoleKey,
@@ -418,32 +648,39 @@ Extract:
               }
             );
             if (tokenRes.ok) {
-              const tokens = (await tokenRes.json()) as Array<{ fcm_token: string }>;
-              for (const t of tokens) {
-                await fetch('https://fcm.googleapis.com/fcm/send', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `key=${fcmServerKey}`,
-                  },
-                  body: JSON.stringify({
-                    to: t.fcm_token,
-                    priority: 'high',
-                    notification: {
-                      title: 'New Nearby Repair Request!',
-                      body: `Offer: Rs. ${offerPricePkr ?? 'Open'} · 10s turn to bid`,
-                      android_channel_id: 'ustadplace_pro_ring_channel',
+              const tokens = (await tokenRes.json()) as Array<{
+                user_id: string;
+                fcm_token: string;
+              }>;
+              const sendResults = await Promise.allSettled(
+                tokens.map((t) =>
+                  fetch('https://fcm.googleapis.com/fcm/send', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `key=${fcmServerKey}`,
                     },
-                    data: {
-                      type: 'incoming_job_ring',
-                      jobId: String(jobId),
-                      trade,
-                      turnSeconds: 10,
-                    },
-                  }),
-                });
-                notifiedCount += 1;
-              }
+                    body: JSON.stringify({
+                      to: t.fcm_token,
+                      priority: 'high',
+                      notification: {
+                        title: 'New Nearby Repair Request!',
+                        body: `Offer: Rs. ${offerPricePkr ?? 'Open'} · Review & send your quote`,
+                        android_channel_id: 'ustadplace_pro_ring_channel',
+                      },
+                      data: {
+                        type: 'incoming_job_alert',
+                        jobId: String(jobId),
+                        trade,
+                        fanout: true,
+                      },
+                    }),
+                  })
+                )
+              );
+              notifiedCount = sendResults.filter(
+                (r) => r.status === 'fulfilled' && r.value.ok
+              ).length;
             }
           }
         }
@@ -454,8 +691,10 @@ Extract:
 
     res.json({
       ok: true,
+      mode: 'multi_tech_fanout',
       jobId: String(jobId),
-      turnSeconds: 10,
+      fanoutCap,
+      targetWorkerIds,
       queuedWorkerIds,
       notifiedCount,
     });

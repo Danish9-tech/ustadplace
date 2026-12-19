@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../config/app_config.dart';
 import '../models/marketplace_models.dart';
 import '../services/supabase_service.dart';
 import '../theme/ustad_theme.dart';
@@ -25,6 +26,8 @@ class ActiveJobScreen extends StatefulWidget {
 
 class _ActiveJobScreenState extends State<ActiveJobScreen> {
   int _rating = 5;
+  String _paymentMethod = 'cash';
+  String _paymentStatus = 'paid';
   final TextEditingController _commentCtrl = TextEditingController(
     text: 'Clean work and arrived on time.',
   );
@@ -54,7 +57,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Active Repair & Family Safety')),
+      appBar: AppBar(title: const Text('Active Repair')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -67,28 +70,50 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '4-DIGIT ARRIVAL START PIN',
-                  style: TextStyle(
-                    color: UstadTheme.emerald,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
+                if (AppConfig.enableStartPin) ...[
+                  const Text(
+                    '4-DIGIT ARRIVAL START PIN',
+                    style: TextStyle(
+                      color: UstadTheme.emerald,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  widget.startPin,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 34,
-                    letterSpacing: 8,
-                    fontWeight: FontWeight.w800,
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.startPin,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 34,
+                      letterSpacing: 8,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                ] else ...[
+                  const Text(
+                    'CONFIRMED QUOTATION TOTAL',
+                    style: TextStyle(
+                      color: UstadTheme.emerald,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'PKR ${widget.agreedPkr}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 Text(
-                  'Agreed Cash Total: ${formatPkr(widget.agreedPkr)} (Pay direct cash after repair)',
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  'Pay directly to technician after work (Cash, JazzCash, Easypaisa, or agreed method). UstadPlace does not hold funds.',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
                 const SizedBox(height: 12),
                 StreamBuilder<JobRequest?>(
@@ -175,17 +200,121 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
             ),
           ],
           const SizedBox(height: 14),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-            onPressed: () {
-              Share.share(
-                'UstadPlace Family Safety Card: A CNIC-verified technician (${_workerContact?.fullName ?? 'Verified Ustad'}) is arriving for our repair (${formatPkr(widget.agreedPkr)} agreed). Job Ref: ${widget.jobId}',
+          // Extra-Work Scope/Price Change Approval (CUS-11)
+          StreamBuilder<List<ExtraWorkRequest>>(
+            stream: CustomerSupabaseService.instance
+                .watchExtraWorkRequests(widget.jobId),
+            builder: (context, ewSnap) {
+              final requests = ewSnap.data ?? const [];
+              if (requests.isEmpty) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: requests.map((req) {
+                  final isPending = req.status == 'pending';
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isPending
+                          ? const Color(0xFFFFFBEB)
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: isPending
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              isPending
+                                  ? 'EXTRA WORK APPROVAL NEEDED'
+                                  : 'EXTRA WORK · ${req.status.toUpperCase()}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: isPending
+                                    ? const Color(0xFF92400E)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                            Text(
+                              '+PKR ${req.additionalPkr}',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          req.description,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        if (isPending) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () async {
+                                    await CustomerSupabaseService.instance
+                                        .respondExtraWorkRequest(
+                                      requestId: req.id,
+                                      status: 'rejected',
+                                    );
+                                  },
+                                  child: const Text('Reject'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: UstadTheme.emeraldDark,
+                                  ),
+                                  onPressed: () async {
+                                    await CustomerSupabaseService.instance
+                                        .respondExtraWorkRequest(
+                                      requestId: req.id,
+                                      status: 'approved',
+                                    );
+                                  },
+                                  child: const Text('Approve'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }).toList(),
               );
             },
-            icon: const Icon(Icons.shield_rounded, color: UstadTheme.emeraldDark),
-            label: const Text('Share WhatsApp Family Safety Card'),
           ),
-          const SizedBox(height: 10),
+          if (AppConfig.enableFamilySafetyCard) ...[
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50)),
+              onPressed: () {
+                Share.share(
+                  'UstadPlace Family Safety Card: A CNIC-verified technician (${_workerContact?.fullName ?? 'Verified Ustad'}) is arriving for our repair (${formatPkr(widget.agreedPkr)} agreed). Job Ref: ${widget.jobId}',
+                );
+              },
+              icon: const Icon(Icons.shield_rounded,
+                  color: UstadTheme.emeraldDark),
+              label: const Text('Share WhatsApp Family Safety Card'),
+            ),
+            const SizedBox(height: 10),
+          ],
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(46),
@@ -213,7 +342,52 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
             icon: const Icon(Icons.emergency_outlined),
             label: const Text('Report Safety / SOS Issue'),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+          const Text(
+            'Direct Payment Method & Status',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: const [
+              ('cash', 'Cash'),
+              ('jazzcash', 'JazzCash'),
+              ('easypaisa', 'Easypaisa'),
+              ('other', 'Other'),
+            ].map((entry) {
+              return ChoiceChip(
+                label: Text(entry.$2),
+                selected: _paymentMethod == entry.$1,
+                onSelected: (_) => setState(() => _paymentMethod = entry.$1),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: const [
+              ('paid', 'Paid in Full'),
+              ('partially_paid', 'Partially Paid'),
+              ('disputed', 'Disputed'),
+            ].map((entry) {
+              final selected = _paymentStatus == entry.$1;
+              return ChoiceChip(
+                label: Text(entry.$2),
+                selected: selected,
+                selectedColor: entry.$1 == 'disputed'
+                    ? const Color(0xFFFEE2E2)
+                    : const Color(0xFFECFDF5),
+                onSelected: (_) => setState(() => _paymentStatus = entry.$1),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'If you mark a payment as Disputed, it overrides any technician claim and alerts UstadPlace Admin.',
+            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 18),
           const Text(
             'Complete & Rate Technician',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
@@ -243,12 +417,30 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
           FilledButton(
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(54),
-              backgroundColor: UstadTheme.emeraldDark,
+              backgroundColor: _paymentStatus == 'disputed'
+                  ? UstadTheme.crimson
+                  : UstadTheme.emeraldDark,
             ),
             onPressed: _saving
                 ? null
                 : () async {
                     setState(() => _saving = true);
+                    await CustomerSupabaseService.instance
+                        .updateCustomerPaymentStatus(
+                      jobId: widget.jobId,
+                      paymentMethodExpected: _paymentMethod,
+                      paymentStatus: _paymentStatus,
+                    );
+                    if (_paymentStatus == 'disputed') {
+                      await CustomerSupabaseService.instance
+                          .submitSupportTicket(
+                        category: 'payment_dispute',
+                        subject: 'Payment dispute on Job ${widget.jobId}',
+                        description:
+                            'Customer marked payment as disputed ($_paymentMethod). Note: ${_commentCtrl.text.trim()}',
+                        jobId: widget.jobId,
+                      );
+                    }
                     final res = await CustomerSupabaseService.instance
                         .completeAndReview(
                       jobId: widget.jobId,
@@ -270,7 +462,11 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     }
                   },
             child: Text(
-              _saving ? 'Saving...' : 'Confirm Cash Paid & Submit Review',
+              _saving
+                  ? 'Saving...'
+                  : _paymentStatus == 'disputed'
+                      ? 'Submit Payment Dispute & Review'
+                      : 'Confirm Payment ($_paymentStatus) & Submit Review',
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),

@@ -58,6 +58,16 @@ class ProConfig {
   static const String nayapayNumber = '03362377416';
   static const String supportWhatsAppNumber = '923362377416';
 
+  // Pilot MVP feature flags (Doc 06 §3, D-005) — default false for pilot
+  static const bool enablePaidPasses = bool.fromEnvironment(
+    'ENABLE_PAID_PASSES',
+    defaultValue: false,
+  );
+  static const bool enableStartPin = bool.fromEnvironment(
+    'ENABLE_START_PIN',
+    defaultValue: false,
+  );
+
   static const List<ProTradeMeta> trades = [
     ProTradeMeta(
       id: 'plumber',

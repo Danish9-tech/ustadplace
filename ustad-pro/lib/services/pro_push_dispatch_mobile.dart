@@ -24,7 +24,7 @@ class ProPushDispatchService {
   static Future<void> showHighPriorityJobRing(RemoteMessage message) async {
     final title = message.notification?.title ?? 'New Nearby Repair Request!';
     final body = message.notification?.body ??
-        'Tap immediately to accept or send your PKR bid (10s turn).';
+        'Tap to review the job request and send your quote.';
 
     await _notifications.show(
       message.hashCode,
@@ -34,7 +34,7 @@ class ProPushDispatchService {
         android: AndroidNotificationDetails(
           'ustadplace_pro_ring_channel',
           'Incoming Job Ring Alerts',
-          channelDescription: 'High-priority 10-second sequential dispatch alerts',
+          channelDescription: 'High-priority multi-technician job dispatch alerts',
           importance: Importance.max,
           priority: Priority.max,
           fullScreenIntent: true,

@@ -41,12 +41,24 @@ Future<void> onStartBackgroundGps(ServiceInstance service) async {
         final client = Supabase.instance.client;
         final uid = client.auth.currentUser?.id;
         if (uid != null) {
+          // Offline GPS guard (PRO-03, D-007): never write location while offline
+          final statusRows = await client
+              .from('worker_profiles')
+              .select('is_online')
+              .eq('id', uid)
+              .limit(1);
+          final isOnline = (statusRows as List).isNotEmpty &&
+              statusRows.first['is_online'] == true;
+          if (!isOnline) {
+            return;
+          }
           await client.from('worker_profiles').update({
             'lat': pos.latitude,
             'lng': pos.longitude,
             'location': 'SRID=4326;POINT(${pos.longitude} ${pos.latitude})',
+            'last_heartbeat_at': DateTime.now().toIso8601String(),
             'updated_at': DateTime.now().toIso8601String(),
-          }).eq('id', uid);
+          }).eq('id', uid).eq('is_online', true);
         }
       } catch (_) {}
     },

@@ -158,6 +158,7 @@ class AdminJob {
   final String? acceptedBidId;
   final String? startPin;
   final String? cancelledReason;
+  final bool zeroOnlineFlagged;
   final double? lat;
   final double? lng;
   final DateTime createdAt;
@@ -181,6 +182,7 @@ class AdminJob {
     this.acceptedBidId,
     this.startPin,
     this.cancelledReason,
+    this.zeroOnlineFlagged = false,
     this.lat,
     this.lng,
     required this.createdAt,
@@ -214,6 +216,7 @@ class AdminJob {
       acceptedBidId: acceptedBidId,
       startPin: startPin,
       cancelledReason: cancelledReason ?? this.cancelledReason,
+      zeroOnlineFlagged: zeroOnlineFlagged,
       lat: lat,
       lng: lng,
       createdAt: createdAt,

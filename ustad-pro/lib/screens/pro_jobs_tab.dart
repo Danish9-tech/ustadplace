@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -7,6 +8,7 @@ import '../models/pro_models.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
 import 'pro_active_job_screen.dart';
+import 'pro_chat_screen.dart';
 
 class ProJobsTab extends StatefulWidget {
   final ProWorkerProfile worker;
@@ -42,6 +44,54 @@ class ProJobsTab extends StatefulWidget {
 
 class _ProJobsTabState extends State<ProJobsTab> {
   final MapController _mapCtrl = MapController();
+  final AudioPlayer _voicePlayer = AudioPlayer();
+  String? _playingJobId;
+
+  @override
+  void dispose() {
+    _voicePlayer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _playCustomerVoice(ProJobItem job) async {
+    if (_playingJobId == job.id) {
+      await _voicePlayer.stop();
+      if (mounted) setState(() => _playingJobId = null);
+      return;
+    }
+    final signed = await ProSupabaseService.instance
+        .resolveJobMediaUrl(job.voiceNoteUrl);
+    if (signed == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Customer voice note preview unavailable.')),
+        );
+      }
+      return;
+    }
+    if (mounted) setState(() => _playingJobId = job.id);
+    await _voicePlayer.stop();
+    await _voicePlayer.play(UrlSource(signed));
+  }
+
+  Future<void> _openJobChat(ProJobItem job) async {
+    final thread = await ProSupabaseService.instance.getOrCreateChatThread(
+      jobId: job.id,
+      customerId: job.customerId ?? 'demo-customer',
+    );
+    if (!mounted || thread == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProChatScreen(
+          thread: thread,
+          peerName: job.customerName,
+          jobTitle: widget.isUrdu ? job.titleUr : job.titleEn,
+          onOpenQuote: () => widget.onOpenBid(job),
+        ),
+      ),
+    );
+  }
 
   void _openSafetySheet() {
     showDialog<void>(
@@ -486,7 +536,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                 Icons.notifications_active_rounded,
                                 size: 16,
                               ),
-                              label: const Text('Test 10s Ring'),
+                              label: const Text('Test Alert'),
                             ),
                           ],
                         ),
@@ -503,7 +553,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                   ),
                                   SizedBox(height: 6),
                                   Text(
-                                    'Keep your bottom-left Active ON switch enabled to get 10s lock-screen rings.',
+                                    'Keep your bottom-left Active ON switch enabled to receive nearby job alerts.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 12,
@@ -585,28 +635,112 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                       ),
                                     ),
                                     const SizedBox(height: 10),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: FilledButton.icon(
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: ProTheme.obsidian,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(14),
-                                          ),
+                                    if (job.voiceNoteUrl != null &&
+                                        job.voiceNoteUrl!.isNotEmpty) ...[
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          foregroundColor:
+                                              ProTheme.emeraldDark,
                                         ),
-                                        onPressed: () => widget.onOpenBid(job),
-                                        icon: const Icon(
-                                          Icons.gavel_rounded,
-                                          size: 16,
+                                        onPressed: () =>
+                                            _playCustomerVoice(job),
+                                        icon: Icon(
+                                          _playingJobId == job.id
+                                              ? Icons.stop_circle_outlined
+                                              : Icons.play_circle_outline_rounded,
+                                          size: 18,
                                         ),
-                                        label: const Text(
-                                          'Place 1-Tap Bid (0% Cut)',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                          ),
+                                        label: Text(
+                                          _playingJobId == job.id
+                                              ? 'Stop Customer Voice Note'
+                                              : 'Play Customer Voice Note',
+                                          style: const TextStyle(fontSize: 12),
                                         ),
                                       ),
+                                      const SizedBox(height: 8),
+                                    ],
+                                    if (job.photoUrls.isNotEmpty) ...[
+                                      SizedBox(
+                                        height: 64,
+                                        child: ListView.separated(
+                                          scrollDirection: Axis.horizontal,
+                                          itemCount: job.photoUrls.length,
+                                          separatorBuilder: (_, __) =>
+                                              const SizedBox(width: 8),
+                                          itemBuilder: (ctx, idx) {
+                                            return FutureBuilder<String?>(
+                                              future: ProSupabaseService
+                                                  .instance
+                                                  .resolveJobMediaUrl(
+                                                      job.photoUrls[idx]),
+                                              builder: (ctx, imgSnap) {
+                                                final url = imgSnap.data;
+                                                return Container(
+                                                  width: 64,
+                                                  height: 64,
+                                                  clipBehavior: Clip.antiAlias,
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.grey.shade200,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            10),
+                                                  ),
+                                                  child: url != null
+                                                      ? Image.network(
+                                                          url,
+                                                          fit: BoxFit.cover,
+                                                        )
+                                                      : const Icon(
+                                                          Icons.image_outlined,
+                                                          size: 20,
+                                                          color:
+                                                              ProTheme.inkMuted,
+                                                        ),
+                                                );
+                                              },
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                    ],
+                                    Row(
+                                      children: [
+                                        OutlinedButton.icon(
+                                          onPressed: () => _openJobChat(job),
+                                          icon: const Icon(
+                                            Icons.chat_bubble_outline_rounded,
+                                            size: 16,
+                                          ),
+                                          label: const Text('Chat'),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: FilledButton.icon(
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor:
+                                                  ProTheme.obsidian,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                              ),
+                                            ),
+                                            onPressed: () =>
+                                                widget.onOpenBid(job),
+                                            icon: const Icon(
+                                              Icons.receipt_long_rounded,
+                                              size: 16,
+                                            ),
+                                            label: const Text(
+                                              'Send Quote',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),

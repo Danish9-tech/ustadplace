@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import '../config/app_config.dart';
 import '../models/marketplace_models.dart';
 import '../services/file_reader.dart';
 import '../services/supabase_service.dart';
@@ -33,6 +35,7 @@ class PostJobScreen extends StatefulWidget {
 
 class _PostJobScreenState extends State<PostJobScreen> {
   final AudioRecorder _recorder = AudioRecorder();
+  final ImagePicker _picker = ImagePicker();
   final TextEditingController _descCtrl = TextEditingController();
   final TextEditingController _addressCtrl = TextEditingController(
     text: 'Near main road',
@@ -43,6 +46,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
   bool _analyzing = false;
   bool _submitting = false;
   String? _recordedAudioBase64;
+  Uint8List? _recordedAudioBytes;
+  final List<Uint8List> _photoBytesList = [];
   String? _aiSummary;
 
   @override
@@ -65,8 +70,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
       setState(() => _recording = false);
       if (path != null) {
         final bytes = await readRecordedAudioBytes(path);
+        _recordedAudioBytes = bytes;
         _recordedAudioBase64 = base64Encode(bytes);
-        await _runAiEstimator();
+        if (AppConfig.enableAiPriceEstimate) {
+          await _runAiEstimator();
+        }
       }
       return;
     }
@@ -109,17 +117,63 @@ class _PostJobScreenState extends State<PostJobScreen> {
     }
   }
 
+  Future<void> _pickPhotos() async {
+    try {
+      final picked = await _picker.pickMultiImage(imageQuality: 75);
+      if (picked.isEmpty) return;
+      final loaded = <Uint8List>[];
+      for (final file in picked.take(5 - _photoBytesList.length)) {
+        loaded.add(await file.readAsBytes());
+      }
+      if (!mounted || loaded.isEmpty) return;
+      setState(() => _photoBytesList.addAll(loaded));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not attach photo: $e')),
+      );
+    }
+  }
+
   Future<void> _submitJob() async {
     if (_submitting) return;
     if (_descCtrl.text.trim().isEmpty && _recordedAudioBase64 == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Describe the repair or record Urdu voice note.')),
+        const SnackBar(
+            content: Text('Describe the repair or record Urdu voice note.')),
       );
       return;
     }
 
     setState(() => _submitting = true);
     try {
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      String? voiceNoteUrl;
+      if (_recordedAudioBytes != null && _recordedAudioBytes!.isNotEmpty) {
+        voiceNoteUrl =
+            await CustomerSupabaseService.instance.uploadJobMediaBytes(
+          folder: 'jobs',
+          filename: 'voice_$stamp.m4a',
+          bytes: _recordedAudioBytes!,
+          contentType: 'audio/mp4',
+        );
+      }
+
+      final photoUrls = <String>[];
+      for (int i = 0; i < _photoBytesList.length; i++) {
+        final url = await CustomerSupabaseService.instance.uploadJobMediaBytes(
+          folder: 'jobs',
+          filename: 'photo_${stamp}_$i.jpg',
+          bytes: _photoBytesList[i],
+          contentType: 'image/jpeg',
+        );
+        if (url != null) photoUrls.add(url);
+      }
+
+      final onlineInTrade = await CustomerSupabaseService.instance
+          .fetchVerifiedWorkers(trade: _trade.dbValue);
+      final zeroOnline = onlineInTrade.isEmpty;
+
       final created = await CustomerSupabaseService.instance.createJobRequest(
         trade: _trade,
         titleEn: _descCtrl.text.trim().isEmpty
@@ -133,10 +187,23 @@ class _PostJobScreenState extends State<PostJobScreen> {
         addressNote: _addressCtrl.text.trim(),
         offerPricePkr: _offerPkr,
         directWorkerId: widget.directWorkerId,
+        voiceNoteUrl: voiceNoteUrl,
+        photoUrls: photoUrls,
+        zeroOnlineFlagged: zeroOnline,
       );
 
       if (!mounted) return;
       if (created != null) {
+        if (zeroOnline) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              duration: Duration(seconds: 5),
+              content: Text(
+                'No technicians are online in this category right now. UstadPlace Admin has been alerted to arrange a verified technician for you.',
+              ),
+            ),
+          );
+        }
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) => LiveBiddingScreen(job: created),
@@ -195,6 +262,124 @@ class _PostJobScreenState extends State<PostJobScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          if (_recordedAudioBytes != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: UstadTheme.emerald.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: UstadTheme.emerald.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.graphic_eq_rounded,
+                    color: UstadTheme.emeraldDark,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Voice note attached (${(_recordedAudioBytes!.length / 1024).toStringAsFixed(0)} KB)',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: UstadTheme.emeraldDark,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() {
+                      _recordedAudioBytes = null;
+                      _recordedAudioBase64 = null;
+                    }),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          SizedBox(
+            height: 76,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                if (_photoBytesList.length < 5)
+                  InkWell(
+                    onTap: _pickPhotos,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 96,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_a_photo_outlined, size: 22),
+                          SizedBox(height: 4),
+                          Text(
+                            'Add Photo',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ...List.generate(_photoBytesList.length, (i) {
+                  return Stack(
+                    children: [
+                      Container(
+                        width: 76,
+                        height: 76,
+                        margin: const EdgeInsets.only(right: 8),
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: Image.memory(
+                          _photoBytesList[i],
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Positioned(
+                        top: 2,
+                        right: 10,
+                        child: InkWell(
+                          onTap: () =>
+                              setState(() => _photoBytesList.removeAt(i)),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                              size: 14,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: _descCtrl,
             maxLines: 3,
@@ -203,21 +388,27 @@ class _PostJobScreenState extends State<PostJobScreen> {
               border: OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _analyzing ? null : _runAiEstimator,
-            icon: const Icon(Icons.auto_awesome_rounded),
-            label: Text(_analyzing ? 'Estimating PKR...' : 'Estimate Fair PKR with Gemini'),
-          ),
-          if (_aiSummary != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _aiSummary!,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: UstadTheme.emeraldDark,
+          if (AppConfig.enableAiPriceEstimate) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _analyzing ? null : _runAiEstimator,
+              icon: const Icon(Icons.auto_awesome_rounded),
+              label: Text(
+                _analyzing
+                    ? 'Estimating PKR...'
+                    : 'Estimate Fair PKR with Gemini',
               ),
             ),
+            if (_aiSummary != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _aiSummary!,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: UstadTheme.emeraldDark,
+                ),
+              ),
+            ],
           ],
           const SizedBox(height: 16),
           Wrap(

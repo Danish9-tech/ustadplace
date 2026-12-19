@@ -188,6 +188,11 @@ class JobRequest {
   final String? acceptedBidId;
   final String? startPin;
   final int workerProgressPct;
+  final String? voiceNoteUrl;
+  final List<String> photoUrls;
+  final bool zeroOnlineFlagged;
+  final String paymentMethodExpected;
+  final String paymentStatus;
   final DateTime createdAt;
 
   const JobRequest({
@@ -208,10 +213,19 @@ class JobRequest {
     this.acceptedBidId,
     this.startPin,
     this.workerProgressPct = 0,
+    this.voiceNoteUrl,
+    this.photoUrls = const [],
+    this.zeroOnlineFlagged = false,
+    this.paymentMethodExpected = 'cash',
+    this.paymentStatus = 'unpaid',
     required this.createdAt,
   });
 
   factory JobRequest.fromJson(Map<String, dynamic> json) {
+    final rawPhotos = json['photo_urls'];
+    final photos = rawPhotos is List
+        ? rawPhotos.map((e) => e.toString()).where((s) => s.isNotEmpty).toList()
+        : const <String>[];
     return JobRequest(
       id: json['id'].toString(),
       customerId: (json['customer_id'] ?? '').toString(),
@@ -230,6 +244,12 @@ class JobRequest {
       acceptedBidId: json['accepted_bid_id']?.toString(),
       startPin: json['start_pin']?.toString(),
       workerProgressPct: (json['worker_progress_pct'] as num?)?.toInt() ?? 0,
+      voiceNoteUrl: json['voice_note_url']?.toString(),
+      photoUrls: photos,
+      zeroOnlineFlagged: json['zero_online_flagged'] == true,
+      paymentMethodExpected:
+          (json['payment_method_expected'] ?? 'cash').toString(),
+      paymentStatus: (json['payment_status'] ?? 'unpaid').toString(),
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
           DateTime.now(),
     );
@@ -280,6 +300,168 @@ class JobBid {
       etaMinutes: (json['eta_minutes'] as num?)?.toInt() ?? 15,
       note: json['note']?.toString(),
       status: (json['status'] ?? 'pending').toString(),
+    );
+  }
+}
+
+class ChatThread {
+  final String id;
+  final String jobId;
+  final String customerId;
+  final String technicianId;
+  final String? technicianName;
+  final DateTime createdAt;
+
+  const ChatThread({
+    required this.id,
+    required this.jobId,
+    required this.customerId,
+    required this.technicianId,
+    this.technicianName,
+    required this.createdAt,
+  });
+
+  factory ChatThread.fromJson(Map<String, dynamic> json) {
+    return ChatThread(
+      id: json['id'].toString(),
+      jobId: json['job_id'].toString(),
+      customerId: json['customer_id'].toString(),
+      technicianId: json['technician_id'].toString(),
+      technicianName: json['technician_name']?.toString(),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+          DateTime.now(),
+    );
+  }
+}
+
+class ChatMessage {
+  final String id;
+  final String threadId;
+  final String senderId;
+  final String messageType; // text | voice | image | system
+  final String? body;
+  final String? voiceNoteUrl;
+  final String? mediaUrl;
+  final int? durationSec;
+  final DateTime createdAt;
+
+  const ChatMessage({
+    required this.id,
+    required this.threadId,
+    required this.senderId,
+    required this.messageType,
+    this.body,
+    this.voiceNoteUrl,
+    this.mediaUrl,
+    this.durationSec,
+    required this.createdAt,
+  });
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) {
+    return ChatMessage(
+      id: json['id'].toString(),
+      threadId: json['thread_id'].toString(),
+      senderId: json['sender_id'].toString(),
+      messageType: (json['message_type'] ?? 'text').toString(),
+      body: json['body']?.toString(),
+      voiceNoteUrl: json['voice_note_url']?.toString(),
+      mediaUrl: json['media_url']?.toString(),
+      durationSec: (json['duration_sec'] as num?)?.toInt(),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+          DateTime.now(),
+    );
+  }
+}
+
+class ExtraWorkRequest {
+  final String id;
+  final String jobId;
+  final String technicianId;
+  final String description;
+  final int additionalPkr;
+  final String status; // pending | approved | rejected
+  final DateTime createdAt;
+
+  const ExtraWorkRequest({
+    required this.id,
+    required this.jobId,
+    required this.technicianId,
+    required this.description,
+    required this.additionalPkr,
+    required this.status,
+    required this.createdAt,
+  });
+
+  factory ExtraWorkRequest.fromJson(Map<String, dynamic> json) {
+    return ExtraWorkRequest(
+      id: json['id'].toString(),
+      jobId: json['job_id'].toString(),
+      technicianId: json['technician_id'].toString(),
+      description: (json['description'] ?? '').toString(),
+      additionalPkr: (json['additional_pkr'] as num?)?.toInt() ?? 0,
+      status: (json['status'] ?? 'pending').toString(),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+          DateTime.now(),
+    );
+  }
+}
+
+class JobQuotation {
+  final String id;
+  final String jobId;
+  final String technicianId;
+  final int laborPkr;
+  final int partsPkr;
+  final int additionalPkr;
+  final int totalPkr;
+  final String workScope;
+  final String? warrantyTerms;
+  final String status;
+  final String? technicianName;
+  final double technicianRating;
+  final int technicianCompletedJobs;
+  final DateTime createdAt;
+
+  const JobQuotation({
+    required this.id,
+    required this.jobId,
+    required this.technicianId,
+    required this.laborPkr,
+    required this.partsPkr,
+    required this.additionalPkr,
+    required this.totalPkr,
+    required this.workScope,
+    this.warrantyTerms,
+    required this.status,
+    this.technicianName,
+    this.technicianRating = 5.0,
+    this.technicianCompletedJobs = 0,
+    required this.createdAt,
+  });
+
+  factory JobQuotation.fromJson(Map<String, dynamic> json) {
+    final labor = (json['labor_pkr'] as num?)?.toInt() ?? 0;
+    final parts = (json['parts_pkr'] as num?)?.toInt() ?? 0;
+    final additional = (json['additional_pkr'] as num?)?.toInt() ?? 0;
+    final total =
+        (json['total_pkr'] as num?)?.toInt() ?? (labor + parts + additional);
+    return JobQuotation(
+      id: json['id'].toString(),
+      jobId: json['job_id'].toString(),
+      technicianId: json['technician_id'].toString(),
+      laborPkr: labor,
+      partsPkr: parts,
+      additionalPkr: additional,
+      totalPkr: total,
+      workScope: (json['work_scope'] ?? '').toString(),
+      warrantyTerms: json['warranty_terms']?.toString(),
+      status: (json['status'] ?? 'pending').toString(),
+      technicianName: json['technician_name']?.toString(),
+      technicianRating: (json['technician_rating'] as num?)?.toDouble() ?? 5.0,
+      technicianCompletedJobs:
+          (json['technician_completed_jobs'] as num?)?.toInt() ?? 0,
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+          DateTime.now(),
     );
   }
 }

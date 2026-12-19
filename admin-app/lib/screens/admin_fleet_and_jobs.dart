@@ -551,6 +551,173 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
     );
   }
 
+  Future<void> _openRegisterTechnicianDialog() async {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final blocksCtrl = TextEditingController(text: 'johar-7');
+    final cnicCtrl = TextEditingController();
+    final notesCtrl = TextEditingController();
+    String selectedTrade = AdminConfig.trades.first.id;
+    String? errorText;
+    bool saving = false;
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          backgroundColor: AdminPalette.card,
+          title: const Text(
+            'Register New Technician',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Full Name *',
+                      hintText: 'e.g. Tariq Mahmood',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Phone Number *',
+                      hintText: '+92 300 1234567',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedTrade,
+                    decoration:
+                        const InputDecoration(labelText: 'Trade Category *'),
+                    items: AdminConfig.trades
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t.id,
+                            child: Text(t.labelEn),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setModalState(() => selectedTrade = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: blocksCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Operating Blocks (comma-separated)',
+                      hintText: 'johar-7, johar-13',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: cnicCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'CNIC (optional)',
+                      hintText: '42101-1234567-1',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: notesCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'In-person Onboarding Notes (optional)',
+                      hintText: 'Verified tools & CNIC in person',
+                    ),
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      errorText!,
+                      style: TextStyle(
+                        color: AdminPalette.rose,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+              label: Text(saving ? 'Registering...' : 'Register & Verify'),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final name = nameCtrl.text.trim();
+                      final phone = phoneCtrl.text.trim();
+                      if (name.length < 2) {
+                        setModalState(
+                          () => errorText = 'Full name is required.',
+                        );
+                        return;
+                      }
+                      if (phone.length < 10) {
+                        setModalState(
+                          () => errorText = 'Valid phone number is required.',
+                        );
+                        return;
+                      }
+                      final blocks = blocksCtrl.text
+                          .split(',')
+                          .map((b) => b.trim())
+                          .where((b) => b.isNotEmpty)
+                          .toList();
+                      setModalState(() {
+                        saving = true;
+                        errorText = null;
+                      });
+                      final res = await AdminSupabaseService.instance
+                          .registerTechnician(
+                        fullName: name,
+                        phone: phone,
+                        trade: selectedTrade,
+                        operatingBlocks: blocks,
+                        cnicNumber: cnicCtrl.text.trim(),
+                        notes: notesCtrl.text.trim(),
+                      );
+                      if (!ctx.mounted) return;
+                      if (res.ok) {
+                        Navigator.of(ctx).pop(true);
+                        if (mounted) showAdminFeedback(context, res);
+                      } else {
+                        setModalState(() {
+                          saving = false;
+                          errorText = res.error ?? 'Registration failed.';
+                        });
+                      }
+                    },
+            ),
+          ],
+        ),
+      ),
+    );
+    nameCtrl.dispose();
+    phoneCtrl.dispose();
+    blocksCtrl.dispose();
+    cnicCtrl.dispose();
+    notesCtrl.dispose();
+    if (created == true && mounted) {
+      setState(() {});
+    }
+  }
+
   AdminStatusPill _kycPill(String kycStatus) {
     switch (kycStatus) {
       case 'verified':
@@ -615,6 +782,32 @@ class _AdminTechniciansTabState extends State<AdminTechniciansTab> {
           onSearchChanged: (v) => setState(() => _search = v),
         ),
         ...banners,
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: Row(
+            children: [
+              Text(
+                '${filtered.length} technician${filtered.length == 1 ? '' : 's'} shown',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AdminPalette.mutedInk,
+                ),
+              ),
+              const Spacer(),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AdminPalette.orange,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: _busy ? null : _openRegisterTechnicianDialog,
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                label: const Text('Register New Technician'),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: svc.refreshSnapshot,
@@ -1452,7 +1645,13 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
           assignedName.toLowerCase().contains(q) ||
           j.trade.toLowerCase().contains(q) ||
           j.id.toLowerCase().contains(q);
-    }).toList();
+    }).toList()
+      ..sort((a, b) {
+        final aAlert = a.status == 'open' && a.zeroOnlineFlagged ? 1 : 0;
+        final bAlert = b.status == 'open' && b.zeroOnlineFlagged ? 1 : 0;
+        if (aAlert != bAlert) return bAlert.compareTo(aAlert);
+        return b.createdAt.compareTo(a.createdAt);
+      });
 
     final banners = buildSectionErrorBanners(svc, {
       'job_requests': 'Jobs',
@@ -1512,6 +1711,16 @@ class _AdminJobsTabState extends State<AdminJobsTab> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      if (j.status == 'open' &&
+                                          j.zeroOnlineFlagged) ...[
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 4),
+                                          child: AdminStatusPill.rose(
+                                            'ZERO ONLINE ALERT',
+                                          ),
+                                        ),
+                                      ],
                                       Text(
                                         j.titleEn,
                                         style: const TextStyle(

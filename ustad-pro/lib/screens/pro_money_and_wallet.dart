@@ -156,74 +156,119 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
           ),
           const SizedBox(height: 14),
 
-          // Zero-Commission Balance / Pro Pass Card (Yango Pro style)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        isUrdu ? 'پرو پاس بیلنس' : 'Pro Pass Status',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: ProTheme.inkMuted,
-                        ),
-                      ),
-                      Text(
-                        daysLeft > 0 ? '$daysLeft Days Left' : 'Expired',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: daysLeft > 0
-                              ? ProTheme.emeraldDark
-                              : ProTheme.crimson,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    '0% Commission Partner · All customer cash goes directly to you.',
-                    style: TextStyle(fontSize: 12, color: ProTheme.inkMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: ProTheme.obsidian,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      onPressed: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => ProWalletScreen(daysLeft: daysLeft),
+          // Pilot Mode Banner / Paid Pass Card (D-005 feature flag)
+          if (!ProConfig.enablePaidPasses)
+            Card(
+              color: const Color(0xFFECFDF5),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: ProTheme.emerald.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        );
-                        await _load();
-                        widget.onRefresh();
-                      },
-                      icon: const Icon(Icons.add_card_rounded, size: 18),
-                      label: Text(
-                        daysLeft > 0
-                            ? 'Extend Zero-Commission Pass'
-                            : 'Activate Pro Pass (Rs. 499 / 7d)',
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                          child: const Icon(
+                            Icons.verified_rounded,
+                            color: ProTheme.emeraldDark,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'Free Pilot Mode — 0% Commission',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: ProTheme.emeraldDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'No pass is required during the pilot. Receive jobs, chat with customers, and keep 100% of your direct earnings (Cash / JazzCash / Easypaisa).',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF065F46)),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          isUrdu ? 'پرو پاس بیلنس' : 'Pro Pass Status',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: ProTheme.inkMuted,
+                          ),
+                        ),
+                        Text(
+                          daysLeft > 0 ? '$daysLeft Days Left' : 'Expired',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: daysLeft > 0
+                                ? ProTheme.emeraldDark
+                                : ProTheme.crimson,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      '0% Commission Partner · All customer cash goes directly to you.',
+                      style: TextStyle(fontSize: 12, color: ProTheme.inkMuted),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: ProTheme.obsidian,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  ProWalletScreen(daysLeft: daysLeft),
+                            ),
+                          );
+                          await _load();
+                          widget.onRefresh();
+                        },
+                        icon: const Icon(Icons.add_card_rounded, size: 18),
+                        label: Text(
+                          daysLeft > 0
+                              ? 'Extend Zero-Commission Pass'
+                              : 'Activate Pro Pass (Rs. 499 / 7d)',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
           const SizedBox(height: 18),
 
           Text(

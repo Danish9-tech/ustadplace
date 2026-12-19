@@ -223,7 +223,7 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
               const _PermissionRow(
                 icon: Icons.notifications_active_rounded,
                 title: 'UstadPlace Pro notifications',
-                subtitle: '10-second lock-screen ring alerts when nearby repairs arrive',
+                subtitle: 'Instant alerts when nearby repair requests arrive',
               ),
               const Divider(height: 28, color: Color(0xFFE5E7EB)),
               const _PermissionRow(
@@ -326,7 +326,6 @@ class ProAuthScreen extends StatefulWidget {
 
 class _ProAuthScreenState extends State<ProAuthScreen> {
   bool _useEmailMode = false;
-  bool _isSignUp = false;
   bool _otpStep = false;
   bool _busy = false;
   int _resendSec = 0;
@@ -374,7 +373,6 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
     });
     final res = await ProSupabaseService.instance.sendPhoneOtp(
       _phoneCtrl.text,
-      name: _nameCtrl.text,
     );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -394,7 +392,6 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
     final res = await ProSupabaseService.instance.verifyPhoneOtp(
       rawPhone: _phoneCtrl.text,
       token: _otpCtrl.text,
-      name: _nameCtrl.text,
     );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -410,17 +407,10 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
       _busy = true;
       _error = null;
     });
-    final res = _isSignUp
-        ? await ProSupabaseService.instance.signUpWithEmailPassword(
-            email: _emailCtrl.text,
-            password: _passCtrl.text,
-            fullName: _nameCtrl.text.isEmpty ? 'Karachi Technician' : _nameCtrl.text,
-            phone: _phoneCtrl.text,
-          )
-        : await ProSupabaseService.instance.signInWithEmailPassword(
-            email: _emailCtrl.text,
-            password: _passCtrl.text,
-          );
+    final res = await ProSupabaseService.instance.signInWithEmailPassword(
+      email: _emailCtrl.text,
+      password: _passCtrl.text,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     if (!res.ok) {
@@ -496,10 +486,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                       _otpStep
                           ? 'Enter 6-digit SMS code'
                           : _useEmailMode
-                              ? (_isSignUp
-                                  ? 'Create Technician Partner Account'
-                                  : 'Technician Partner Sign In')
-                              : 'Log in with your phone number',
+                              ? 'Verified Technician Sign In'
+                              : 'Sign in with your registered phone',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 20,
@@ -550,6 +538,40 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
 
               if (!_useEmailMode && !_otpStep) ...[
                 Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: ProTheme.emerald.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: ProTheme.emerald.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.verified_user_outlined,
+                        size: 18,
+                        color: ProTheme.emeraldDark,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          ProSupabaseService.manualRegistrationMessage,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: ProTheme.emeraldDark,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   decoration: BoxDecoration(
                     color: ProTheme.canvas,
@@ -592,20 +614,6 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _nameCtrl,
-                  decoration: InputDecoration(
-                    labelText: 'Full Name (for new partners)',
-                    hintText: 'e.g. Ansar Ahmed',
-                    filled: true,
-                    fillColor: ProTheme.canvas,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
                 const SizedBox(height: 20),
                 SizedBox(
                   height: 54,
@@ -619,7 +627,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                     ),
                     onPressed: _busy ? null : _sendOtp,
                     child: Text(
-                      _busy ? 'Sending code...' : 'Sign in or sign up',
+                      _busy ? 'Sending code...' : 'Send Login Code',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -681,35 +689,26 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                   ),
                 ),
               ] else ...[
-                if (_isSignUp) ...[
-                  TextField(
-                    controller: _nameCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'Full Name',
-                      filled: true,
-                      fillColor: ProTheme.canvas,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
-                      ),
+                Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: ProTheme.emerald.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: ProTheme.emerald.withValues(alpha: 0.25),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: InputDecoration(
-                      labelText: 'Pakistani Mobile (+92...)',
-                      filled: true,
-                      fillColor: ProTheme.canvas,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
-                      ),
+                  child: const Text(
+                    ProSupabaseService.manualRegistrationMessage,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: ProTheme.emeraldDark,
+                      height: 1.35,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                ],
+                ),
                 TextField(
                   controller: _emailCtrl,
                   keyboardType: TextInputType.emailAddress,
@@ -749,19 +748,9 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                     ),
                     onPressed: _busy ? null : _submitEmail,
                     child: Text(
-                      _busy
-                          ? 'Please wait...'
-                          : (_isSignUp ? 'Create Pro Account' : 'Sign In'),
+                      _busy ? 'Signing in...' : 'Sign In',
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _isSignUp = !_isSignUp),
-                  child: Text(
-                    _isSignUp
-                        ? 'Already registered? Sign In'
-                        : 'New technician? Create Email Account',
                   ),
                 ),
               ],
