@@ -27,7 +27,7 @@ void main() {
         home: ProAuthScreen(onAuthenticated: () {}),
       ),
     );
-    expect(find.text('Log in with your phone number'), findsOneWidget);
+    expect(find.text('Sign in with your registered phone'), findsOneWidget);
     expect(find.text('Explore Live Demo Sandbox'), findsOneWidget);
   });
 }
