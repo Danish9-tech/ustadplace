@@ -909,8 +909,8 @@ class ProSupabaseService extends ChangeNotifier {
         .eq('job_id', jobId)
         .eq('technician_id', uid)
         .limit(1);
-    if ((existing as List).isNotEmpty) {
-      return ProChatThread.fromJson(existing.first as Map<String, dynamic>);
+    if (existing.isNotEmpty) {
+      return ProChatThread.fromJson(existing.first);
     }
     final inserted = await db
         .from('chat_threads')
@@ -1191,7 +1191,7 @@ class ProSupabaseService extends ChangeNotifier {
           .select('payment_status')
           .eq('id', jobId)
           .limit(1);
-      final currentPaymentStatus = (existing is List && existing.isNotEmpty)
+      final currentPaymentStatus = existing.isNotEmpty
           ? (existing.first['payment_status']?.toString() ?? 'unpaid')
           : 'unpaid';
       final nextPaymentStatus =

@@ -7,7 +7,7 @@ import 'package:ustadplace_customer/services/supabase_service.dart';
 import 'package:ustadplace_customer/theme/ustad_theme.dart';
 
 void main() {
-  testWidgets('Customer active job safety screen renders 4-digit PIN',
+  testWidgets('Customer active job screen renders confirmed quote & direct pay',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -20,8 +20,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('4829'), findsOneWidget);
-    expect(find.text('4-DIGIT ARRIVAL START PIN'), findsOneWidget);
+    expect(find.text('CONFIRMED QUOTATION TOTAL'), findsOneWidget);
+    expect(find.text('PKR 1200'), findsOneWidget);
+    expect(find.text('Direct Payment Method & Status'), findsOneWidget);
   });
 
   testWidgets('CustomerAuthScreen renders Yango-style Phone and Email signup',
