@@ -34,6 +34,53 @@ class CustomerAuthResult {
   const CustomerAuthResult({required this.ok, this.error});
 }
 
+String _friendlyCustomerAuthError(Object error) {
+  debugPrint('CustomerAuth error: $error');
+  if (error is AuthException) {
+    final msg = error.message.toLowerCase();
+    final status = error.statusCode;
+    if (msg.contains('invalid login credentials') ||
+        msg.contains('invalid email or password')) {
+      return 'Incorrect email or password. Please try again.';
+    }
+    if (msg.contains('already registered') ||
+        msg.contains('already exists') ||
+        msg.contains('user already')) {
+      return 'An account with this email already exists. Try signing in.';
+    }
+    if (msg.contains('weak password') ||
+        msg.contains('password should be at least')) {
+      return 'Please choose a stronger password (at least 6 characters).';
+    }
+    if (msg.contains('email not confirmed')) {
+      return 'Please confirm your email address before signing in.';
+    }
+    if (msg.contains('token has expired') ||
+        msg.contains('invalid token') ||
+        msg.contains('otp')) {
+      return 'Invalid or expired verification code. Please request a new one.';
+    }
+    if (status == '429' || msg.contains('rate limit') || msg.contains('too many')) {
+      return 'Too many attempts. Please wait a moment and try again.';
+    }
+    if (status == '401' || msg.contains('invalid api key')) {
+      return 'Sign-in service is temporarily unavailable. Please try again later.';
+    }
+    if (msg.contains('network') ||
+        msg.contains('socket') ||
+        msg.contains('connection')) {
+      return 'Unable to connect. Check your internet and try again.';
+    }
+  }
+  final raw = error.toString().toLowerCase();
+  if (raw.contains('socketexception') ||
+      raw.contains('timeout') ||
+      raw.contains('network')) {
+    return 'Unable to connect. Check your internet and try again.';
+  }
+  return 'Could not complete sign-in. Please try again.';
+}
+
 class CustomerBlockedException implements Exception {
   final String reason;
   const CustomerBlockedException(this.reason);
@@ -270,7 +317,7 @@ class CustomerSupabaseService extends ChangeNotifier {
       );
       return const CustomerAuthResult(ok: true);
     } catch (e) {
-      return CustomerAuthResult(ok: false, error: e.toString());
+      return CustomerAuthResult(ok: false, error: _friendlyCustomerAuthError(e));
     }
   }
 
@@ -309,7 +356,7 @@ class CustomerSupabaseService extends ChangeNotifier {
       notifyListeners();
       return const CustomerAuthResult(ok: true);
     } catch (e) {
-      return CustomerAuthResult(ok: false, error: e.toString());
+      return CustomerAuthResult(ok: false, error: _friendlyCustomerAuthError(e));
     }
   }
 
@@ -337,7 +384,7 @@ class CustomerSupabaseService extends ChangeNotifier {
       notifyListeners();
       return const CustomerAuthResult(ok: true);
     } catch (e) {
-      return CustomerAuthResult(ok: false, error: e.toString());
+      return CustomerAuthResult(ok: false, error: _friendlyCustomerAuthError(e));
     }
   }
 
@@ -382,7 +429,7 @@ class CustomerSupabaseService extends ChangeNotifier {
       notifyListeners();
       return const CustomerAuthResult(ok: true);
     } catch (e) {
-      return CustomerAuthResult(ok: false, error: e.toString());
+      return CustomerAuthResult(ok: false, error: _friendlyCustomerAuthError(e));
     }
   }
 

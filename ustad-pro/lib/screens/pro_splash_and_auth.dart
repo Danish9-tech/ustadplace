@@ -603,7 +603,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
@@ -781,6 +782,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                 Expanded(
                                   child: Semantics(
                                     button: true,
+                                    excludeSemantics: true,
                                     selected: !_useEmailMode,
                                     label: 'Sign in with Phone',
                                     child: InkWell(
@@ -837,6 +839,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                 Expanded(
                                   child: Semantics(
                                     button: true,
+                                    excludeSemantics: true,
                                     selected: _useEmailMode,
                                     label: 'Sign in with Email',
                                     child: InkWell(
@@ -960,29 +963,29 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
-                                  child: Semantics(
-                                    label: 'Pakistani mobile number',
-                                    textField: true,
-                                    child: TextField(
-                                      controller: _phoneCtrl,
-                                      keyboardType: TextInputType.phone,
-                                      scrollPadding: const EdgeInsets.all(24),
-                                      onChanged: (_) {
-                                        if (_phoneError != null) {
-                                          setState(() => _phoneError = null);
-                                        }
-                                      },
-                                      decoration: const InputDecoration(
-                                        hintText: '300 1234567',
-                                        border: InputBorder.none,
-                                        enabledBorder: InputBorder.none,
-                                        focusedBorder: InputBorder.none,
-                                        filled: false,
-                                        isDense: false,
-                                        contentPadding: EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 14,
-                                        ),
+                                  child: TextField(
+                                    controller: _phoneCtrl,
+                                    keyboardType: TextInputType.phone,
+                                    scrollPadding:
+                                        const EdgeInsets.only(bottom: 120),
+                                    onChanged: (_) {
+                                      if (_phoneError != null) {
+                                        setState(() => _phoneError = null);
+                                      }
+                                    },
+                                    decoration: const InputDecoration(
+                                      labelText: 'Mobile',
+                                      hintText: '300 1234567',
+                                      floatingLabelBehavior:
+                                          FloatingLabelBehavior.never,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
+                                      isDense: false,
+                                      contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 14,
                                       ),
                                     ),
                                   ),
@@ -1006,23 +1009,19 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                           ],
                           if (_isSignUp) ...[
                             const SizedBox(height: 12),
-                            Semantics(
-                              label: 'Full Name',
-                              textField: true,
-                              child: TextField(
-                                controller: _nameCtrl,
-                                onChanged: (_) {
-                                  if (_nameError != null) {
-                                    setState(() => _nameError = null);
-                                  }
-                                },
-                                decoration: InputDecoration(
-                                  labelText: 'Full Name *',
-                                  hintText: 'e.g. Ansar Ahmed',
-                                  floatingLabelBehavior:
-                                      FloatingLabelBehavior.always,
-                                  errorText: _nameError,
-                                ),
+                            TextField(
+                              controller: _nameCtrl,
+                              onChanged: (_) {
+                                if (_nameError != null) {
+                                  setState(() => _nameError = null);
+                                }
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Full Name *',
+                                hintText: 'e.g. Ansar Ahmed',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                errorText: _nameError,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -1084,32 +1083,28 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          Semantics(
-                            label: '6-digit SMS code',
-                            textField: true,
-                            child: TextField(
-                              controller: _otpCtrl,
-                              keyboardType: TextInputType.number,
-                              maxLength: 6,
-                              textAlign: TextAlign.center,
-                              onChanged: (_) {
-                                if (_otpError != null) {
-                                  setState(() => _otpError = null);
-                                }
-                              },
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 10,
-                                fontFeatures: ProTheme.tabular,
-                              ),
-                              decoration: InputDecoration(
-                                labelText: 'SMS Code',
-                                hintText: '••••••',
-                                floatingLabelBehavior:
-                                    FloatingLabelBehavior.always,
-                                errorText: _otpError,
-                              ),
+                          TextField(
+                            controller: _otpCtrl,
+                            keyboardType: TextInputType.number,
+                            maxLength: 6,
+                            textAlign: TextAlign.center,
+                            onChanged: (_) {
+                              if (_otpError != null) {
+                                setState(() => _otpError = null);
+                              }
+                            },
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 10,
+                              fontFeatures: ProTheme.tabular,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: 'SMS Code',
+                              hintText: '••••••',
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
+                              errorText: _otpError,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -1165,48 +1160,41 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                           ),
                         ] else ...[
                           if (_isSignUp) ...[
-                            Semantics(
-                              label: 'Full Name',
-                              textField: true,
-                              child: TextField(
-                                controller: _nameCtrl,
-                                onChanged: (_) {
-                                  if (_nameError != null) {
-                                    setState(() => _nameError = null);
-                                  }
-                                },
-                                decoration: InputDecoration(
-                                  labelText: 'Full Name *',
-                                  hintText: 'e.g. Ansar Ahmed',
-                                  floatingLabelBehavior:
-                                      FloatingLabelBehavior.always,
-                                  errorText: _nameError,
-                                ),
+                            TextField(
+                              controller: _nameCtrl,
+                              onChanged: (_) {
+                                if (_nameError != null) {
+                                  setState(() => _nameError = null);
+                                }
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Full Name *',
+                                hintText: 'e.g. Ansar Ahmed',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                errorText: _nameError,
                               ),
                             ),
                             const SizedBox(height: 10),
-                            Semantics(
-                              label: 'Phone Number',
-                              textField: true,
-                              child: TextField(
-                                controller: _phoneCtrl,
-                                keyboardType: TextInputType.phone,
-                                scrollPadding: const EdgeInsets.all(24),
-                                onChanged: (_) {
-                                  if (_phoneError != null) {
-                                    setState(() => _phoneError = null);
-                                  }
-                                },
-                                decoration: InputDecoration(
-                                  labelText: 'Phone Number *',
-                                  hintText: '03XX-XXXXXXX',
-                                  floatingLabelBehavior:
-                                      FloatingLabelBehavior.always,
-                                  errorText: _phoneError,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 14,
-                                  ),
+                            TextField(
+                              controller: _phoneCtrl,
+                              keyboardType: TextInputType.phone,
+                              scrollPadding:
+                                  const EdgeInsets.only(bottom: 120),
+                              onChanged: (_) {
+                                if (_phoneError != null) {
+                                  setState(() => _phoneError = null);
+                                }
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Phone Number *',
+                                hintText: '0300-1234567',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                errorText: _phoneError,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
                                 ),
                               ),
                             ),
@@ -1234,45 +1222,39 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             ),
                             const SizedBox(height: 10),
                           ],
-                          Semantics(
-                            label: 'Email Address',
-                            textField: true,
-                            child: TextField(
-                              controller: _emailCtrl,
-                              keyboardType: TextInputType.emailAddress,
-                              onChanged: (_) {
-                                if (_emailError != null) {
-                                  setState(() => _emailError = null);
-                                }
-                              },
-                              decoration: InputDecoration(
-                                labelText: 'Email Address',
-                                hintText: 'you@example.com',
-                                floatingLabelBehavior:
-                                    FloatingLabelBehavior.always,
-                                errorText: _emailError,
-                              ),
+                          TextField(
+                            controller: _emailCtrl,
+                            keyboardType: TextInputType.emailAddress,
+                            scrollPadding: const EdgeInsets.only(bottom: 120),
+                            onChanged: (_) {
+                              if (_emailError != null) {
+                                setState(() => _emailError = null);
+                              }
+                            },
+                            decoration: InputDecoration(
+                              labelText: 'Email Address',
+                              hintText: 'you@example.com',
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
+                              errorText: _emailError,
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Semantics(
-                            label: 'Password',
-                            textField: true,
-                            child: TextField(
-                              controller: _passCtrl,
-                              obscureText: true,
-                              onChanged: (_) {
-                                if (_passwordError != null) {
-                                  setState(() => _passwordError = null);
-                                }
-                              },
-                              decoration: InputDecoration(
-                                labelText: 'Password',
-                                hintText: 'Minimum 6 characters',
-                                floatingLabelBehavior:
-                                    FloatingLabelBehavior.always,
-                                errorText: _passwordError,
-                              ),
+                          TextField(
+                            controller: _passCtrl,
+                            obscureText: true,
+                            scrollPadding: const EdgeInsets.only(bottom: 140),
+                            onChanged: (_) {
+                              if (_passwordError != null) {
+                                setState(() => _passwordError = null);
+                              }
+                            },
+                            decoration: InputDecoration(
+                              labelText: 'Password',
+                              hintText: 'Min 6 characters',
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
+                              errorText: _passwordError,
                             ),
                           ),
                           const SizedBox(height: 18),
