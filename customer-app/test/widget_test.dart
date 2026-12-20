@@ -44,13 +44,13 @@ void main() {
       ),
     );
     expect(find.text('ENTER YOUR PHONE NUMBER'), findsOneWidget);
-    expect(find.text('Phone (+92)'), findsOneWidget);
-    expect(find.text('Email & Password'), findsOneWidget);
+    expect(find.text('Phone'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
 
-    await tester.tap(find.text('Email & Password'));
+    await tester.tap(find.text('Email'));
     await tester.pump();
     expect(find.text('CREATE CUSTOMER ACCOUNT'), findsOneWidget);
-    expect(find.text('Create Customer Account'), findsOneWidget);
+    expect(find.text('Create Account'), findsOneWidget);
   });
 
   testWidgets('RadarHomeScreen renders 5-screen Home with 3x2 grid and GPS bar',
