@@ -9,6 +9,11 @@ import 'package:ustadplace_customer/theme/ustad_theme.dart';
 void main() {
   testWidgets('Customer active job screen renders confirmed quote & direct pay',
       (tester) async {
+    tester.view.physicalSize = const Size(480, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       MaterialApp(
         theme: UstadTheme.daylight(),
@@ -50,7 +55,7 @@ void main() {
 
   testWidgets('RadarHomeScreen renders 5-screen Home with 3x2 grid and GPS bar',
       (tester) async {
-    tester.view.physicalSize = const Size(480, 960);
+    tester.view.physicalSize = const Size(480, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

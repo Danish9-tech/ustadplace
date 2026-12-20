@@ -1150,12 +1150,16 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                               size: 16,
                                               color: Color(0xFF5EEAD4)),
                                           SizedBox(width: 6),
-                                          Text(
-                                            'Voice note اردو',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
+                                          Flexible(
+                                            child: Text(
+                                              'Voice note اردو',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -1185,12 +1189,16 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                               size: 15,
                                               color: Color(0xFF5EEAD4)),
                                           SizedBox(width: 6),
-                                          Text(
-                                            'Add photos',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
+                                          Flexible(
+                                            child: Text(
+                                              'Add photos',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -1213,14 +1221,19 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Choose a service',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: UstadTheme.brandInk,
+                          const Expanded(
+                            child: Text(
+                              'Choose a service',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: UstadTheme.brandInk,
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
