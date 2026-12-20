@@ -434,7 +434,7 @@ class ProSupabaseService extends ChangeNotifier {
 
     final data = await db
         .from('worker_profiles')
-        .select('*, profile:profiles(full_name, phone)')
+        .select('*, profile:profiles!worker_profiles_id_fkey(full_name, phone)')
         .eq('id', uid)
         .maybeSingle();
 

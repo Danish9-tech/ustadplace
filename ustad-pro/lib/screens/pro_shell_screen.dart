@@ -40,6 +40,7 @@ class ProShellScreen extends StatefulWidget {
 class _ProShellScreenState extends State<ProShellScreen> {
   int _tabIndex = 0; // 0: Home, 1: Jobs, 2: Active, 3: Earnings, 4: Profile
   bool _loading = true;
+  String? _loadError;
   bool _togglingDuty = false;
   ProWorkerProfile? _worker;
   ProJobItem? _activeJob;
@@ -72,30 +73,45 @@ class _ProShellScreenState extends State<ProShellScreen> {
   }
 
   Future<void> _loadDashboardData() async {
-    final results = await Future.wait([
-      ProSupabaseService.instance.fetchMyWorkerProfile(),
-      ProSupabaseService.instance.fetchActiveJob(),
-      ProSupabaseService.instance.fetchCompletedJobs(),
-    ]);
-    if (!mounted) return;
-    final profile = results[0] as ProWorkerProfile?;
-    final active = results[1] as ProJobItem?;
-    final completed = results[2] as List<ProJobItem>;
+    if (mounted) {
+      setState(() {
+        _loadError = null;
+        if (_worker == null) _loading = true;
+      });
+    }
+    try {
+      final results = await Future.wait([
+        ProSupabaseService.instance.fetchMyWorkerProfile(),
+        ProSupabaseService.instance.fetchActiveJob(),
+        ProSupabaseService.instance.fetchCompletedJobs(),
+      ]);
+      if (!mounted) return;
+      final profile = results[0] as ProWorkerProfile?;
+      final active = results[1] as ProJobItem?;
+      final completed = results[2] as List<ProJobItem>;
 
-    final now = DateTime.now();
-    final todayList = completed.where((j) {
-      final dt = j.completedAt ?? j.createdAt;
-      return dt.year == now.year && dt.month == now.month && dt.day == now.day;
-    }).toList();
+      final now = DateTime.now();
+      final todayList = completed.where((j) {
+        final dt = j.completedAt ?? j.createdAt;
+        return dt.year == now.year && dt.month == now.month && dt.day == now.day;
+      }).toList();
 
-    setState(() {
-      _worker = profile;
-      _activeJob = active;
-      _todayJobsCount = todayList.length;
-      _todayEarningsPkr =
-          todayList.fold<int>(0, (sum, j) => sum + (j.offerPricePkr ?? 0));
-      _loading = false;
-    });
+      setState(() {
+        _worker = profile;
+        _activeJob = active;
+        _todayJobsCount = todayList.length;
+        _todayEarningsPkr =
+            todayList.fold<int>(0, (sum, j) => sum + (j.offerPricePkr ?? 0));
+        _loading = false;
+        _loadError = profile == null ? 'Could not load technician profile.' : null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = e.toString();
+      });
+    }
   }
 
   List<ProDiagnosticIssue> _buildIssues(ProWorkerProfile w) {
@@ -564,9 +580,76 @@ class _ProShellScreenState extends State<ProShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading || _worker == null) {
+    if (_loading) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_worker == null) {
+      return Scaffold(
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Container(
+                padding: const EdgeInsets.all(22),
+                decoration: ProTheme.cardDecoration(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 44,
+                      color: ProTheme.crimson,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Could not load your profile',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _loadError ?? 'Please check your connection and try again.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: ProTheme.slateMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: ProTheme.brandTeal,
+                        ),
+                        onPressed: _loadDashboardData,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Retry'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextButton.icon(
+                      onPressed: () async {
+                        await ProSupabaseService.instance.signOut();
+                        widget.onSignedOut();
+                      },
+                      icon: const Icon(Icons.logout_rounded, size: 18),
+                      label: const Text('Sign Out'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       );
     }
 
