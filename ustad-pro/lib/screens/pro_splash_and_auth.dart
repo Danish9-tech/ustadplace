@@ -175,7 +175,8 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
       setState(() => _notifStatus = granted ? 'Allowed' : 'Denied');
     } catch (_) {
       if (!mounted) return;
-      setState(() => _notifStatus = 'Unavailable');
+      setState(() =>
+          _notifStatus = 'Push alerts not active in this build (in-app updates still work)');
     }
   }
 
@@ -237,7 +238,7 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
                       icon: Icons.phone_android_rounded,
                       title: 'Phone & Account',
                       subtitle:
-                          'To link your verified technician account and call customers',
+                          'To link your verified technician account and call customers. Used when you sign up or verify your account.',
                     ),
                     const Divider(height: 24, color: ProTheme.borderHairline),
                     _PermissionRow(
@@ -1022,6 +1023,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 errorText: _nameError,
+                                errorMaxLines: 2,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -1105,6 +1107,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
                               errorText: _otpError,
+                              errorMaxLines: 2,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -1173,6 +1176,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 errorText: _nameError,
+                                errorMaxLines: 2,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -1192,6 +1196,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 errorText: _phoneError,
+                                errorMaxLines: 2,
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 14,
@@ -1237,6 +1242,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
                               errorText: _emailError,
+                              errorMaxLines: 2,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -1255,6 +1261,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
                               errorText: _passwordError,
+                              errorMaxLines: 2,
                             ),
                           ),
                           const SizedBox(height: 18),

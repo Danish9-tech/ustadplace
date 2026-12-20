@@ -685,6 +685,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 errorText: _otpError,
+                                errorMaxLines: 2,
                               ),
                             ),
                           ],
@@ -758,6 +759,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 errorText: _nameError,
+                                errorMaxLines: 2,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -777,6 +779,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 errorText: _phoneError,
+                                errorMaxLines: 2,
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 14,
@@ -800,6 +803,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
                               errorText: _emailError,
+                              errorMaxLines: 2,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -818,6 +822,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
                               errorText: _passwordError,
+                              errorMaxLines: 2,
                             ),
                           ),
                           const SizedBox(height: 18),
