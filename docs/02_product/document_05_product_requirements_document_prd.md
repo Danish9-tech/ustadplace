@@ -58,7 +58,7 @@ This PRD defines **what** UstadPlace must do across its three applications (**Us
 ### 3.2 UstadPlace Pro (Technician App)
 
 #### A. Manual Onboarding & Presence (`D-007`)
-* **PRO-01 (Admin-Created Accounts Only):** Self-registration is disabled or gated behind admin approval; technicians are registered manually in person by Admin, who installs **UstadPlace Pro** directly on their mobile device.
+* **PRO-01 (Dual Onboarding — Admin Registration & Self-Signup):** Both in-person Admin registration (instant verified) and technician self-signup in **UstadPlace Pro** (`kyc_status = 'pending'`, `is_online = false` until Admin approves CNIC verification) are supported.
 * **PRO-02 (Online / Offline Toggle):** Prominent, simple one-tap **Online / Offline** switch on the home screen.
   * When **Online:** Technician's profile and availability are active in the customer app and eligible for nearby job alerts.
   * When **Offline:** Technician is hidden from customers and receives no new job alerts.

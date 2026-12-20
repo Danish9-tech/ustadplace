@@ -36,7 +36,7 @@ Your existing UstadPlace repository already contains many features generated dur
 * Star rating, review, and complaint/dispute submission.
 
 ### 2.2 UstadPlace Pro (Technician App)
-* Admin-created login (manual in-person onboarding + direct mobile install per `D-007`).
+* Dual onboarding: Admin in-person registration (instant verified) **or** technician self-signup (`kyc_status = 'pending'` until Admin CNIC approval, per updated `D-007`).
 * Prominent **Online / Offline** toggle controlling customer-app visibility.
 * Automatic offline heartbeat timeout to prevent stale online status.
 * Real-time job request alerts for matching category + pilot area.
@@ -77,7 +77,7 @@ If any of these exist in your current Antigravity codebase, **feature-flag or hi
 These concepts from the original prototype conflict with approved decisions and **must not** be active:
 
 1. **10-Second Sequential Dispatch Rings:** Replaced by **Option B** multi-technician response (`D-001`).
-2. **Open Technician Self-Registration (Unverified):** Replaced by manual, in-person founder/admin registration (`D-007`).
+2. **Unverified Technician Visibility:** Unverified self-signup accounts start as `kyc_status = 'pending'` and `is_online = false` — they cannot appear in customer search or bid until Admin approves CNIC verification (`D-007`).
 3. **Showing Offline Technicians in Customer Search:** Strictly prohibited by Online-only visibility (`D-007`).
 4. **Mandatory Upfront Paywall for Technicians:** Strictly prohibited during pilot (`D-005`).
 

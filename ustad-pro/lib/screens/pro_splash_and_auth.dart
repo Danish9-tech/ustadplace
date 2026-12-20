@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/pro_config.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
 
@@ -307,12 +308,15 @@ class ProAuthScreen extends StatefulWidget {
 
 class _ProAuthScreenState extends State<ProAuthScreen> {
   bool _useEmailMode = false;
+  bool _isSignUp = true;
   bool _otpStep = false;
   bool _busy = false;
   int _resendSec = 0;
   Timer? _resendTimer;
   String? _error;
+  String _selectedTrade = ProConfig.trades.first.id;
 
+  final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _otpCtrl = TextEditingController();
   final TextEditingController _emailCtrl = TextEditingController();
@@ -321,6 +325,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
   @override
   void dispose() {
     _resendTimer?.cancel();
+    _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _otpCtrl.dispose();
     _emailCtrl.dispose();
@@ -350,7 +355,11 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
       _busy = true;
       _error = null;
     });
-    final res = await ProSupabaseService.instance.sendPhoneOtp(_phoneCtrl.text);
+    final res = await ProSupabaseService.instance.sendPhoneOtp(
+      _phoneCtrl.text,
+      name: _isSignUp ? _nameCtrl.text : null,
+      trade: _isSignUp ? _selectedTrade : null,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     if (!res.ok) {
@@ -369,6 +378,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
     final res = await ProSupabaseService.instance.verifyPhoneOtp(
       rawPhone: _phoneCtrl.text,
       token: _otpCtrl.text,
+      name: _isSignUp ? _nameCtrl.text : null,
+      trade: _isSignUp ? _selectedTrade : null,
     );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -380,14 +391,30 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
   }
 
   Future<void> _submitEmail() async {
+    if (_emailCtrl.text.trim().isEmpty || _passCtrl.text.length < 6) {
+      setState(() => _error = 'Enter a valid email and password (min 6 characters).');
+      return;
+    }
+    if (_isSignUp && _nameCtrl.text.trim().isEmpty) {
+      setState(() => _error = 'Enter your full name to create a technician account.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
-    final res = await ProSupabaseService.instance.signInWithEmailPassword(
-      email: _emailCtrl.text,
-      password: _passCtrl.text,
-    );
+    final res = _isSignUp
+        ? await ProSupabaseService.instance.signUpWithEmailPassword(
+            email: _emailCtrl.text,
+            password: _passCtrl.text,
+            fullName: _nameCtrl.text,
+            phone: _phoneCtrl.text,
+            trade: _selectedTrade,
+          )
+        : await ProSupabaseService.instance.signInWithEmailPassword(
+            email: _emailCtrl.text,
+            password: _passCtrl.text,
+          );
     if (!mounted) return;
     setState(() => _busy = false);
     if (!res.ok) {
@@ -443,9 +470,9 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                         Text(
                           _otpStep
                               ? 'Enter 6-digit SMS code'
-                              : _useEmailMode
-                                  ? 'Verified Technician Sign In'
-                                  : 'Sign in with your registered phone',
+                              : _isSignUp
+                                  ? 'CREATE TECHNICIAN ACCOUNT'
+                                  : 'TECHNICIAN SIGN IN',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 19,
@@ -456,14 +483,40 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Technicians are registered in person by the UstadPlace team.',
+                          ProSupabaseService.pendingKycNotice,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12.5,
                             color: ProTheme.inkMuted,
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 14),
+                        if (!_otpStep) ...[
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              ChoiceChip(
+                                label: const Text('New Technician (Sign Up)'),
+                                selected: _isSignUp,
+                                onSelected: (_) => setState(() {
+                                  _isSignUp = true;
+                                  _error = null;
+                                }),
+                              ),
+                              ChoiceChip(
+                                label: const Text('Existing (Sign In)'),
+                                selected: !_isSignUp,
+                                onSelected: (_) => setState(() {
+                                  _isSignUp = false;
+                                  _error = null;
+                                }),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                        ],
 
                         // Full-width segmented toggle matching Customer App
                         if (!_otpStep) ...[
@@ -639,6 +692,36 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               ],
                             ),
                           ),
+                          if (_isSignUp) ...[
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _nameCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Full Name *',
+                                hintText: 'e.g. Ansar Ahmed',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            DropdownButtonFormField<String>(
+                              initialValue: _selectedTrade,
+                              decoration: const InputDecoration(
+                                labelText: 'Trade Category *',
+                              ),
+                              items: ProConfig.trades
+                                  .map(
+                                    (t) => DropdownMenuItem(
+                                      value: t.id,
+                                      child: Text(t.labelEn),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _selectedTrade = v);
+                                }
+                              },
+                            ),
+                          ],
                           const SizedBox(height: 18),
                           SizedBox(
                             height: 52,
@@ -652,7 +735,11 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               ),
                               onPressed: _busy ? null : _sendOtp,
                               child: Text(
-                                _busy ? 'Sending code...' : 'Send Login Code',
+                                _busy
+                                    ? 'Sending code...'
+                                    : (_isSignUp
+                                        ? 'Send Verification Code'
+                                        : 'Send Login Code'),
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
@@ -728,6 +815,43 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             ],
                           ),
                         ] else ...[
+                          if (_isSignUp) ...[
+                            TextField(
+                              controller: _nameCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Full Name *',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _phoneCtrl,
+                              keyboardType: TextInputType.phone,
+                              decoration: const InputDecoration(
+                                labelText: 'Phone Number (03XX-XXXXXXX) *',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            DropdownButtonFormField<String>(
+                              initialValue: _selectedTrade,
+                              decoration: const InputDecoration(
+                                labelText: 'Trade Category *',
+                              ),
+                              items: ProConfig.trades
+                                  .map(
+                                    (t) => DropdownMenuItem(
+                                      value: t.id,
+                                      child: Text(t.labelEn),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _selectedTrade = v);
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                          ],
                           TextField(
                             controller: _emailCtrl,
                             keyboardType: TextInputType.emailAddress,
@@ -740,7 +864,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             controller: _passCtrl,
                             obscureText: true,
                             decoration: const InputDecoration(
-                              labelText: 'Password',
+                              labelText: 'Password (min 6 characters)',
                             ),
                           ),
                           const SizedBox(height: 18),
@@ -756,7 +880,11 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               ),
                               onPressed: _busy ? null : _submitEmail,
                               child: Text(
-                                _busy ? 'Signing in...' : 'Sign In',
+                                _busy
+                                    ? 'Please wait...'
+                                    : (_isSignUp
+                                        ? 'Create Technician Account'
+                                        : 'Sign In'),
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,

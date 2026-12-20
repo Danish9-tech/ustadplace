@@ -33,6 +33,6 @@ Every major product, business, and architectural decision is recorded here.
 * **Status:** Approved
 
 ### D-007 — Technician Onboarding & Visibility
-* **Decision:** Technicians are registered **manually in person** (founder visits them personally and installs **UstadPlace Pro** on their mobile device). Technicians **only appear in the customer app when they are toggled Online**.
-* **Rationale:** Ensures supply quality through face-to-face onboarding and prevents customers from seeing unavailable/inactive profiles across categories.
-* **Status:** Approved
+* **Decision:** Both **manual in-person Admin registration** (instant verified) and **technician self-signup in UstadPlace Pro** (starting as `kyc_status = 'pending'` until Admin approves CNIC verification) are supported. Technicians **only appear in the customer app when they are verified and toggled Online**.
+* **Rationale:** Keeps onboarding fast and scalable while preserving supply quality through mandatory Admin KYC approval before going Online.
+* **Status:** Approved (Updated)

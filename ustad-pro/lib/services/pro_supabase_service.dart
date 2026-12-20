@@ -205,10 +205,14 @@ class ProSupabaseService extends ChangeNotifier {
     }
   }
 
-  static const String manualRegistrationMessage =
-      'Technicians are registered in person by the UstadPlace team. Contact Admin to get verified.';
+  static const String pendingKycNotice =
+      'New accounts require quick CNIC verification by UstadPlace before going online.';
 
-  Future<ProAuthResult> sendPhoneOtp(String rawPhone, {String? name}) async {
+  Future<ProAuthResult> sendPhoneOtp(
+    String rawPhone, {
+    String? name,
+    String? trade,
+  }) async {
     final e164 = toE164Pakistan(rawPhone);
     if (e164 == null) {
       return const ProAuthResult(
@@ -220,27 +224,21 @@ class ProSupabaseService extends ChangeNotifier {
     if (db == null) {
       return const ProAuthResult(
         ok: false,
-        error: 'Supabase key missing in build — use Demo Mode or configure SUPABASE_ANON_KEY.',
+        error: 'Supabase is not configured in this build.',
       );
     }
     try {
       await db.auth.signInWithOtp(
         phone: e164,
-        shouldCreateUser: false,
+        shouldCreateUser: true,
+        data: {
+          if (name != null && name.trim().isNotEmpty) 'full_name': name.trim(),
+          if (trade != null && trade.trim().isNotEmpty) 'trade': trade.trim(),
+          'requested_role': 'worker',
+        },
       );
       return const ProAuthResult(ok: true);
     } catch (e) {
-      final msg = e.toString().toLowerCase();
-      if (msg.contains('signup') ||
-          msg.contains('signups') ||
-          msg.contains('not found') ||
-          msg.contains('otp_disabled') ||
-          msg.contains('user')) {
-        return const ProAuthResult(
-          ok: false,
-          error: manualRegistrationMessage,
-        );
-      }
       return ProAuthResult(ok: false, error: e.toString());
     }
   }
@@ -249,6 +247,7 @@ class ProSupabaseService extends ChangeNotifier {
     required String rawPhone,
     required String token,
     String? name,
+    String? trade,
   }) async {
     final e164 = toE164Pakistan(rawPhone);
     if (e164 == null) {
@@ -266,16 +265,34 @@ class ProSupabaseService extends ChangeNotifier {
       );
       final user = res.user;
       if (user == null) {
-        return const ProAuthResult(ok: false, error: manualRegistrationMessage);
+        return const ProAuthResult(
+          ok: false,
+          error: 'OTP verification failed. Please try again.',
+        );
       }
       _demoMode = false;
+      await _ensureWorkerBaseProfile(
+        uid: user.id,
+        name: name,
+        phone: e164,
+      );
+      final existingWorker = await db
+          .from('worker_profiles')
+          .select('id')
+          .eq('id', user.id)
+          .limit(1);
+      if (existingWorker.isEmpty) {
+        await _ensureStarterWorkerRow(
+          uid: user.id,
+          isOnline: false,
+          trade: (trade != null && trade.trim().isNotEmpty)
+              ? trade.trim()
+              : 'electrician',
+        );
+      }
       notifyListeners();
       return const ProAuthResult(ok: true);
     } catch (e) {
-      final msg = e.toString().toLowerCase();
-      if (msg.contains('not found') || msg.contains('signup')) {
-        return const ProAuthResult(ok: false, error: manualRegistrationMessage);
-      }
       return ProAuthResult(ok: false, error: e.toString());
     }
   }
@@ -288,7 +305,7 @@ class ProSupabaseService extends ChangeNotifier {
     if (db == null) {
       return const ProAuthResult(
         ok: false,
-        error: 'Supabase key not embedded — tap "Try Demo Sandbox" to test all features.',
+        error: 'Supabase is not configured in this build.',
       );
     }
     try {
@@ -297,19 +314,12 @@ class ProSupabaseService extends ChangeNotifier {
         password: password,
       );
       if (res.user == null) {
-        return const ProAuthResult(ok: false, error: manualRegistrationMessage);
+        return const ProAuthResult(ok: false, error: 'Invalid credentials.');
       }
       _demoMode = false;
       notifyListeners();
       return const ProAuthResult(ok: true);
     } catch (e) {
-      final msg = e.toString().toLowerCase();
-      if (msg.contains('invalid login') || msg.contains('not found')) {
-        return const ProAuthResult(
-          ok: false,
-          error: manualRegistrationMessage,
-        );
-      }
       return ProAuthResult(ok: false, error: e.toString());
     }
   }
@@ -319,11 +329,59 @@ class ProSupabaseService extends ChangeNotifier {
     required String password,
     required String fullName,
     required String phone,
+    String trade = 'electrician',
   }) async {
-    return const ProAuthResult(
-      ok: false,
-      error: manualRegistrationMessage,
-    );
+    final db = _client;
+    if (db == null) {
+      return const ProAuthResult(
+        ok: false,
+        error: 'Supabase is not configured in this build.',
+      );
+    }
+    try {
+      final normalizedPhone = toE164Pakistan(phone) ?? phone.trim();
+      final cleanName = fullName.trim().isNotEmpty
+          ? fullName.trim()
+          : 'UstadPlace Technician';
+      final cleanTrade = trade.trim().isNotEmpty ? trade.trim() : 'electrician';
+      final res = await db.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: {
+          'full_name': cleanName,
+          'phone': normalizedPhone,
+          'trade': cleanTrade,
+          'requested_role': 'worker',
+        },
+      );
+      if (res.user == null) {
+        return const ProAuthResult(ok: false, error: 'Sign up failed.');
+      }
+      if (res.session != null) {
+        await _ensureWorkerBaseProfile(
+          uid: res.user!.id,
+          name: cleanName,
+          phone: normalizedPhone,
+        );
+        final existingWorker = await db
+            .from('worker_profiles')
+            .select('id')
+            .eq('id', res.user!.id)
+            .limit(1);
+        if (existingWorker.isEmpty) {
+          await _ensureStarterWorkerRow(
+            uid: res.user!.id,
+            isOnline: false,
+            trade: cleanTrade,
+          );
+        }
+      }
+      _demoMode = false;
+      notifyListeners();
+      return const ProAuthResult(ok: true);
+    } catch (e) {
+      return ProAuthResult(ok: false, error: e.toString());
+    }
   }
 
   Future<void> _ensureWorkerBaseProfile({
