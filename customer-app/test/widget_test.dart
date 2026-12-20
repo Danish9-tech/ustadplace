@@ -48,7 +48,7 @@ void main() {
     expect(find.text('Create Customer Account'), findsOneWidget);
   });
 
-  testWidgets('RadarHomeScreen renders Yango hero and repair composer in demo',
+  testWidgets('RadarHomeScreen renders 5-screen Home with 3x2 grid and GPS bar',
       (tester) async {
     tester.view.physicalSize = const Size(480, 960);
     tester.view.devicePixelRatio = 1.0;
@@ -68,7 +68,10 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('USTADPLACE'), findsOneWidget);
+    expect(find.text('UstadPlace'), findsOneWidget);
+    expect(find.text('What needs fixing today?'), findsOneWidget);
     expect(find.text('What needs fixing? Describe or speak'), findsOneWidget);
+    expect(find.text('Choose a service'), findsOneWidget);
+    expect(find.text('Online near you'), findsOneWidget);
   });
 }

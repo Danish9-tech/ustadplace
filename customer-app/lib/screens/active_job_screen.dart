@@ -5,6 +5,7 @@ import '../config/app_config.dart';
 import '../models/marketplace_models.dart';
 import '../services/supabase_service.dart';
 import '../theme/ustad_theme.dart';
+import 'job_chat_screen.dart';
 
 class ActiveJobScreen extends StatefulWidget {
   final String jobId;
@@ -54,221 +55,78 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     super.dispose();
   }
 
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .toList();
+    if (parts.isEmpty) return 'UP';
+    return parts.map((p) => p[0].toUpperCase()).join();
+  }
+
+  Future<void> _openChat() async {
+    final name = _workerContact?.fullName ?? 'Verified Ustad';
+    final thread = await CustomerSupabaseService.instance.getOrCreateChatThread(
+      jobId: widget.jobId,
+      technicianId: widget.workerId,
+      technicianName: name,
+    );
+    if (!mounted || thread == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => JobChatScreen(
+          thread: thread,
+          peerName: name,
+          jobTitle: 'Active repair',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final techName = _workerContact?.fullName ?? 'Verified Ustad';
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Active Repair')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: UstadTheme.obsidian,
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (AppConfig.enableStartPin) ...[
-                  const Text(
-                    '4-DIGIT ARRIVAL START PIN',
-                    style: TextStyle(
-                      color: UstadTheme.emerald,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    widget.startPin,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 34,
-                      letterSpacing: 8,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ] else ...[
-                  const Text(
-                    'CONFIRMED QUOTATION TOTAL',
-                    style: TextStyle(
-                      color: UstadTheme.emerald,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'PKR ${widget.agreedPkr}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w900,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                Text(
-                  'Pay directly to technician after work (Cash, JazzCash, Easypaisa, or agreed method). UstadPlace does not hold funds.',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-                const SizedBox(height: 12),
-                StreamBuilder<JobRequest?>(
-                  stream: CustomerSupabaseService.instance.watchJob(widget.jobId),
-                  builder: (context, snap) {
-                    final job = snap.data;
-                    final pct = job?.workerProgressPct ?? 25;
-                    final status = (job?.status ?? 'assigned').toLowerCase();
-                    final activeStep = status == 'completed'
-                        ? 4
-                        : pct >= 75
-                            ? 3
-                            : pct >= 50
-                                ? 2
-                                : status == 'arriving' || pct >= 25
-                                    ? 1
-                                    : 0;
-                    const steps = [
-                      'Confirmed',
-                      'On Way',
-                      'Arrived',
-                      'Working',
-                      'Done',
-                    ];
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: List.generate(steps.length, (i) {
-                            final reached = i <= activeStep;
-                            return Expanded(
-                              child: Column(
-                                children: [
-                                  Container(
-                                    width: 22,
-                                    height: 22,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: reached
-                                          ? UstadTheme.emerald
-                                          : Colors.white12,
-                                      border: Border.all(
-                                        color: reached
-                                            ? UstadTheme.emerald
-                                            : Colors.white30,
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Icon(
-                                        reached
-                                            ? Icons.check_rounded
-                                            : Icons.circle,
-                                        size: reached ? 13 : 6,
-                                        color: reached
-                                            ? UstadTheme.brandInk
-                                            : Colors.white38,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    steps[i],
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: reached
-                                          ? FontWeight.w800
-                                          : FontWeight.w500,
-                                      color: reached
-                                          ? Colors.white
-                                          : Colors.white54,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
-                        ),
-                        const SizedBox(height: 10),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            value: ((activeStep + 1) / steps.length)
-                                .clamp(0.2, 1.0),
-                            minHeight: 5,
-                            color: UstadTheme.emerald,
-                            backgroundColor: Colors.white24,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          if (_workerContact != null) ...[
-            const SizedBox(height: 14),
-            Card(
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFFECFDF5),
-                  child: Icon(Icons.engineering_rounded,
-                      color: UstadTheme.emeraldDark),
-                ),
-                title: Text(
-                  _workerContact!.fullName,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                subtitle: Text(_workerContact!.phone.isNotEmpty
-                    ? _workerContact!.phone
-                    : 'Verified Technician'),
-                trailing: _workerContact!.phone.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.call_rounded,
-                            color: UstadTheme.emeraldDark),
-                        onPressed: () {
-                          launchUrl(
-                            Uri.parse('tel:${_workerContact!.phone}'),
-                          );
-                        },
-                      )
-                    : null,
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          // Extra-Work Scope/Price Change Approval (CUS-11)
-          StreamBuilder<List<ExtraWorkRequest>>(
-            stream: CustomerSupabaseService.instance
-                .watchExtraWorkRequests(widget.jobId),
-            builder: (context, ewSnap) {
-              final requests = ewSnap.data ?? const [];
-              if (requests.isEmpty) return const SizedBox.shrink();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: requests.map((req) {
-                  final isPending = req.status == 'pending';
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
+      backgroundColor: UstadTheme.surfaceBg,
+      appBar: AppBar(title: const Text('Live tracking')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: StreamBuilder<JobRequest?>(
+            stream: CustomerSupabaseService.instance.watchJob(widget.jobId),
+            builder: (context, snap) {
+              final job = snap.data;
+              final pct = job?.workerProgressPct ?? 25;
+              final status = (job?.status ?? 'assigned').toLowerCase();
+              final activeStep = status == 'completed'
+                  ? 4
+                  : pct >= 75
+                      ? 3
+                      : pct >= 50
+                          ? 2
+                          : status == 'arriving' || pct >= 25
+                              ? 1
+                              : 0;
+              const timeline = [
+                ('Quote accepted', 'Booking confirmed with fixed price'),
+                ('On the way', 'Technician is heading to your address'),
+                ('Arrived', 'Technician reached your location'),
+                ('Work in progress', 'Repair underway at your home'),
+                ('Pay and review', 'Pay directly & rate your experience'),
+              ];
+
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                children: [
+                  // Top ETA & Confirmed Quote Banner
+                  Container(
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: isPending
-                          ? const Color(0xFFFFFBEB)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: isPending
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFFE2E8F0),
-                      ),
+                      color: UstadTheme.brandInk,
+                      borderRadius: BorderRadius.circular(22),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,246 +134,608 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              isPending
-                                  ? 'EXTRA WORK APPROVAL NEEDED'
-                                  : 'EXTRA WORK · ${req.status.toUpperCase()}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: isPending
-                                    ? const Color(0xFF92400E)
-                                    : const Color(0xFF64748B),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(
+                                    UstadTheme.pillRadius),
+                              ),
+                              child: const Text(
+                                '12 min · 0.7 km',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: UstadTheme.tabular,
+                                ),
                               ),
                             ),
-                            Text(
-                              '+PKR ${req.additionalPkr}',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                fontFeatures: [FontFeature.tabularFigures()],
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color:
+                                    UstadTheme.emerald.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(
+                                    UstadTheme.pillRadius),
+                              ),
+                              child: Text(
+                                status.toUpperCase(),
+                                style: const TextStyle(
+                                  color: UstadTheme.emerald,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          req.description,
-                          style: const TextStyle(fontSize: 13),
+                        const SizedBox(height: 16),
+                        if (AppConfig.enableStartPin) ...[
+                          const Text(
+                            '4-DIGIT ARRIVAL START PIN',
+                            style: TextStyle(
+                              color: UstadTheme.emerald,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.startPin,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 32,
+                              letterSpacing: 8,
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: UstadTheme.tabular,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ] else ...[
+                          const Text(
+                            'CONFIRMED QUOTATION TOTAL',
+                            style: TextStyle(
+                              color: Color(0xFF5EEAD4),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'PKR ${widget.agreedPkr}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: UstadTheme.tabular,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                        const Text(
+                          'Pay directly to technician after work (Cash, JazzCash, Easypaisa, or agreed method). UstadPlace does not hold funds.',
+                          style:
+                              TextStyle(color: Colors.white70, fontSize: 12),
                         ),
-                        if (isPending) ...[
-                          const SizedBox(height: 10),
-                          Row(
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Technician Status Card
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: UstadTheme.cardDecoration(),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 22,
+                          backgroundColor: UstadTheme.brandTeal,
+                          child: Text(
+                            _initials(techName),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: () async {
-                                    await CustomerSupabaseService.instance
-                                        .respondExtraWorkRequest(
-                                      requestId: req.id,
-                                      status: 'rejected',
-                                    );
-                                  },
-                                  child: const Text('Reject'),
+                              Text(
+                                '$techName is on the way',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: UstadTheme.emeraldDark,
-                                  ),
-                                  onPressed: () async {
-                                    await CustomerSupabaseService.instance
-                                        .respondExtraWorkRequest(
-                                      requestId: req.id,
-                                      status: 'approved',
-                                    );
-                                  },
-                                  child: const Text('Approve'),
+                              Text(
+                                _workerContact?.phone.isNotEmpty == true
+                                    ? _workerContact!.phone
+                                    : 'Verified technician · ★ 4.9',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: UstadTheme.slateMuted,
+                                  fontFeatures: UstadTheme.tabular,
                                 ),
                               ),
                             ],
                           ),
-                        ],
+                        ),
+                        IconButton.filledTonal(
+                          onPressed: _openChat,
+                          icon: const Icon(Icons.chat_bubble_outline_rounded,
+                              size: 18),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filled(
+                          style: IconButton.styleFrom(
+                            backgroundColor: UstadTheme.brandTeal,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: _workerContact?.phone.isNotEmpty == true
+                              ? () => launchUrl(
+                                    Uri.parse('tel:${_workerContact!.phone}'),
+                                  )
+                              : null,
+                          icon: const Icon(Icons.call_rounded, size: 18),
+                        ),
                       ],
                     ),
-                  );
-                }).toList(),
-              );
-            },
-          ),
-          if (AppConfig.enableFamilySafetyCard) ...[
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50)),
-              onPressed: () {
-                Share.share(
-                  'UstadPlace Family Safety Card: A CNIC-verified technician (${_workerContact?.fullName ?? 'Verified Ustad'}) is arriving for our repair (${formatPkr(widget.agreedPkr)} agreed). Job Ref: ${widget.jobId}',
-                );
-              },
-              icon: const Icon(Icons.shield_rounded,
-                  color: UstadTheme.emeraldDark),
-              label: const Text('Share WhatsApp Family Safety Card'),
-            ),
-            const SizedBox(height: 10),
-          ],
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(46),
-              foregroundColor: UstadTheme.crimson,
-            ),
-            onPressed: () async {
-              final res = await CustomerSupabaseService.instance
-                  .submitSupportTicket(
-                category: 'sos',
-                subject: 'Safety / Help requested on Job ${widget.jobId}',
-                description: 'Customer tapped Safety SOS from ActiveJobScreen.',
-                jobId: widget.jobId,
-              );
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    res.ok
-                        ? 'SOS alert sent to UstadPlace Operations Desk.'
-                        : (res.error ?? 'Could not send SOS alert.'),
                   ),
-                ),
+                  const SizedBox(height: 14),
+
+                  // Vertical 5-Step Progress Timeline
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: UstadTheme.cardDecoration(elevated: false),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Job progress',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        ...List.generate(timeline.length, (i) {
+                          final reached = i <= activeStep;
+                          final isLast = i == timeline.length - 1;
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Column(
+                                children: [
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: reached
+                                          ? UstadTheme.brandTeal
+                                          : UstadTheme.surfaceBg,
+                                      border: Border.all(
+                                        color: reached
+                                            ? UstadTheme.brandTeal
+                                            : UstadTheme.borderHairline,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: reached
+                                        ? const Icon(Icons.check_rounded,
+                                            size: 13, color: Colors.white)
+                                        : null,
+                                  ),
+                                  if (!isLast)
+                                    Container(
+                                      width: 2,
+                                      height: 28,
+                                      color: i < activeStep
+                                          ? UstadTheme.brandTeal
+                                          : UstadTheme.borderHairline,
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        timeline[i].$1,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: reached
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                          color: reached
+                                              ? UstadTheme.brandInk
+                                              : UstadTheme.slateMuted,
+                                        ),
+                                      ),
+                                      Text(
+                                        timeline[i].$2,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: UstadTheme.slateMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Extra-Work Scope/Price Change Approval (CUS-11)
+                  StreamBuilder<List<ExtraWorkRequest>>(
+                    stream: CustomerSupabaseService.instance
+                        .watchExtraWorkRequests(widget.jobId),
+                    builder: (context, ewSnap) {
+                      final requests = ewSnap.data ?? const [];
+                      if (requests.isEmpty) return const SizedBox.shrink();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: requests.map((req) {
+                          final isPending = req.status == 'pending';
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isPending
+                                  ? UstadTheme.amberSoftBg
+                                  : UstadTheme.surfaceCard,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: isPending
+                                    ? UstadTheme.amber
+                                    : UstadTheme.borderHairline,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      isPending
+                                          ? 'EXTRA WORK APPROVAL NEEDED'
+                                          : 'EXTRA WORK · ${req.status.toUpperCase()}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: isPending
+                                            ? UstadTheme.amberInk
+                                            : UstadTheme.slateMuted,
+                                      ),
+                                    ),
+                                    Text(
+                                      '+PKR ${req.additionalPkr}',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        fontFeatures: UstadTheme.tabular,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(req.description,
+                                    style: const TextStyle(fontSize: 13)),
+                                if (isPending) ...[
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: OutlinedButton(
+                                          onPressed: () async {
+                                            await CustomerSupabaseService
+                                                .instance
+                                                .respondExtraWorkRequest(
+                                              requestId: req.id,
+                                              status: 'rejected',
+                                            );
+                                          },
+                                          child: const Text('Reject'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: FilledButton(
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor:
+                                                UstadTheme.emeraldDark,
+                                          ),
+                                          onPressed: () async {
+                                            await CustomerSupabaseService
+                                                .instance
+                                                .respondExtraWorkRequest(
+                                              requestId: req.id,
+                                              status: 'approved',
+                                            );
+                                          },
+                                          child: const Text('Approve'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+
+                  // Direct Payment Method & Status Card (D-003, CUS-12)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: UstadTheme.cardDecoration(elevated: false),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Direct Payment Method & Status',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: const [
+                            ('cash', 'Cash'),
+                            ('jazzcash', 'JazzCash'),
+                            ('easypaisa', 'Easypaisa'),
+                            ('other', 'Other'),
+                          ].map((entry) {
+                            return ChoiceChip(
+                              label: Text(entry.$2),
+                              selected: _paymentMethod == entry.$1,
+                              onSelected: (_) =>
+                                  setState(() => _paymentMethod = entry.$1),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: const [
+                            ('paid', 'Paid in Full'),
+                            ('partially_paid', 'Partially Paid'),
+                            ('disputed', 'Disputed'),
+                          ].map((entry) {
+                            final selected = _paymentStatus == entry.$1;
+                            return ChoiceChip(
+                              label: Text(entry.$2),
+                              selected: selected,
+                              selectedColor: entry.$1 == 'disputed'
+                                  ? UstadTheme.crimsonSoftBg
+                                  : UstadTheme.onlineSoftBg,
+                              onSelected: (_) =>
+                                  setState(() => _paymentStatus = entry.$1),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'If you mark a payment as Disputed, it overrides any technician claim and alerts UstadPlace Admin.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: UstadTheme.slateMuted,
+                          ),
+                        ),
+                        const Divider(height: 22),
+                        const Text(
+                          'Complete & Rate Technician',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: List.generate(
+                            5,
+                            (idx) => IconButton(
+                              onPressed: () =>
+                                  setState(() => _rating = idx + 1),
+                              icon: Icon(
+                                idx < _rating
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                color: UstadTheme.amber,
+                                size: 30,
+                              ),
+                            ),
+                          ),
+                        ),
+                        TextField(
+                          controller: _commentCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Review Comment',
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _paymentStatus == 'disputed'
+                                  ? UstadTheme.crimson
+                                  : UstadTheme.brandTeal,
+                            ),
+                            onPressed: _saving
+                                ? null
+                                : () async {
+                                    setState(() => _saving = true);
+                                    await CustomerSupabaseService.instance
+                                        .updateCustomerPaymentStatus(
+                                      jobId: widget.jobId,
+                                      paymentMethodExpected: _paymentMethod,
+                                      paymentStatus: _paymentStatus,
+                                    );
+                                    if (_paymentStatus == 'disputed') {
+                                      await CustomerSupabaseService.instance
+                                          .submitSupportTicket(
+                                        category: 'payment_dispute',
+                                        subject:
+                                            'Payment dispute on Job ${widget.jobId}',
+                                        description:
+                                            'Customer marked payment as disputed ($_paymentMethod). Note: ${_commentCtrl.text.trim()}',
+                                        jobId: widget.jobId,
+                                      );
+                                    }
+                                    final res = await CustomerSupabaseService
+                                        .instance
+                                        .completeAndReview(
+                                      jobId: widget.jobId,
+                                      workerId: widget.workerId,
+                                      rating: _rating,
+                                      comment: _commentCtrl.text.trim(),
+                                    );
+                                    if (!context.mounted) return;
+                                    setState(() => _saving = false);
+                                    if (res.ok) {
+                                      Navigator.of(context)
+                                          .popUntil((r) => r.isFirst);
+                                    } else {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            res.error ??
+                                                'Could not submit completion/review.',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                            child: Text(
+                              _saving
+                                  ? 'Saving...'
+                                  : _paymentStatus == 'disputed'
+                                      ? 'Submit Payment Dispute & Review'
+                                      : 'Confirm Payment ($_paymentStatus) & Submit Review',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  if (AppConfig.enableFamilySafetyCard) ...[
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48)),
+                      onPressed: () {
+                        Share.share(
+                          'UstadPlace Family Safety Card: A verified technician ($techName) is arriving for our repair (${formatPkr(widget.agreedPkr)} agreed). Job Ref: ${widget.jobId}',
+                        );
+                      },
+                      icon: const Icon(Icons.shield_rounded,
+                          color: UstadTheme.emeraldDark),
+                      label: const Text('Share WhatsApp Family Safety Card'),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+
+                  // Bottom Safety & Report a problem buttons
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: UstadTheme.amberSoftBg,
+                            foregroundColor: UstadTheme.amberInk,
+                            elevation: 0,
+                          ),
+                          onPressed: () async {
+                            final res = await CustomerSupabaseService.instance
+                                .submitSupportTicket(
+                              category: 'sos',
+                              subject:
+                                  'Safety / Help requested on Job ${widget.jobId}',
+                              description:
+                                  'Customer tapped Safety from ActiveJobScreen.',
+                              jobId: widget.jobId,
+                            );
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  res.ok
+                                      ? 'Safety alert sent to UstadPlace Ops.'
+                                      : (res.error ??
+                                          'Could not send safety alert.'),
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.shield_outlined, size: 18),
+                          label: const Text('Safety'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final res = await CustomerSupabaseService.instance
+                                .submitSupportTicket(
+                              category: 'complaint',
+                              subject:
+                                  'Problem reported on Job ${widget.jobId}',
+                              description:
+                                  'Customer tapped Report a problem from ActiveJobScreen.',
+                              jobId: widget.jobId,
+                            );
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  res.ok
+                                      ? 'Report sent to UstadPlace Support.'
+                                      : (res.error ??
+                                          'Could not submit report.'),
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.flag_outlined, size: 18),
+                          label: const Text('Report a problem'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               );
             },
-            icon: const Icon(Icons.emergency_outlined),
-            label: const Text('Report Safety / SOS Issue'),
           ),
-          const SizedBox(height: 20),
-          const Text(
-            'Direct Payment Method & Status',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: const [
-              ('cash', 'Cash'),
-              ('jazzcash', 'JazzCash'),
-              ('easypaisa', 'Easypaisa'),
-              ('other', 'Other'),
-            ].map((entry) {
-              return ChoiceChip(
-                label: Text(entry.$2),
-                selected: _paymentMethod == entry.$1,
-                onSelected: (_) => setState(() => _paymentMethod = entry.$1),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: const [
-              ('paid', 'Paid in Full'),
-              ('partially_paid', 'Partially Paid'),
-              ('disputed', 'Disputed'),
-            ].map((entry) {
-              final selected = _paymentStatus == entry.$1;
-              return ChoiceChip(
-                label: Text(entry.$2),
-                selected: selected,
-                selectedColor: entry.$1 == 'disputed'
-                    ? const Color(0xFFFEE2E2)
-                    : const Color(0xFFECFDF5),
-                onSelected: (_) => setState(() => _paymentStatus = entry.$1),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'If you mark a payment as Disputed, it overrides any technician claim and alerts UstadPlace Admin.',
-            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            'Complete & Rate Technician',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: List.generate(
-              5,
-              (idx) => IconButton(
-                onPressed: () => setState(() => _rating = idx + 1),
-                icon: Icon(
-                  idx < _rating ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: UstadTheme.amber,
-                  size: 32,
-                ),
-              ),
-            ),
-          ),
-          TextField(
-            controller: _commentCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Review Comment',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              backgroundColor: _paymentStatus == 'disputed'
-                  ? UstadTheme.crimson
-                  : UstadTheme.emeraldDark,
-            ),
-            onPressed: _saving
-                ? null
-                : () async {
-                    setState(() => _saving = true);
-                    await CustomerSupabaseService.instance
-                        .updateCustomerPaymentStatus(
-                      jobId: widget.jobId,
-                      paymentMethodExpected: _paymentMethod,
-                      paymentStatus: _paymentStatus,
-                    );
-                    if (_paymentStatus == 'disputed') {
-                      await CustomerSupabaseService.instance
-                          .submitSupportTicket(
-                        category: 'payment_dispute',
-                        subject: 'Payment dispute on Job ${widget.jobId}',
-                        description:
-                            'Customer marked payment as disputed ($_paymentMethod). Note: ${_commentCtrl.text.trim()}',
-                        jobId: widget.jobId,
-                      );
-                    }
-                    final res = await CustomerSupabaseService.instance
-                        .completeAndReview(
-                      jobId: widget.jobId,
-                      workerId: widget.workerId,
-                      rating: _rating,
-                      comment: _commentCtrl.text.trim(),
-                    );
-                    if (!context.mounted) return;
-                    setState(() => _saving = false);
-                    if (res.ok) {
-                      Navigator.of(context).popUntil((r) => r.isFirst);
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                              res.error ?? 'Could not submit completion/review.'),
-                        ),
-                      );
-                    }
-                  },
-            child: Text(
-              _saving
-                  ? 'Saving...'
-                  : _paymentStatus == 'disputed'
-                      ? 'Submit Payment Dispute & Review'
-                      : 'Confirm Payment ($_paymentStatus) & Submit Review',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -5,13 +5,21 @@ import '../theme/ustad_theme.dart';
 import 'active_job_screen.dart';
 import 'job_chat_screen.dart';
 
-class LiveBiddingScreen extends StatelessWidget {
+class LiveBiddingScreen extends StatefulWidget {
   final JobRequest job;
 
   const LiveBiddingScreen({super.key, required this.job});
 
-  Future<void> _openChat(
-    BuildContext context, {
+  @override
+  State<LiveBiddingScreen> createState() => _LiveBiddingScreenState();
+}
+
+class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
+  String _sortMode = 'Best match'; // Best match | Lowest price | Fastest
+
+  JobRequest get job => widget.job;
+
+  Future<void> _openChat({
     required String technicianId,
     required String technicianName,
   }) async {
@@ -20,7 +28,7 @@ class LiveBiddingScreen extends StatelessWidget {
       technicianId: technicianId,
       technicianName: technicianName,
     );
-    if (!context.mounted || thread == null) return;
+    if (!mounted || thread == null) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => JobChatScreen(
@@ -30,6 +38,17 @@ class LiveBiddingScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .toList();
+    if (parts.isEmpty) return 'UP';
+    return parts.map((p) => p[0].toUpperCase()).join();
   }
 
   Widget _priceRow(String label, int amount, {bool bold = false}) {
@@ -43,7 +62,7 @@ class LiveBiddingScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: bold ? 14 : 12,
               fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-              color: bold ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+              color: bold ? UstadTheme.brandInk : UstadTheme.slateMuted,
             ),
           ),
           Text(
@@ -51,8 +70,8 @@ class LiveBiddingScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: bold ? 16 : 12,
               fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
-              color: bold ? const Color(0xFF0F172A) : const Color(0xFF334155),
-              fontFeatures: const [FontFeature.tabularFigures()],
+              color: bold ? UstadTheme.brandInk : const Color(0xFF334155),
+              fontFeatures: UstadTheme.tabular,
             ),
           ),
         ],
@@ -63,11 +82,11 @@ class LiveBiddingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: UstadTheme.surfaceBg,
       appBar: AppBar(
-        title: const Text('Quotes & Technician Chats'),
+        title: const Text('Compare quotes'),
         actions: [
-          TextButton.icon(
+          TextButton(
             onPressed: () async {
               final confirm = await showDialog<bool>(
                 context: context,
@@ -105,9 +124,7 @@ class LiveBiddingScreen extends StatelessWidget {
                 );
               }
             },
-            icon: const Icon(Icons.close_rounded,
-                size: 16, color: UstadTheme.crimson),
-            label: const Text(
+            child: const Text(
               'Cancel',
               style: TextStyle(
                 color: UstadTheme.crimson,
@@ -117,68 +134,26 @@ class LiveBiddingScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Private Chat Threads strip
-          StreamBuilder<List<ChatThread>>(
-            stream: CustomerSupabaseService.instance.watchJobChatThreads(job.id),
-            builder: (context, threadSnap) {
-              final threads = threadSnap.data ?? const [];
-              if (threads.isEmpty) return const SizedBox.shrink();
-              return Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Private Voice & Text Threads',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: threads.map((t) {
-                        final label =
-                            t.technicianName ?? 'Ustad ${t.technicianId.substring(0, 6)}';
-                        return ActionChip(
-                          avatar: const Icon(Icons.mic_none_rounded, size: 16),
-                          label: Text(label),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => JobChatScreen(
-                                thread: t,
-                                peerName: label,
-                                jobTitle: job.titleEn,
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-
-          // Structured Quotations (D-002)
-          StreamBuilder<List<JobQuotation>>(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: StreamBuilder<List<JobQuotation>>(
             stream: CustomerSupabaseService.instance.watchJobQuotations(job.id),
             builder: (context, qSnap) {
-              final quotes = (qSnap.data ?? const [])
-                  .where((q) => q.status != 'withdrawn' && q.status != 'rejected')
+              final rawQuotes = (qSnap.data ?? const [])
+                  .where(
+                      (q) => q.status != 'withdrawn' && q.status != 'rejected')
                   .toList();
+
+              final quotes = [...rawQuotes];
+              if (_sortMode == 'Lowest price') {
+                quotes.sort((a, b) => a.totalPkr.compareTo(b.totalPkr));
+              } else if (_sortMode == 'Fastest') {
+                quotes.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+              } else {
+                quotes.sort((a, b) =>
+                    b.technicianRating.compareTo(a.technicianRating));
+              }
 
               return StreamBuilder<List<JobBid>>(
                 stream: CustomerSupabaseService.instance.watchJobBids(job.id),
@@ -186,275 +161,406 @@ class LiveBiddingScreen extends StatelessWidget {
                   final legacyBids = (bSnap.data ?? const [])
                       .where((b) => b.status != 'declined')
                       .toList();
+                  final totalQuotesCount =
+                      quotes.isNotEmpty ? quotes.length : legacyBids.length;
 
-                  if (quotes.isEmpty && legacyBids.isEmpty) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 48),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CircularProgressIndicator(
-                            color: UstadTheme.emerald,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Sharing "${job.titleEn}" with nearby online ${job.trade.labelEn}s...',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Multiple verified Ustads receive your request simultaneously and can chat or send itemized quotations.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                     children: [
-                      if (quotes.isNotEmpty) ...[
-                        Text(
-                          '${quotes.length} Structured Quotation${quotes.length == 1 ? '' : 's'}',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
-                          ),
+                      // Dark #0F172A Job Summary Banner with Amber count pill
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: UstadTheme.brandInk,
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        const SizedBox(height: 10),
-                        ...quotes.map((q) {
-                          final techName = q.technicianName ??
-                              'Verified Ustad';
-                          final initials = techName
-                              .trim()
-                              .split(RegExp(r'\s+'))
-                              .where((p) => p.isNotEmpty)
-                              .take(2)
-                              .map((p) => p[0].toUpperCase())
-                              .join();
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 14),
-                            padding: const EdgeInsets.all(16),
-                            decoration: UstadTheme.cardDecoration(),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 20,
-                                      backgroundColor: UstadTheme.brandInk,
-                                      child: Text(
-                                        initials.isEmpty ? 'UP' : initials,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Flexible(
-                                                child: Text(
-                                                  techName,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w800,
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 4),
-                                              const Icon(
-                                                Icons.verified_rounded,
-                                                color: UstadTheme.emerald,
-                                                size: 16,
-                                              ),
-                                            ],
-                                          ),
-                                          Text(
-                                            '★ ${q.technicianRating.toStringAsFixed(1)} · ${q.technicianCompletedJobs} jobs completed',
-                                            style: const TextStyle(
-                                              fontSize: 11.5,
-                                              color: UstadTheme.slateMuted,
-                                              fontFeatures: UstadTheme.tabular,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFECFDF5),
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                      ),
-                                      child: Text(
-                                        'PKR ${q.totalPkr}',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w900,
-                                          color: Color(0xFF047857),
-                                          fontFeatures: [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: const Color(0xFFE2E8F0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    job.trade.labelEn.toUpperCase(),
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF5EEAD4),
+                                      letterSpacing: 1.0,
                                     ),
                                   ),
-                                  child: Column(
-                                    children: [
-                                      _priceRow('Labor', q.laborPkr),
-                                      _priceRow('Parts / Materials', q.partsPkr),
-                                      _priceRow('Additional', q.additionalPkr),
-                                      const Divider(height: 12),
-                                      _priceRow('Total PKR', q.totalPkr,
-                                          bold: true),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  'Work Scope: ${q.workScope}',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF334155),
-                                  ),
-                                ),
-                                if (q.warrantyTerms != null &&
-                                    q.warrantyTerms!.trim().isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFEF3C7),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      'Warranty: ${q.warrantyTerms}',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFF92400E),
-                                      ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    job.titleEn,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ],
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: () => _openChat(
-                                          context,
-                                          technicianId: q.technicianId,
-                                          technicianName: techName,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.chat_bubble_outline_rounded,
-                                          size: 16,
-                                        ),
-                                        label: const Text('Chat / Voice'),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: FilledButton(
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor:
-                                              const Color(0xFF0F172A),
-                                        ),
-                                        onPressed: () async {
-                                          try {
-                                            final pin =
-                                                await CustomerSupabaseService
-                                                    .instance
-                                                    .acceptQuotation(
-                                              jobId: job.id,
-                                              quotationId: q.id,
-                                              technicianId: q.technicianId,
-                                              totalPkr: q.totalPkr,
-                                            );
-                                            if (!context.mounted) return;
-                                            Navigator.of(context)
-                                                .pushReplacement(
-                                              MaterialPageRoute(
-                                                builder: (_) => ActiveJobScreen(
-                                                  jobId: job.id,
-                                                  workerId: q.technicianId,
-                                                  agreedPkr: q.totalPkr,
-                                                  startPin: pin ?? '4829',
-                                                ),
-                                              ),
-                                            );
-                                          } catch (e) {
-                                            if (!context.mounted) return;
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  'Could not confirm quotation: $e',
-                                                ),
-                                              ),
-                                            );
-                                          }
-                                        },
-                                        child: const Text(
-                                          'Confirm Quotation',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: UstadTheme.amber,
+                                borderRadius: BorderRadius.circular(
+                                    UstadTheme.pillRadius),
+                              ),
+                              child: Text(
+                                '$totalQuotesCount quote${totalQuotesCount == 1 ? '' : 's'}',
+                                style: const TextStyle(
+                                  color: UstadTheme.brandInk,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                  fontFeatures: UstadTheme.tabular,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Filter pills
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          'Best match',
+                          'Lowest price',
+                          'Fastest',
+                        ].map((mode) {
+                          final selected = _sortMode == mode;
+                          return ChoiceChip(
+                            label: Text(mode),
+                            selected: selected,
+                            selectedColor: UstadTheme.brandInk,
+                            labelStyle: TextStyle(
+                              color: selected
+                                  ? Colors.white
+                                  : UstadTheme.brandInk,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            onSelected: (_) => setState(() => _sortMode = mode),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Private Chat Threads strip
+                      StreamBuilder<List<ChatThread>>(
+                        stream: CustomerSupabaseService.instance
+                            .watchJobChatThreads(job.id),
+                        builder: (context, threadSnap) {
+                          final threads = threadSnap.data ?? const [];
+                          if (threads.isEmpty) return const SizedBox.shrink();
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.all(12),
+                            decoration:
+                                UstadTheme.cardDecoration(elevated: false),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Private Voice & Text Threads',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: threads.map((t) {
+                                    final label = t.technicianName ??
+                                        'Ustad ${t.technicianId.substring(0, 6)}';
+                                    return ActionChip(
+                                      avatar: const Icon(
+                                          Icons.mic_none_rounded,
+                                          size: 16),
+                                      label: Text(label),
+                                      onPressed: () =>
+                                          Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => JobChatScreen(
+                                            thread: t,
+                                            peerName: label,
+                                            jobTitle: job.titleEn,
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    );
+                                  }).toList(),
                                 ),
                               ],
                             ),
                           );
-                        }),
-                      ],
+                        },
+                      ),
+
+                      if (quotes.isEmpty && legacyBids.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 44),
+                          decoration: UstadTheme.cardDecoration(elevated: false),
+                          child: Column(
+                            children: [
+                              const CircularProgressIndicator(
+                                color: UstadTheme.brandTeal,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'Sharing "${job.titleEn}" with nearby online ${job.trade.labelEn}s...',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Multiple verified Ustads receive your request simultaneously and can chat or send itemized quotes.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: UstadTheme.slateMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                      ...quotes.map((q) {
+                        final techName = q.technicianName ?? 'Verified Ustad';
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(16),
+                          decoration: UstadTheme.cardDecoration(),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 21,
+                                    backgroundColor: UstadTheme.brandInk,
+                                    child: Text(
+                                      _initials(techName),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                techName,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            const Icon(
+                                              Icons.verified_rounded,
+                                              color: UstadTheme.emerald,
+                                              size: 16,
+                                            ),
+                                          ],
+                                        ),
+                                        Text(
+                                          '${job.trade.labelEn} · ★ ${q.technicianRating.toStringAsFixed(1)} · ${q.technicianCompletedJobs} jobs',
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: UstadTheme.slateMuted,
+                                            fontFeatures: UstadTheme.tabular,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        'PKR ${q.totalPkr}',
+                                        style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w900,
+                                          color: UstadTheme.brandInk,
+                                          fontFeatures: UstadTheme.tabular,
+                                        ),
+                                      ),
+                                      const Text(
+                                        'Fixed price',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: UstadTheme.slateMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: UstadTheme.onlineSoftBg,
+                                  borderRadius: BorderRadius.circular(
+                                      UstadTheme.pillRadius),
+                                ),
+                                child: Text(
+                                  _sortMode,
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: UstadTheme.emeraldDark,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: UstadTheme.surfaceBg,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                      color: UstadTheme.borderHairline),
+                                ),
+                                child: Column(
+                                  children: [
+                                    _priceRow('Labor', q.laborPkr),
+                                    _priceRow('Parts', q.partsPkr),
+                                    _priceRow('Additional', q.additionalPkr),
+                                    const Divider(height: 12),
+                                    _priceRow('Total PKR', q.totalPkr,
+                                        bold: true),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Work Scope: ${q.workScope}',
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                              if (q.warrantyTerms != null &&
+                                  q.warrantyTerms!.trim().isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: UstadTheme.amberSoftBg,
+                                    borderRadius: BorderRadius.circular(
+                                        UstadTheme.pillRadius),
+                                  ),
+                                  child: Text(
+                                    'Warranty: ${q.warrantyTerms}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: UstadTheme.amberInk,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _openChat(
+                                        technicianId: q.technicianId,
+                                        technicianName: techName,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.chat_bubble_outline_rounded,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Chat'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: UstadTheme.brandTeal,
+                                      ),
+                                      onPressed: () async {
+                                        try {
+                                          final pin =
+                                              await CustomerSupabaseService
+                                                  .instance
+                                                  .acceptQuotation(
+                                            jobId: job.id,
+                                            quotationId: q.id,
+                                            technicianId: q.technicianId,
+                                            totalPkr: q.totalPkr,
+                                          );
+                                          if (!context.mounted) return;
+                                          Navigator.of(context).pushReplacement(
+                                            MaterialPageRoute(
+                                              builder: (_) => ActiveJobScreen(
+                                                jobId: job.id,
+                                                workerId: q.technicianId,
+                                                agreedPkr: q.totalPkr,
+                                                startPin: pin ?? '4829',
+                                              ),
+                                            ),
+                                          );
+                                        } catch (e) {
+                                          if (!context.mounted) return;
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Could not confirm quotation: $e',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      child: const Text(
+                                        'Accept quote',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+
                       if (legacyBids.isNotEmpty) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         const Text(
                           'Quick Responses',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF64748B),
+                            color: UstadTheme.slateMuted,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -462,11 +568,8 @@ class LiveBiddingScreen extends StatelessWidget {
                           (bid) => Container(
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
-                            ),
+                            decoration:
+                                UstadTheme.cardDecoration(elevated: false),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -479,10 +582,10 @@ class LiveBiddingScreen extends StatelessWidget {
                                       style: const TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w900,
-                                        color: UstadTheme.amber,
+                                        fontFeatures: UstadTheme.tabular,
                                       ),
                                     ),
-                                    Chip(label: Text('${bid.etaMinutes} min ETA')),
+                                    Chip(label: Text('${bid.etaMinutes} min')),
                                   ],
                                 ),
                                 if (bid.note != null &&
@@ -496,7 +599,6 @@ class LiveBiddingScreen extends StatelessWidget {
                                     Expanded(
                                       child: OutlinedButton.icon(
                                         onPressed: () => _openChat(
-                                          context,
                                           technicianId: bid.workerId,
                                           technicianName: 'Verified Ustad',
                                         ),
@@ -504,15 +606,14 @@ class LiveBiddingScreen extends StatelessWidget {
                                           Icons.chat_bubble_outline_rounded,
                                           size: 16,
                                         ),
-                                        label: const Text('Chat / Voice'),
+                                        label: const Text('Chat'),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: FilledButton(
                                         style: FilledButton.styleFrom(
-                                          backgroundColor:
-                                              UstadTheme.emeraldDark,
+                                          backgroundColor: UstadTheme.brandTeal,
                                         ),
                                         onPressed: () async {
                                           try {
@@ -547,12 +648,7 @@ class LiveBiddingScreen extends StatelessWidget {
                                             );
                                           }
                                         },
-                                        child: const Text(
-                                          'Accept Bid',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
+                                        child: const Text('Accept quote'),
                                       ),
                                     ),
                                   ],
@@ -562,13 +658,23 @@ class LiveBiddingScreen extends StatelessWidget {
                           ),
                         ),
                       ],
+
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Pay only after the job is done. Any extra work needs your approval in the app first.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: UstadTheme.slateMuted,
+                        ),
+                      ),
                     ],
                   );
                 },
               );
             },
           ),
-        ],
+        ),
       ),
     );
   }

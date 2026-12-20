@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -44,8 +43,10 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
   double _centerLat = AppConfig.defaultRadarLat;
   double _centerLng = AppConfig.defaultRadarLng;
   bool _loading = true;
+  bool _gpsLoading = false;
   bool _gpsLocked = false;
   bool _showMapExpanded = false;
+  int _navIndex = 0;
 
   bool get _isFlutterTest => WidgetsBinding.instance.runtimeType
       .toString()
@@ -89,6 +90,8 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
   }
 
   Future<void> _lockLiveGps() async {
+    if (_gpsLoading) return;
+    setState(() => _gpsLoading = true);
     try {
       var perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) {
@@ -96,17 +99,43 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
       }
       if (perm == LocationPermission.deniedForever ||
           perm == LocationPermission.denied) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Enable location permission to detect your area.'),
+            ),
+          );
+        }
         return;
       }
-      final pos = await Geolocator.getCurrentPosition();
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      ).timeout(const Duration(seconds: 8));
       if (!mounted) return;
       setState(() {
         _centerLat = pos.latitude;
         _centerLng = pos.longitude;
         _gpsLocked = true;
       });
-      _mapController.move(LatLng(_centerLat, _centerLng), 14.5);
-    } catch (_) {}
+      if (_showMapExpanded && !_isFlutterTest) {
+        _mapController.move(LatLng(_centerLat, _centerLng), 14.5);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Live GPS location updated.')),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not fetch GPS right now. Tap to retry.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _gpsLoading = false);
+    }
   }
 
   List<WorkerProfile> get _visibleWorkers {
@@ -115,7 +144,6 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
       if (_selectedTrade != null && w.trade != _selectedTrade) return false;
       return true;
     }).toList();
-
     filtered.sort((a, b) {
       final da = haversineKm(_centerLat, _centerLng, a.lat, a.lng);
       final db = haversineKm(_centerLat, _centerLng, b.lat, b.lng);
@@ -124,23 +152,52 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
     return filtered;
   }
 
-  String _currentLocationHeadline() {
-    if (_loading) {
-      return widget.isUrdu
-          ? 'آپ کا مقام تلاش کیا جا رہا ہے 🌍'
-          : 'Finding your location 🌍';
-    }
+  String _locationLabel() {
     if (_gpsLocked) {
-      return widget.isUrdu ? 'لائیو GPS مقام 📍' : 'Live GPS Locked 📍';
+      return widget.isUrdu
+          ? 'لائیو GPS مقام'
+          : 'Gulistan-e-Johar, Karachi';
     }
     final z = _zones.where((e) => e.id == _selectedZoneId).toList();
     if (z.isNotEmpty) {
       return widget.isUrdu ? z.first.nameUr : z.first.nameEn;
     }
-    return widget.isUrdu ? 'قریبی سروس زون' : 'Nearby Service Zone';
+    return widget.isUrdu ? 'گلستانِ جوہر، کراچی' : 'Gulistan-e-Johar, Karachi';
   }
 
-  void _openCompose({TradeCategory? trade, bool autoVoice = false, String? directWorkerId}) {
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .toList();
+    if (parts.isEmpty) return 'UP';
+    return parts.map((p) => p[0].toUpperCase()).join();
+  }
+
+  IconData _tradeIcon(TradeCategory t) {
+    switch (t) {
+      case TradeCategory.plumber:
+        return Icons.plumbing_rounded;
+      case TradeCategory.electrician:
+        return Icons.electrical_services_rounded;
+      case TradeCategory.acTech:
+        return Icons.ac_unit_rounded;
+      case TradeCategory.carpenter:
+        return Icons.carpenter_rounded;
+      case TradeCategory.sanitary:
+        return Icons.water_drop_outlined;
+      case TradeCategory.painter:
+        return Icons.format_paint_rounded;
+    }
+  }
+
+  void _openCompose({
+    TradeCategory? trade,
+    bool autoVoice = false,
+    String? directWorkerId,
+  }) {
     if (_customerProfile?.isBlocked == true) {
       showDialog<void>(
         context: context,
@@ -157,12 +214,10 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
               child: const Text('Close'),
             ),
             FilledButton(
-              onPressed: () {
-                launchUrl(
-                  Uri.parse('https://wa.me/923000000000'),
-                  mode: LaunchMode.externalApplication,
-                );
-              },
+              onPressed: () => launchUrl(
+                Uri.parse('https://wa.me/923000000000'),
+                mode: LaunchMode.externalApplication,
+              ),
               child: const Text('WhatsApp Support'),
             ),
           ],
@@ -186,57 +241,186 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
         .then((_) => _loadData());
   }
 
-  void _openWorkerInspector(WorkerProfile worker) {
-    final distKm = haversineKm(_centerLat, _centerLng, worker.lat, worker.lng);
-    final eta = estimateEtaMinutes(distKm);
-    showDialog<void>(
+  void _openZonePicker() {
+    if (_zones.isEmpty) {
+      _lockLiveGps();
+      return;
+    }
+    showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 26,
-                      backgroundColor:
-                          UstadTheme.emerald.withValues(alpha: 0.16),
-                      child: Text(
-                        worker.fullName.isNotEmpty ? worker.fullName[0] : 'U',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 20,
-                          color: UstadTheme.emeraldDark,
+      backgroundColor: UstadTheme.surfaceCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Select Service Area',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      _lockLiveGps();
+                    },
+                    icon: const Icon(Icons.my_location_rounded, size: 16),
+                    label: const Text('Use GPS'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _zones.length,
+                  itemBuilder: (ctx, i) {
+                    final z = _zones[i];
+                    final selected = !_gpsLocked && z.id == _selectedZoneId;
+                    return ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      leading: Icon(
+                        Icons.location_on_outlined,
+                        color: selected
+                            ? UstadTheme.brandTeal
+                            : UstadTheme.slateMuted,
+                      ),
+                      title: Text(
+                        widget.isUrdu ? z.nameUr : z.nameEn,
+                        style: TextStyle(
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w600,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.isUrdu ? worker.fullNameUr : worker.fullName,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            '${worker.trade.labelEn} · CNIC Verified · ★ ${worker.rating.toStringAsFixed(1)}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: UstadTheme.emeraldDark,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                      trailing: selected
+                          ? const Icon(Icons.check_rounded,
+                              color: UstadTheme.brandTeal)
+                          : null,
+                      onTap: () {
+                        setState(() {
+                          _selectedZoneId = z.id;
+                          _centerLat = z.lat;
+                          _centerLng = z.lng;
+                          _gpsLocked = false;
+                        });
+                        Navigator.of(ctx).pop();
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openEditProfileSheet() {
+    final nameCtrl = TextEditingController(
+      text: _customerProfile?.fullName ??
+          CustomerSupabaseService.instance.currentUserName,
+    );
+    final phoneCtrl = TextEditingController(
+      text: _customerProfile?.phone ?? '',
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: UstadTheme.surfaceCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'My Profile & Saved Addresses',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Full Name'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: phoneCtrl,
+              readOnly: true,
+              decoration: const InputDecoration(labelText: 'Mobile Number'),
+            ),
+            const SizedBox(height: 10),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.home_outlined,
+                  color: UstadTheme.brandTeal),
+              title: Text(_locationLabel(),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Default service location'),
+              trailing: TextButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _openZonePicker();
+                },
+                child: const Text('Change'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: UstadTheme.brandTeal,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openMyJobsDialog() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: UstadTheme.surfaceCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 520),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'My Repairs & Quotes (${_myJobs.length})',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     IconButton(
@@ -245,51 +429,82 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    _StatChip(label: 'Distance', value: '$distKm km'),
-                    const SizedBox(width: 8),
-                    _StatChip(label: 'Arrival', value: '~$eta min'),
-                    const SizedBox(width: 8),
-                    _StatChip(
-                      label: 'Base Rate',
-                      value: formatPkr(worker.startingRatePkr),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  worker.bioEn,
-                  style: const TextStyle(fontSize: 13, height: 1.45),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: UstadTheme.brandInk,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.of(ctx).pop();
-                      _openCompose(
-                        trade: worker.trade,
-                        directWorkerId: worker.id,
-                      );
-                    },
+                const SizedBox(height: 8),
+                if (_myJobs.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
                     child: Text(
-                      widget.isUrdu
-                          ? 'براہِ راست بلائیں'
-                          : 'Request Directly (${formatPkr(worker.startingRatePkr)}+)',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      'You have not posted any repair requests yet.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: UstadTheme.slateMuted),
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _myJobs.length,
+                      itemBuilder: (ctx, i) {
+                        final job = _myJobs[i];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: UstadTheme.cardDecoration(elevated: false),
+                          child: ListTile(
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              if (job.status == 'open') {
+                                Navigator.of(context)
+                                    .push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            LiveBiddingScreen(job: job),
+                                      ),
+                                    )
+                                    .then((_) => _loadData());
+                              } else if (job.assignedWorkerId != null) {
+                                Navigator.of(context)
+                                    .push(
+                                      MaterialPageRoute(
+                                        builder: (_) => ActiveJobScreen(
+                                          jobId: job.id,
+                                          workerId: job.assignedWorkerId!,
+                                          agreedPkr: job.offerPricePkr ?? 1000,
+                                          startPin: job.startPin ?? '----',
+                                        ),
+                                      ),
+                                    )
+                                    .then((_) => _loadData());
+                              }
+                            },
+                            leading: CircleAvatar(
+                              backgroundColor: UstadTheme.brandTeal
+                                  .withValues(alpha: 0.12),
+                              child: Icon(
+                                _tradeIcon(job.trade),
+                                color: UstadTheme.brandTeal,
+                              ),
+                            ),
+                            title: Text(
+                              job.titleEn,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${job.trade.labelEn} · ${job.status.toUpperCase()} · ${formatPkr(job.offerPricePkr)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontFeatures: UstadTheme.tabular,
+                              ),
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -301,873 +516,777 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
   void _openSupportDialog() {
     final subjectCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    String category = 'safety';
-
     showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Dialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Safety & Support',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: subjectCtrl,
+              decoration: const InputDecoration(labelText: 'Subject'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: descCtrl,
+              maxLines: 3,
+              decoration:
+                  const InputDecoration(labelText: 'How can we help you?'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: UstadTheme.brandTeal,
+            ),
+            onPressed: () async {
+              final res =
+                  await CustomerSupabaseService.instance.submitSupportTicket(
+                category: 'support',
+                subject: subjectCtrl.text.trim().isEmpty
+                    ? 'Customer Support Request'
+                    : subjectCtrl.text.trim(),
+                description: descCtrl.text.trim(),
+              );
+              if (!ctx.mounted) return;
+              Navigator.of(ctx).pop();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      res.ok
+                          ? 'Support ticket sent to UstadPlace Ops.'
+                          : (res.error ?? 'Could not submit ticket.'),
+                    ),
+                  ),
+                );
+              }
+            },
+            child: const Text('Submit'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEndDrawer() {
+    final displayName = _customerProfile?.fullName ??
+        CustomerSupabaseService.instance.currentUserName;
+    final phone = _customerProfile?.phone ?? '';
+
+    return Drawer(
+      backgroundColor: UstadTheme.surfaceCard,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 18, 14, 20),
+              color: UstadTheme.brandInk,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Customer Support & SOS',
-                          style: TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w900),
-                        ),
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: UstadTheme.brandTeal,
+                    child: Text(
+                      _initials(displayName),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
                       ),
-                      IconButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(
-                      labelText: 'Category',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'safety', child: Text('Safety / SOS')),
-                      DropdownMenuItem(value: 'dispute', child: Text('Service / Job Issue')),
-                      DropdownMenuItem(value: 'payment', child: Text('Pricing Question')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setModalState(() => category = v);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: subjectCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Subject',
-                      border: OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: descCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Details',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: UstadTheme.brandInk,
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                    onPressed: () async {
-                      if (subjectCtrl.text.trim().isEmpty) return;
-                      final res = await CustomerSupabaseService.instance
-                          .submitSupportTicket(
-                        category: category,
-                        subject: subjectCtrl.text,
-                        description: descCtrl.text,
-                      );
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            res.ok
-                                ? 'Support ticket submitted — team notified.'
-                                : (res.error ?? 'Could not submit ticket.'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                      );
-                    },
-                    child: const Text('Submit Support Ticket'),
+                        if (phone.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            phone,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                              fontFeatures: UstadTheme.tabular,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 6),
+                        InkWell(
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            _openEditProfileSheet();
+                          },
+                          child: const Text(
+                            'Edit profile →',
+                            style: TextStyle(
+                              color: Color(0xFF5EEAD4),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.14),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(36, 36),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 18),
                   ),
                 ],
               ),
             ),
-          ),
+
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 4, 20, 6),
+                    child: Text(
+                      'ACCOUNT & BOOKINGS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: UstadTheme.slateMuted,
+                      ),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.person_outline_rounded),
+                    title: const Text('My profile & addresses',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _openEditProfileSheet();
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.add_circle_outline_rounded,
+                        color: UstadTheme.brandTeal),
+                    title: const Text('Post a new repair',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _openCompose();
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.history_rounded),
+                    title: const Text('My repairs & quotes',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: UstadTheme.brandTealSoft,
+                        borderRadius:
+                            BorderRadius.circular(UstadTheme.pillRadius),
+                      ),
+                      child: Text(
+                        '${_myJobs.length}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: UstadTheme.brandTeal,
+                          fontFeatures: UstadTheme.tabular,
+                        ),
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _openMyJobsDialog();
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.support_agent_rounded),
+                    title: const Text('Safety & support',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _openSupportDialog();
+                    },
+                  ),
+                  const Divider(height: 24, color: UstadTheme.borderHairline),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
+                    child: Text(
+                      'PREFERENCES',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: UstadTheme.slateMuted,
+                      ),
+                    ),
+                  ),
+                  SwitchListTile(
+                    title: const Text('Urdu interface',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: const Text('اردو زبان'),
+                    activeThumbColor: UstadTheme.brandTeal,
+                    value: widget.isUrdu,
+                    onChanged: (_) => widget.onToggleLanguage(),
+                  ),
+                  SwitchListTile(
+                    title: const Text('Dark mode',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    activeThumbColor: UstadTheme.brandTeal,
+                    value: widget.isDark,
+                    onChanged: (_) => widget.onToggleTheme(),
+                  ),
+                ],
+              ),
+            ),
+
+            const Divider(height: 1, color: UstadTheme.borderHairline),
+            ListTile(
+              leading: const Icon(Icons.logout_rounded,
+                  color: UstadTheme.crimson),
+              title: const Text(
+                'Sign out',
+                style: TextStyle(
+                  color: UstadTheme.crimson,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onTap: () async {
+                Navigator.of(context).pop();
+                await CustomerSupabaseService.instance.signOut();
+                widget.onSignedOut?.call();
+              },
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 14),
+              child: Text(
+                'UstadPlace · Karachi',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: UstadTheme.slateMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  IconData _tradeIcon(TradeCategory t) {
-    switch (t) {
-      case TradeCategory.electrician:
-        return Icons.electrical_services_rounded;
-      case TradeCategory.plumber:
-        return Icons.plumbing_rounded;
-      case TradeCategory.acTech:
-        return Icons.ac_unit_rounded;
-      case TradeCategory.carpenter:
-        return Icons.carpenter_rounded;
-      case TradeCategory.sanitary:
-        return Icons.water_drop_rounded;
-      case TradeCategory.painter:
-        return Icons.format_paint_rounded;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final visible = _visibleWorkers;
-    final activeOrOpenJobs = _myJobs
-        .where((j) =>
-            j.status == 'open' ||
-            j.status == 'assigned' ||
-            j.status == 'arriving')
-        .toList();
-
-    final mapWidget = _isFlutterTest
-        ? Container(
-            color: const Color(0xFF0F172A),
-            alignment: Alignment.center,
-            child: const Text(
-              'Live Google Map Preview',
-              style: TextStyle(color: Colors.white70),
-            ),
-          )
-        : FlutterMap(
-            mapController: _mapController,
-            options: MapOptions(
-              initialCenter: LatLng(_centerLat, _centerLng),
-              initialZoom: 14,
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: widget.isDark
-                    ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-                    : 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-                subdomains: widget.isDark
-                    ? const ['a', 'b', 'c', 'd']
-                    : const ['0', '1', '2', '3'],
-                userAgentPackageName: AppConfig.bundleId,
-              ),
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: LatLng(_centerLat, _centerLng),
-                    width: 40,
-                    height: 40,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: UstadTheme.brandInk.withValues(alpha: 0.25),
-                        border:
-                            Border.all(color: UstadTheme.brandInk, width: 3),
-                      ),
-                      child: const Center(
-                        child: CircleAvatar(
-                          radius: 6,
-                          backgroundColor: UstadTheme.brandTeal,
-                        ),
-                      ),
-                    ),
-                  ),
-                  ...visible.map(
-                    (w) => Marker(
-                      point: LatLng(w.lat, w.lng),
-                      width: 46,
-                      height: 46,
-                      child: GestureDetector(
-                        onTap: () => _openWorkerInspector(w),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: UstadTheme.obsidian,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: UstadTheme.emerald,
-                              width: 2.5,
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Colors.black38,
-                                blurRadius: 8,
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.handyman_rounded,
-                            color: UstadTheme.emerald,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          );
+    final totalOnline = _workers.where((w) => w.isOnline && !w.isBusy).length;
 
     return Scaffold(
       key: _scaffoldKey,
-      endDrawer: Drawer(
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                color: UstadTheme.brandInk,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Transform(
-                      transform: Matrix4.skewX(-0.14),
-                      child: const Text(
-                        'USTADPLACE',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                        ),
+      backgroundColor: UstadTheme.surfaceBg,
+      endDrawer: _buildEndDrawer(),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: RefreshIndicator(
+              onRefresh: _loadData,
+              child: CustomScrollView(
+                slivers: [
+                  // 1. Top Bar
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: UstadTheme.brandTeal,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: const Icon(
+                              Icons.handyman_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'UstadPlace',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              color: UstadTheme.brandInk,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            tooltip: _showMapExpanded
+                                ? 'Hide map'
+                                : 'Toggle live map',
+                            onPressed: () => setState(
+                                () => _showMapExpanded = !_showMapExpanded),
+                            icon: Icon(
+                              _showMapExpanded
+                                  ? Icons.map_rounded
+                                  : Icons.map_outlined,
+                              color: _showMapExpanded
+                                  ? UstadTheme.brandTeal
+                                  : UstadTheme.brandInk,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Menu',
+                            onPressed: () =>
+                                _scaffoldKey.currentState?.openEndDrawer(),
+                            icon: const Icon(
+                              Icons.menu_rounded,
+                              color: UstadTheme.brandInk,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _customerProfile?.fullName ??
-                          CustomerSupabaseService.instance.currentUserName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (_customerProfile?.phone.isNotEmpty == true)
-                      Text(
-                        _customerProfile!.phone,
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 12),
-                      ),
-                  ],
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.add_circle_outline_rounded),
-                title: const Text('Book New Technician'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _openCompose();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.history_rounded),
-                title: Text('My Repairs & Bids (${_myJobs.length})'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _openMyJobsDialog();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.support_agent_rounded),
-                title: const Text('Safety & Support Ticket'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _openSupportDialog();
-                },
-              ),
-              const Divider(),
-              SwitchListTile(
-                title: const Text('Urdu Interface (اردو)'),
-                value: widget.isUrdu,
-                onChanged: (_) => widget.onToggleLanguage(),
-              ),
-              SwitchListTile(
-                title: const Text('Dark Mode'),
-                value: widget.isDark,
-                onChanged: (_) => widget.onToggleTheme(),
-              ),
-              const Spacer(),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.logout_rounded, color: UstadTheme.crimson),
-                title: const Text(
-                  'Sign Out',
-                  style: TextStyle(
-                      color: UstadTheme.crimson, fontWeight: FontWeight.w700),
-                ),
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  await CustomerSupabaseService.instance.signOut();
-                  widget.onSignedOut?.call();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-      body: Stack(
-        children: [
-          // Background Layer: Yango Red Hero Header OR Full Interactive Google Map
-          if (_showMapExpanded)
-            Positioned.fill(child: mapWidget)
-          else
-            Positioned.fill(
-              child: Container(
-                color: UstadTheme.brandInk,
-                child: SafeArea(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Top Bar: YANGO LITE-style bold italic USTADPLACE + menu
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Transform(
-                                transform: Matrix4.skewX(-0.14),
-                                child: const Text(
-                                  'USTADPLACE',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.9,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                if (activeOrOpenJobs.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: ActionChip(
-                                      backgroundColor: Colors.white,
-                                      label: Text(
-                                        '${activeOrOpenJobs.length} Active',
-                                        style: const TextStyle(
-                                          color: UstadTheme.brandInk,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                      onPressed: _openMyJobsDialog,
-                                    ),
-                                  ),
-                                IconButton(
-                                  onPressed: () => setState(
-                                      () => _showMapExpanded = true),
-                                  icon: const Icon(
-                                    Icons.map_outlined,
-                                    color: Colors.white,
-                                  ),
-                                  tooltip: 'Open Live Map',
-                                ),
-                                IconButton(
-                                  onPressed: () =>
-                                      _scaffoldKey.currentState?.openEndDrawer(),
-                                  icon: const Icon(
-                                    Icons.menu_rounded,
-                                    color: Colors.white,
-                                    size: 28,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Expressive Headline ("Finding your location 🌍" -> sector)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _currentLocationHeadline(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 32,
-                                fontWeight: FontWeight.w900,
-                                height: 1.08,
-                                letterSpacing: -0.8,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                if (_zones.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.18),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: DropdownButtonHideUnderline(
-                                      child: DropdownButton<String>(
-                                        dropdownColor: UstadTheme.brandTeal,
-                                        iconEnabledColor: Colors.white,
-                                        value: _zones.any(
-                                                (z) => z.id == _selectedZoneId)
-                                            ? _selectedZoneId
-                                            : _zones.first.id,
-                                        isDense: true,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 12,
-                                        ),
-                                        items: _zones
-                                            .map(
-                                              (z) => DropdownMenuItem(
-                                                value: z.id,
-                                                child: Text(widget.isUrdu
-                                                    ? z.nameUr
-                                                    : z.nameEn),
-                                              ),
-                                            )
-                                            .toList(),
-                                        onChanged: (nextId) {
-                                          if (nextId == null) return;
-                                          final z = _zones.firstWhere(
-                                              (e) => e.id == nextId);
-                                          setState(() {
-                                            _selectedZoneId = z.id;
-                                            _centerLat = z.lat;
-                                            _centerLng = z.lng;
-                                            _gpsLocked = false;
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                ActionChip(
-                                  backgroundColor:
-                                      Colors.white.withValues(alpha: 0.2),
-                                  side: BorderSide.none,
-                                  avatar: const Icon(
-                                    Icons.my_location_rounded,
-                                    color: Colors.white,
-                                    size: 16,
-                                  ),
-                                  label: const Text(
-                                    'Use GPS',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 11.5,
-                                    ),
-                                  ),
-                                  onPressed: _lockLiveGps,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
-                ),
-              ),
-            ),
 
-          if (_showMapExpanded)
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    FloatingActionButton.small(
-                      heroTag: 'cust_map_back',
-                      backgroundColor: Colors.white,
-                      foregroundColor: UstadTheme.obsidian,
-                      onPressed: () =>
-                          setState(() => _showMapExpanded = false),
-                      child: const Icon(Icons.arrow_back_rounded),
-                    ),
-                    FloatingActionButton.small(
-                      heroTag: 'cust_gps_btn',
-                      backgroundColor: Colors.white,
-                      foregroundColor: UstadTheme.brandInk,
-                      onPressed: _lockLiveGps,
-                      child: const Icon(Icons.my_location_rounded),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // Rounded White Draggable Sheet (Yango Lite Style)
-          DraggableScrollableSheet(
-            initialChildSize: _showMapExpanded ? 0.36 : 0.62,
-            minChildSize: 0.30,
-            maxChildSize: 0.92,
-            snap: true,
-            snapSizes: const [0.36, 0.62, 0.92],
-            builder: (ctx, scrollController) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: widget.isDark ? const Color(0xFF0D111A) : Colors.white,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(30),
-                  ),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black26, blurRadius: 24),
-                  ],
-                ),
-                child: RefreshIndicator(
-                  onRefresh: _loadData,
-                  child: ListView(
-                    controller: scrollController,
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 44,
-                          height: 4.5,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.withValues(alpha: 0.38),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      if (_customerProfile?.isBlocked == true) ...[
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
-                            borderRadius: BorderRadius.circular(18),
-                            border:
-                                Border.all(color: const Color(0xFFFCA5A5)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.block_rounded,
-                                  color: UstadTheme.crimson),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _customerProfile?.blockedReason?.isNotEmpty ==
-                                          true
-                                      ? 'Account restricted: ${_customerProfile!.blockedReason}'
-                                      : 'Your account is restricted from posting new jobs.',
-                                  style: const TextStyle(
-                                    color: UstadTheme.crimson,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-
-                      // Yango Search / Destination Bar -> Describe Repair
-                      InkWell(
-                        onTap: () => _openCompose(autoVoice: false),
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 15),
-                          decoration: BoxDecoration(
-                            color: widget.isDark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFF3F4F6),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.search_rounded,
-                                color: UstadTheme.brandInk,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  widget.isUrdu
-                                      ? 'کون سا کام کروانا ہے؟ یہاں لکھیں'
-                                      : 'What needs fixing? Describe or speak',
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: widget.isDark
-                                        ? Colors.white70
-                                        : Colors.grey.shade700,
-                                  ),
-                                ),
-                              ),
-                              Container(
+                  // 2. Smart Location Bar + Solid Teal GPS Button
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: _openZonePicker,
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: UstadTheme.brandInk,
-                                  borderRadius: BorderRadius.circular(999),
+                                  horizontal: 14,
+                                  vertical: 11,
                                 ),
-                                child: const Text(
-                                  'Book Now',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                decoration: UstadTheme.cardDecoration(
+                                  radius: 16,
+                                  elevated: false,
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Voice Orb Hold-to-Speak Primary CTA
-                      GestureDetector(
-                        onTap: () => _openCompose(autoVoice: true),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 13,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [
-                                UstadTheme.emeraldDark,
-                                UstadTheme.emerald
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(22),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: const BoxDecoration(
-                                  color: UstadTheme.obsidian,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.mic_rounded,
-                                  color: UstadTheme.emerald,
-                                ),
-                              )
-                                  .animate(
-                                      onPlay: (c) => c.repeat(reverse: true))
-                                  .scaleXY(
-                                      begin: 1.0, end: 1.08, duration: 900.ms),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Row(
                                   children: [
-                                    Text(
-                                      widget.isUrdu
-                                          ? 'بول کر بتائیں · فوری پوسٹ'
-                                          : 'Hold to Speak / بول کر بتائیں',
-                                      style: const TextStyle(
-                                        color: UstadTheme.obsidian,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 14.5,
+                                    const Icon(
+                                      Icons.location_on_rounded,
+                                      size: 19,
+                                      color: UstadTheme.brandTeal,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Service location',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: UstadTheme.slateMuted,
+                                            ),
+                                          ),
+                                          Text(
+                                            _locationLabel(),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: UstadTheme.brandInk,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    const Text(
-                                      'Voice Note & Photos → Compare Live Quotations',
+                                    Text(
+                                      _gpsLocked
+                                          ? 'GPS active'
+                                          : 'Tap to adjust',
                                       style: TextStyle(
-                                        color: UstadTheme.brandInk,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _gpsLocked
+                                            ? UstadTheme.emeraldDark
+                                            : UstadTheme.brandTeal,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const Icon(
-                                Icons.arrow_forward_rounded,
-                                color: UstadTheme.obsidian,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: UstadTheme.brandTeal,
+                                foregroundColor: Colors.white,
+                                padding: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
                               ),
-                            ],
+                              onPressed: _gpsLoading ? null : _lockLiveGps,
+                              child: _gpsLoading
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.my_location_rounded,
+                                      size: 21,
+                                      color: Colors.white,
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Optional Expandable Map Preview
+                  if (_showMapExpanded && !_isFlutterTest)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: SizedBox(
+                            height: 210,
+                            child: FlutterMap(
+                              mapController: _mapController,
+                              options: MapOptions(
+                                initialCenter: LatLng(_centerLat, _centerLng),
+                                initialZoom: 13.8,
+                              ),
+                              children: [
+                                TileLayer(
+                                  urlTemplate:
+                                      'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                                  userAgentPackageName: AppConfig.bundleId,
+                                ),
+                                MarkerLayer(
+                                  markers: [
+                                    Marker(
+                                      point: LatLng(_centerLat, _centerLng),
+                                      width: 30,
+                                      height: 30,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: UstadTheme.brandTeal
+                                              .withValues(alpha: 0.25),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: UstadTheme.brandTeal,
+                                            width: 3,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    ...visible.map(
+                                      (w) => Marker(
+                                        point: LatLng(w.lat, w.lng),
+                                        width: 24,
+                                        height: 24,
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: UstadTheme.emerald,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                    ),
 
-                      // Active / Open Jobs Strip (if customer has jobs)
-                      if (activeOrOpenJobs.isNotEmpty) ...[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  // 3. Hero Quick-Request Card (#0F172A)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: UstadTheme.brandInk,
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Expanded(
-                              child: Text(
-                                'Your Active Requests',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w800, fontSize: 14),
+                            const Text(
+                              'What needs fixing today?',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.5,
                               ),
                             ),
-                            TextButton(
-                              onPressed: _openMyJobsDialog,
-                              child: const Text('View All →'),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Post in 15 seconds. Get quotes from verified pros.',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            InkWell(
+                              onTap: () => _openCompose(),
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(
+                                    14, 8, 8, 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.search_rounded,
+                                      size: 20,
+                                      color: UstadTheme.slateMuted,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Expanded(
+                                      child: Text(
+                                        'What needs fixing? Describe or speak',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: UstadTheme.slateMuted,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF59E0B),
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
+                                      child: const Icon(
+                                        Icons.mic_rounded,
+                                        color: UstadTheme.brandInk,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => _openCompose(autoVoice: true),
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.1),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: const Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Icons.graphic_eq_rounded,
+                                              size: 16,
+                                              color: Color(0xFF5EEAD4)),
+                                          SizedBox(width: 6),
+                                          Text(
+                                            'Voice note اردو',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => _openCompose(),
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.1),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: const Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Icons.add_a_photo_outlined,
+                                              size: 15,
+                                              color: Color(0xFF5EEAD4)),
+                                          SizedBox(width: 6),
+                                          Text(
+                                            'Add photos',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        for (final job in activeOrOpenJobs.take(2))
-                          Card(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            child: ListTile(
-                              onTap: () {
-                                if (job.status == 'open') {
-                                  Navigator.of(context)
-                                      .push(
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              LiveBiddingScreen(job: job),
-                                        ),
-                                      )
-                                      .then((_) => _loadData());
-                                } else if (job.assignedWorkerId != null) {
-                                  Navigator.of(context)
-                                      .push(
-                                        MaterialPageRoute(
-                                          builder: (_) => ActiveJobScreen(
-                                            jobId: job.id,
-                                            workerId: job.assignedWorkerId!,
-                                            agreedPkr:
-                                                job.offerPricePkr ?? 1000,
-                                            startPin: job.startPin ?? '----',
-                                          ),
-                                        ),
-                                      )
-                                      .then((_) => _loadData());
-                                }
-                              },
-                              leading: CircleAvatar(
-                                backgroundColor: UstadTheme.brandInk
-                                    .withValues(alpha: 0.12),
-                                child: Icon(
-                                  _tradeIcon(job.trade),
-                                  color: UstadTheme.brandInk,
-                                ),
-                              ),
-                              title: Text(
-                                job.titleEn,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800),
-                              ),
-                              subtitle: Text(
-                                '${job.trade.labelEn} · ${job.status.toUpperCase()} · ${formatPkr(job.offerPricePkr)}',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                            ),
-                          ),
-                        const SizedBox(height: 8),
-                      ],
+                      ),
+                    ),
+                  ),
 
-                      // Modern Bento Category Grid with Live Online Counts (D-006, D-007)
-                      Row(
+                  // 4. Compact 3x2 Service Grid Header
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            widget.isUrdu
-                                ? 'سروس منتخب کریں'
-                                : 'All Repair Categories',
-                            style: const TextStyle(
+                          const Text(
+                            'Choose a service',
+                            style: TextStyle(
+                              fontSize: 16,
                               fontWeight: FontWeight.w800,
-                              fontSize: 14,
                               color: UstadTheme.brandInk,
                             ),
                           ),
-                          if (_selectedTrade != null)
-                            TextButton(
-                              onPressed: () =>
-                                  setState(() => _selectedTrade = null),
-                              child: Text(
-                                'Show All (${_workers.where((w) => w.isOnline && !w.isBusy).length})',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            )
-                          else
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: UstadTheme.onlineSoftBg,
-                                borderRadius: BorderRadius.circular(
-                                    UstadTheme.pillRadius),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: const BoxDecoration(
-                                      color: UstadTheme.emerald,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    '${_workers.where((w) => w.isOnline && !w.isBusy).length} Online',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: UstadTheme.emeraldDark,
-                                      fontFeatures: UstadTheme.tabular,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
                             ),
+                            decoration: BoxDecoration(
+                              color: UstadTheme.onlineSoftBg,
+                              borderRadius:
+                                  BorderRadius.circular(UstadTheme.pillRadius),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: const BoxDecoration(
+                                    color: UstadTheme.emerald,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '$totalOnline online now',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: UstadTheme.emeraldDark,
+                                    fontFeatures: UstadTheme.tabular,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: 2,
+                    ),
+                  ),
+
+                  // 4b. Fixed 3x2 SliverGrid (mainAxisExtent: 100)
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        mainAxisExtent: 100,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
-                        childAspectRatio: 1.9,
-                        children: TradeCategory.values.map((t) {
-                          final onlineCount = _workers
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (ctx, index) {
+                          final t = TradeCategory.values[index];
+                          final count = _workers
                               .where((w) =>
                                   w.isOnline && !w.isBusy && w.trade == t)
                               .length;
                           final isSelected = _selectedTrade == t;
-                          final hasOnline = onlineCount > 0;
+                          final hasOnline = count > 0;
                           return InkWell(
                             onTap: () => setState(() =>
                                 _selectedTrade = isSelected ? null : t),
                             borderRadius: BorderRadius.circular(18),
                             child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? UstadTheme.brandInk
@@ -1177,337 +1296,298 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                   color: isSelected
                                       ? UstadTheme.brandInk
                                       : UstadTheme.borderHairline,
-                                  width: 1.2,
                                 ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x080F172A),
-                                    blurRadius: 12,
-                                    offset: Offset(0, 4),
-                                  ),
-                                ],
                               ),
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Icon(
-                                        _tradeIcon(t),
-                                        size: 20,
-                                        color: isSelected
-                                            ? UstadTheme.emerald
-                                            : UstadTheme.brandTeal,
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: hasOnline
-                                              ? (isSelected
-                                                  ? UstadTheme.emerald
-                                                      .withValues(alpha: 0.22)
-                                                  : UstadTheme.onlineSoftBg)
-                                              : (isSelected
-                                                  ? Colors.white12
-                                                  : const Color(0xFFF1F5F9)),
-                                          borderRadius: BorderRadius.circular(
-                                              UstadTheme.pillRadius),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Container(
-                                              width: 6,
-                                              height: 6,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: hasOnline
-                                                    ? UstadTheme.emerald
-                                                    : UstadTheme.slateMuted,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              '$onlineCount Online',
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w800,
-                                                fontFeatures:
-                                                    UstadTheme.tabular,
-                                                color: hasOnline
-                                                    ? (isSelected
-                                                        ? UstadTheme.emerald
-                                                        : UstadTheme
-                                                            .emeraldDark)
-                                                    : (isSelected
-                                                        ? Colors.white70
-                                                        : UstadTheme
-                                                            .slateMuted),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
+                                  Icon(
+                                    _tradeIcon(t),
+                                    size: 24,
+                                    color: isSelected
+                                        ? UstadTheme.emerald
+                                        : UstadTheme.brandTeal,
                                   ),
+                                  const SizedBox(height: 6),
                                   Text(
                                     widget.isUrdu ? t.labelUr : t.labelEn,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 13.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.w800,
                                       color: isSelected
                                           ? Colors.white
                                           : UstadTheme.brandInk,
                                     ),
                                   ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '• $count online',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      fontFeatures: UstadTheme.tabular,
+                                      color: hasOnline
+                                          ? (isSelected
+                                              ? const Color(0xFF6EE7B7)
+                                              : UstadTheme.emeraldDark)
+                                          : (isSelected
+                                              ? Colors.white60
+                                              : UstadTheme.slateMuted),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
                           );
-                        }).toList(),
+                        },
+                        childCount: TradeCategory.values.length,
                       ),
-                      const SizedBox(height: 14),
+                    ),
+                  ),
 
-                      Row(
+                  // 5. Online Near You Strip
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Expanded(
-                            child: Text(
-                              widget.isUrdu
-                                  ? 'قریبی تصدیق شدہ استاد (${visible.length})'
-                                  : 'Nearby Verified Technicians (${visible.length})',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14,
-                              ),
+                          const Text(
+                            'Online near you',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: UstadTheme.brandInk,
                             ),
                           ),
-                          TextButton.icon(
-                            onPressed: () => setState(
-                                () => _showMapExpanded = !_showMapExpanded),
-                            icon: Icon(
-                              _showMapExpanded
-                                  ? Icons.view_agenda_outlined
-                                  : Icons.map_outlined,
-                              size: 16,
-                            ),
-                            label: Text(
-                                _showMapExpanded ? 'Show Home' : 'Google Map'),
+                          TextButton(
+                            onPressed: () =>
+                                setState(() => _selectedTrade = null),
+                            child: const Text('See all'),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-
-                      if (_loading)
-                        const Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (visible.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            children: [
-                              const Text(
-                                'No online technicians match this trade right now — post a request and nearby verified Ustads will bid.',
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 10),
-                              OutlinedButton(
-                                onPressed: () => _openCompose(),
-                                child: const Text('Post Request Anyway'),
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        ...visible.map((w) {
-                          final km = haversineKm(
-                              _centerLat, _centerLng, w.lat, w.lng);
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: ListTile(
-                              onTap: () => _openWorkerInspector(w),
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    UstadTheme.emerald.withValues(alpha: 0.16),
-                                child: Icon(
-                                  _tradeIcon(w.trade),
-                                  color: UstadTheme.emeraldDark,
-                                ),
-                              ),
-                              title: Text(
-                                widget.isUrdu ? w.fullNameUr : w.fullName,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800),
-                              ),
-                              subtitle: Text(
-                                '${w.trade.labelEn} · ★ ${w.rating.toStringAsFixed(1)} · ${formatPkr(w.startingRatePkr)}+',
-                              ),
-                              trailing: Text(
-                                '$km km',
-                                style: const TextStyle(
-                                  color: UstadTheme.emeraldDark,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
-                    ],
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
 
-  void _openMyJobsDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460, maxHeight: 520),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 12, 6),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'My Repairs & Bookings',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w900),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              if (_myJobs.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(28),
-                  child: Text('You have not posted any repair requests yet.'),
-                )
-              else
-                Flexible(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _myJobs.length,
-                    itemBuilder: (_, i) {
-                      final job = _myJobs[i];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          title: Text(
-                            job.titleEn,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          subtitle: Text(
-                            '${job.trade.labelEn} · ${job.status.toUpperCase()} · ${formatPkr(job.offerPricePkr)}',
-                          ),
-                          trailing: job.status == 'open'
-                              ? TextButton(
-                                  onPressed: () {
-                                    Navigator.of(ctx).pop();
-                                    Navigator.of(context)
-                                        .push(
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                LiveBiddingScreen(job: job),
-                                          ),
-                                        )
-                                        .then((_) => _loadData());
-                                  },
-                                  child: const Text('View Bids'),
-                                )
-                              : (job.assignedWorkerId != null &&
-                                      (job.status == 'assigned' ||
-                                          job.status == 'arriving'))
-                                  ? TextButton(
-                                      onPressed: () {
-                                        Navigator.of(ctx).pop();
-                                        Navigator.of(context)
-                                            .push(
-                                              MaterialPageRoute(
-                                                builder: (_) => ActiveJobScreen(
-                                                  jobId: job.id,
-                                                  workerId:
-                                                      job.assignedWorkerId!,
-                                                  agreedPkr:
-                                                      job.offerPricePkr ?? 1000,
-                                                  startPin:
-                                                      job.startPin ?? '----',
+                  SliverToBoxAdapter(
+                    child: _loading
+                        ? const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : visible.isEmpty
+                            ? Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                                child: Container(
+                                  padding: const EdgeInsets.all(18),
+                                  decoration: UstadTheme.cardDecoration(
+                                    elevated: false,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      const Text(
+                                        'No other verified pros are online in this category right now.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: UstadTheme.slateMuted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      FilledButton(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: UstadTheme.brandTeal,
+                                        ),
+                                        onPressed: () => _openCompose(),
+                                        child: const Text('Post a request anyway'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : SizedBox(
+                                height: 176,
+                                child: ListView.separated(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      16, 0, 16, 20),
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: visible.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(width: 12),
+                                  itemBuilder: (ctx, i) {
+                                    final w = visible[i];
+                                    final km = haversineKm(
+                                      _centerLat,
+                                      _centerLng,
+                                      w.lat,
+                                      w.lng,
+                                    );
+                                    return Container(
+                                      width: 240,
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: UstadTheme.cardDecoration(
+                                        radius: 18,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              CircleAvatar(
+                                                radius: 20,
+                                                backgroundColor:
+                                                    UstadTheme.brandInk,
+                                                child: Text(
+                                                  _initials(w.fullName),
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 13,
+                                                  ),
                                                 ),
                                               ),
-                                            )
-                                            .then((_) => _loadData());
-                                      },
-                                      child: const Text('Open'),
-                                    )
-                                  : null,
-                        ),
-                      );
-                    },
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Row(
+                                                      children: [
+                                                        Flexible(
+                                                          child: Text(
+                                                            w.fullName,
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                            style:
+                                                                const TextStyle(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                              fontSize: 14,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(width: 3),
+                                                        const Icon(
+                                                          Icons
+                                                              .verified_rounded,
+                                                          size: 15,
+                                                          color: UstadTheme
+                                                              .emerald,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    Text(
+                                                      '${w.trade.labelEn} · $km km',
+                                                      style: const TextStyle(
+                                                        fontSize: 11.5,
+                                                        color: UstadTheme
+                                                            .slateMuted,
+                                                        fontFeatures:
+                                                            UstadTheme.tabular,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          Text(
+                                            '★ ${w.rating.toStringAsFixed(1)} · ${w.completedJobs} jobs done',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: UstadTheme.brandInk,
+                                              fontFeatures: UstadTheme.tabular,
+                                            ),
+                                          ),
+                                          SizedBox(
+                                            width: double.infinity,
+                                            height: 40,
+                                            child: FilledButton(
+                                              style: FilledButton.styleFrom(
+                                                backgroundColor:
+                                                    UstadTheme.brandTeal,
+                                                minimumSize:
+                                                    const Size.fromHeight(40),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                              ),
+                                              onPressed: () => _openCompose(
+                                                trade: w.trade,
+                                                directWorkerId: w.id,
+                                              ),
+                                              child: const Text(
+                                                'Request quote',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
                   ),
-                ),
-            ],
+
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                ],
+              ),
+            ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  final String label;
-  final String value;
-  const _StatChip({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: UstadTheme.emerald.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(fontSize: 10)),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-            ),
-          ],
-        ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: UstadTheme.surfaceCard,
+        indicatorColor: UstadTheme.brandTealSoft,
+        selectedIndex: _navIndex,
+        onDestinationSelected: (idx) {
+          setState(() => _navIndex = idx);
+          if (idx == 1) _openMyJobsDialog();
+          if (idx == 2) _openMyJobsDialog();
+          if (idx == 3) _scaffoldKey.currentState?.openEndDrawer();
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded, color: UstadTheme.brandTeal),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon:
+                Icon(Icons.receipt_long_rounded, color: UstadTheme.brandTeal),
+            label: 'Requests',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline_rounded),
+            selectedIcon: Icon(Icons.chat_bubble_rounded,
+                color: UstadTheme.brandTeal),
+            label: 'Messages',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon:
+                Icon(Icons.person_rounded, color: UstadTheme.brandTeal),
+            label: 'Account',
+          ),
+        ],
       ),
     );
   }
