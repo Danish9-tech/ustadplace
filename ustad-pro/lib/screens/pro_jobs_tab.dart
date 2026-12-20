@@ -501,15 +501,20 @@ class _ProJobsTabState extends State<ProJobsTab> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  '$km km · ${job.neighborhoodId}',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: ProTheme.brandTeal,
-                                    fontFeatures: ProTheme.tabular,
+                                Flexible(
+                                  child: Text(
+                                    '$km km · ${zoneLabel(job.neighborhoodId, widget.isUrdu)}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: ProTheme.brandTeal,
+                                      fontFeatures: ProTheme.tabular,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   job.offerPricePkr != null
                                       ? 'PKR ${job.offerPricePkr}'

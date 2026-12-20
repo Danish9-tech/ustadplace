@@ -167,6 +167,37 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                     children: [
+                      if (job.zeroOnlineFlagged) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(0xFFFCD34D),
+                            ),
+                          ),
+                          child: const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.info_outline_rounded,
+                                  size: 18, color: Color(0xFF92400E)),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'No technicians are online in this category right now. UstadPlace Admin has been alerted to arrange a verified technician for you.',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF78350F),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       // Dark #0F172A Job Summary Banner with Amber count pill
                       Container(
                         padding: const EdgeInsets.all(18),

@@ -775,7 +775,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               },
                               decoration: InputDecoration(
                                 labelText: 'Mobile Number (optional)',
-                                hintText: '0300-1234567',
+                                hintText: 'e.g. 0300-1234567',
+                                hintStyle: const TextStyle(
+                                  color: UstadTheme.slateMuted,
+                                ),
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 errorText: _phoneError,

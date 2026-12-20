@@ -227,16 +227,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
 
       if (!mounted) return;
       if (created != null) {
-        if (zeroOnline) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              duration: Duration(seconds: 5),
-              content: Text(
-                'No technicians are online in this category right now. UstadPlace Admin has been alerted to arrange a verified technician for you.',
-              ),
-            ),
-          );
-        }
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) => LiveBiddingScreen(job: created),
@@ -636,7 +626,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            widget.zoneId,
+                            formatZoneLabel(widget.zoneId),
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                         ),

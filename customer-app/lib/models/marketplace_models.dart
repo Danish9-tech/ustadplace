@@ -1,5 +1,22 @@
 import 'dart:math' as math;
 
+/// Converts internal zone slugs (e.g. "johar-7") to readable labels.
+String formatZoneLabel(String zoneId) {
+  final cleaned = zoneId.trim();
+  if (cleaned.isEmpty) return 'Gulistan-e-Johar';
+  final joharMatch =
+      RegExp(r'^johar[-_ ]?(\d+)$', caseSensitive: false).firstMatch(cleaned);
+  if (joharMatch != null) {
+    return 'Gulistan-e-Johar, Block ${joharMatch.group(1)}';
+  }
+  return cleaned
+      .replaceAll(RegExp(r'[-_]+'), ' ')
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .map((w) => w[0].toUpperCase() + w.substring(1))
+      .join(' ');
+}
+
 enum TradeCategory {
   plumber,
   sanitary,

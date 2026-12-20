@@ -75,7 +75,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('UstadPlace'), findsOneWidget);
     expect(find.text('What needs fixing today?'), findsOneWidget);
-    expect(find.text('What needs fixing? Describe or speak'), findsOneWidget);
+    expect(find.text('What needs fixing?'), findsOneWidget);
     expect(find.text('Choose a service'), findsOneWidget);
     expect(find.text('Online near you'), findsOneWidget);
   });

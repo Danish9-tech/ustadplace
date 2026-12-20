@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'screens/customer_auth_screen.dart';
 import 'screens/radar_home_screen.dart';
 import 'services/push_service.dart';
@@ -32,23 +33,27 @@ class _UstadPlaceCustomerAppState extends State<UstadPlaceCustomerApp> {
       theme: UstadTheme.daylight(),
       darkTheme: UstadTheme.darkObsidian(),
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
-      home: Directionality(
-        textDirection: _isUrdu ? TextDirection.rtl : TextDirection.ltr,
-        child: CustomerYangoIntroGate(
-          child: svc.hasActiveSession
-              ? RadarHomeScreen(
-                  isUrdu: _isUrdu,
-                  isDark: _isDark,
-                  onToggleLanguage: () => setState(() => _isUrdu = !_isUrdu),
-                  onToggleTheme: () => setState(() => _isDark = !_isDark),
-                  onSignedOut: () => setState(() {}),
-                )
-              : CustomerAuthScreen(
-                  onAuthenticated: () async {
-                    await CustomerPushService.instance.initializeAndRegister();
-                    if (mounted) setState(() {});
-                  },
-                ),
+      home: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: _isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Directionality(
+          textDirection: _isUrdu ? TextDirection.rtl : TextDirection.ltr,
+          child: CustomerYangoIntroGate(
+            child: svc.hasActiveSession
+                ? RadarHomeScreen(
+                    isUrdu: _isUrdu,
+                    isDark: _isDark,
+                    onToggleLanguage: () => setState(() => _isUrdu = !_isUrdu),
+                    onToggleTheme: () => setState(() => _isDark = !_isDark),
+                    onSignedOut: () => setState(() {}),
+                  )
+                : CustomerAuthScreen(
+                    onAuthenticated: () async {
+                      await CustomerPushService.instance
+                          .initializeAndRegister();
+                      if (mounted) setState(() {});
+                    },
+                  ),
+          ),
         ),
       ),
     );

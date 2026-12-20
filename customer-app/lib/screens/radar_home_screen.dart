@@ -582,9 +582,17 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
     final displayName = _customerProfile?.fullName ??
         CustomerSupabaseService.instance.currentUserName;
     final phone = _customerProfile?.phone ?? '';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final drawerBg = isDark ? UstadTheme.brandInk : UstadTheme.surfaceCard;
+    final headerBg = isDark ? const Color(0xFF020617) : UstadTheme.brandInk;
+    final primaryText = isDark ? Colors.white : UstadTheme.brandInk;
+    final secondaryText =
+        isDark ? const Color(0xFFCBD5E1) : UstadTheme.slateMuted;
+    final dividerColor =
+        isDark ? const Color(0xFF334155) : UstadTheme.borderHairline;
 
     return Drawer(
-      backgroundColor: UstadTheme.surfaceCard,
+      backgroundColor: drawerBg,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -592,7 +600,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
             // Header
             Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 14, 20),
-              color: UstadTheme.brandInk,
+              color: headerBg,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -636,16 +644,24 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                         ],
                         const SizedBox(height: 6),
                         InkWell(
+                          borderRadius: BorderRadius.circular(8),
                           onTap: () {
                             Navigator.of(context).pop();
                             _openEditProfileSheet();
                           },
-                          child: const Text(
-                            'Edit profile →',
-                            style: TextStyle(
-                              color: Color(0xFF5EEAD4),
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minHeight: 48,
+                              minWidth: 48,
+                            ),
+                            alignment: Alignment.centerLeft,
+                            child: const Text(
+                              'Edit profile →',
+                              style: TextStyle(
+                                color: Color(0xFF5EEAD4),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
@@ -669,19 +685,21 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 4, 20, 6),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
                     child: Text(
                       'ACCOUNT & BOOKINGS',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
-                        color: UstadTheme.slateMuted,
+                        color: secondaryText,
                       ),
                     ),
                   ),
                   ListTile(
+                    iconColor: primaryText,
+                    textColor: primaryText,
                     leading: const Icon(Icons.person_outline_rounded),
                     title: const Text('My profile & addresses',
                         style: TextStyle(fontWeight: FontWeight.w600)),
@@ -691,6 +709,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                     },
                   ),
                   ListTile(
+                    textColor: primaryText,
                     leading: const Icon(Icons.add_circle_outline_rounded,
                         color: UstadTheme.brandTeal),
                     title: const Text('Post a new repair',
@@ -701,6 +720,8 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                     },
                   ),
                   ListTile(
+                    iconColor: primaryText,
+                    textColor: primaryText,
                     leading: const Icon(Icons.history_rounded),
                     title: const Text('My repairs & quotes',
                         style: TextStyle(fontWeight: FontWeight.w600)),
@@ -708,16 +729,20 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: UstadTheme.brandTealSoft,
+                        color: isDark
+                            ? UstadTheme.brandTeal.withValues(alpha: 0.25)
+                            : UstadTheme.brandTealSoft,
                         borderRadius:
                             BorderRadius.circular(UstadTheme.pillRadius),
                       ),
                       child: Text(
                         '${_myJobs.length}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
-                          color: UstadTheme.brandTeal,
+                          color: isDark
+                              ? const Color(0xFF5EEAD4)
+                              : UstadTheme.brandTeal,
                           fontFeatures: UstadTheme.tabular,
                         ),
                       ),
@@ -728,6 +753,8 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                     },
                   ),
                   ListTile(
+                    iconColor: primaryText,
+                    textColor: primaryText,
                     leading: const Icon(Icons.support_agent_rounded),
                     title: const Text('Safety & support',
                         style: TextStyle(fontWeight: FontWeight.w600)),
@@ -736,30 +763,33 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                       _openSupportDialog();
                     },
                   ),
-                  const Divider(height: 24, color: UstadTheme.borderHairline),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
+                  Divider(height: 24, color: dividerColor),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
                     child: Text(
                       'PREFERENCES',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
-                        color: UstadTheme.slateMuted,
+                        color: secondaryText,
                       ),
                     ),
                   ),
                   SwitchListTile(
-                    title: const Text('Urdu interface',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('اردو زبان'),
+                    title: Text('Urdu interface',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600, color: primaryText)),
+                    subtitle: Text('اردو زبان',
+                        style: TextStyle(color: secondaryText)),
                     activeThumbColor: UstadTheme.brandTeal,
                     value: widget.isUrdu,
                     onChanged: (_) => widget.onToggleLanguage(),
                   ),
                   SwitchListTile(
-                    title: const Text('Dark mode',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    title: Text('Dark mode',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600, color: primaryText)),
                     activeThumbColor: UstadTheme.brandTeal,
                     value: widget.isDark,
                     onChanged: (_) => widget.onToggleTheme(),
@@ -768,7 +798,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
               ),
             ),
 
-            const Divider(height: 1, color: UstadTheme.borderHairline),
+            Divider(height: 1, color: dividerColor),
             ListTile(
               leading: const Icon(Icons.logout_rounded,
                   color: UstadTheme.crimson),
@@ -785,13 +815,13 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                 widget.onSignedOut?.call();
               },
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 14),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               child: Text(
                 'UstadPlace · Karachi',
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: UstadTheme.slateMuted,
+                  color: secondaryText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -920,7 +950,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                           ),
                                           Text(
                                             _locationLabel(),
-                                            maxLines: 1,
+                                            maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
                                               fontSize: 13.5,
@@ -1099,7 +1129,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                     const SizedBox(width: 8),
                                     const Expanded(
                                       child: Text(
-                                        'What needs fixing? Describe or speak',
+                                        'What needs fixing?',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -1134,8 +1164,10 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                     onTap: () => _openCompose(autoVoice: true),
                                     borderRadius: BorderRadius.circular(999),
                                     child: Container(
+                                      constraints:
+                                          const BoxConstraints(minHeight: 48),
                                       padding: const EdgeInsets.symmetric(
-                                          vertical: 9),
+                                          horizontal: 10, vertical: 10),
                                       decoration: BoxDecoration(
                                         color: Colors.white
                                             .withValues(alpha: 0.1),
@@ -1173,8 +1205,10 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                     onTap: () => _openCompose(),
                                     borderRadius: BorderRadius.circular(999),
                                     child: Container(
+                                      constraints:
+                                          const BoxConstraints(minHeight: 48),
                                       padding: const EdgeInsets.symmetric(
-                                          vertical: 9),
+                                          horizontal: 10, vertical: 10),
                                       decoration: BoxDecoration(
                                         color: Colors.white
                                             .withValues(alpha: 0.1),
@@ -1273,14 +1307,14 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                     ),
                   ),
 
-                  // 4b. Fixed 3x2 SliverGrid (mainAxisExtent: 100)
+                  // 4b. Fixed 3x2 SliverGrid (mainAxisExtent: 112 for 1.3x font scale)
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     sliver: SliverGrid(
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 3,
-                        mainAxisExtent: 100,
+                        mainAxisExtent: 112,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
                       ),
@@ -1322,16 +1356,20 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                         : UstadTheme.brandTeal,
                                   ),
                                   const SizedBox(height: 6),
-                                  Text(
-                                    widget.isUrdu ? t.labelUr : t.labelEn,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: isSelected
-                                          ? Colors.white
-                                          : UstadTheme.brandInk,
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      widget.isUrdu ? t.labelUr : t.labelEn,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : UstadTheme.brandInk,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(height: 2),
