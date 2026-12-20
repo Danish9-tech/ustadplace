@@ -1,9 +1,32 @@
 import 'dart:async';
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/pro_config.dart';
+
+const String _dutyChannelId = 'ustadplace_pro_duty';
+const int _dutyNotificationId = 8801;
+
+Future<void> _ensureDutyNotificationChannel() async {
+  final plugin = FlutterLocalNotificationsPlugin();
+  const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+  await plugin.initialize(const InitializationSettings(android: androidInit));
+  const channel = AndroidNotificationChannel(
+    _dutyChannelId,
+    'Active Duty Tracking',
+    description: 'Live location sharing while you are online for repair jobs.',
+    importance: Importance.low,
+    playSound: false,
+    enableVibration: false,
+  );
+  await plugin
+      .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>()
+      ?.createNotificationChannel(channel);
+}
 
 @pragma('vm:entry-point')
 Future<void> onStartBackgroundGps(ServiceInstance service) async {
@@ -70,38 +93,58 @@ class BackgroundGpsController {
   static final BackgroundGpsController instance = BackgroundGpsController._();
 
   Future<void> configure() async {
-    final service = FlutterBackgroundService();
-    await service.configure(
-      androidConfiguration: AndroidConfiguration(
-        onStart: onStartBackgroundGps,
-        autoStart: false,
-        isForegroundMode: true,
-        notificationChannelId: 'ustadplace_pro_duty',
-        initialNotificationTitle: 'UstadPlace Pro · Active ON',
-        initialNotificationContent:
-            'Sharing live GPS to receive nearby repair alerts.',
-        foregroundServiceTypes: [AndroidForegroundType.location],
-      ),
-      iosConfiguration: IosConfiguration(
-        autoStart: false,
-        onForeground: onStartBackgroundGps,
-      ),
-    );
+    try {
+      await _ensureDutyNotificationChannel();
+      final service = FlutterBackgroundService();
+      await service.configure(
+        androidConfiguration: AndroidConfiguration(
+          onStart: onStartBackgroundGps,
+          autoStart: false,
+          autoStartOnBoot: false,
+          isForegroundMode: true,
+          notificationChannelId: _dutyChannelId,
+          foregroundServiceNotificationId: _dutyNotificationId,
+          initialNotificationTitle: 'UstadPlace Pro · Active ON',
+          initialNotificationContent:
+              'Sharing live GPS to receive nearby repair alerts.',
+          foregroundServiceTypes: [AndroidForegroundType.location],
+        ),
+        iosConfiguration: IosConfiguration(
+          autoStart: false,
+          onForeground: onStartBackgroundGps,
+        ),
+      );
+    } catch (e) {
+      debugPrint('BackgroundGpsController.configure skipped: $e');
+    }
   }
 
   Future<void> setDutyTracking(bool activeOnline) async {
-    final service = FlutterBackgroundService();
-    if (activeOnline) {
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
+    try {
+      final service = FlutterBackgroundService();
+      if (activeOnline) {
+        var perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.denied) {
+          perm = await Geolocator.requestPermission();
+        }
+        if (perm != LocationPermission.whileInUse &&
+            perm != LocationPermission.always) {
+          debugPrint('BackgroundGpsController: location permission not granted');
+          return;
+        }
+        await _ensureDutyNotificationChannel();
+        final running = await service.isRunning();
+        if (!running) {
+          await service.startService();
+        }
+      } else {
+        final running = await service.isRunning();
+        if (running) {
+          service.invoke('stopService');
+        }
       }
-      final running = await service.isRunning();
-      if (!running) {
-        await service.startService();
-      }
-    } else {
-      service.invoke('stopService');
+    } catch (e) {
+      debugPrint('BackgroundGpsController.setDutyTracking error: $e');
     }
   }
 }

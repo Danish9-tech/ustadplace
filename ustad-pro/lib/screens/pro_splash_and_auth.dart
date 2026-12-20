@@ -198,8 +198,10 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
         child: Column(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+              child: Scrollbar(
+                thumbVisibility: true,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -254,6 +256,7 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
                     ),
                   ],
                 ),
+              ),
               ),
             ),
             Container(
