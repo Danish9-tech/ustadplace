@@ -30,8 +30,8 @@ void main() {
     expect(find.text('CREATE TECHNICIAN ACCOUNT'), findsOneWidget);
     expect(find.text('New Technician (Sign Up)'), findsOneWidget);
     expect(find.text('Existing (Sign In)'), findsOneWidget);
-    expect(find.text('Phone (+92)'), findsOneWidget);
-    expect(find.text('Email & Password'), findsOneWidget);
+    expect(find.text('Phone'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
     expect(find.text('Explore Live Demo Sandbox'), findsNothing);
 
     await tester.tap(find.text('Existing (Sign In)'));

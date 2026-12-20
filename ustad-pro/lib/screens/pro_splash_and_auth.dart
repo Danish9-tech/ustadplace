@@ -142,22 +142,51 @@ class _ProPermissionsScreen extends StatefulWidget {
 
 class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
   bool _requesting = false;
+  String? _locationStatus;
+  String? _notifStatus;
 
-  Future<void> _grantPermissions() async {
-    setState(() => _requesting = true);
+  Future<void> _requestLocation() async {
     try {
       var perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) {
-        await Geolocator.requestPermission();
+        perm = await Geolocator.requestPermission();
       }
-    } catch (_) {}
+      if (!mounted) return;
+      final granted = perm == LocationPermission.whileInUse ||
+          perm == LocationPermission.always;
+      setState(() => _locationStatus = granted ? 'Allowed' : 'Denied');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _locationStatus = 'Unavailable');
+    }
+  }
+
+  Future<void> _requestNotifications() async {
     try {
-      await FirebaseMessaging.instance.requestPermission(
+      final settings = await FirebaseMessaging.instance.requestPermission(
         alert: true,
         sound: true,
         criticalAlert: true,
       );
-    } catch (_) {}
+      if (!mounted) return;
+      final granted =
+          settings.authorizationStatus == AuthorizationStatus.authorized ||
+              settings.authorizationStatus == AuthorizationStatus.provisional;
+      setState(() => _notifStatus = granted ? 'Allowed' : 'Denied');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _notifStatus = 'Unavailable');
+    }
+  }
+
+  Future<void> _grantPermissions() async {
+    setState(() => _requesting = true);
+    if (_locationStatus == null) {
+      await _requestLocation();
+    }
+    if (_notifStatus == null) {
+      await _requestNotifications();
+    }
     await widget.onContinue();
   }
 
@@ -166,77 +195,105 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
     return Scaffold(
       backgroundColor: ProTheme.cardSurface,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Access to features',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  color: ProTheme.brandInk,
-                  letterSpacing: -0.5,
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Access to features',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        color: ProTheme.brandInk,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      "Now we'll request access to features UstadPlace Pro needs so you can receive alerts and complete repair jobs.",
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: ProTheme.inkMuted,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _PermissionRow(
+                      icon: Icons.near_me_rounded,
+                      title: 'Location',
+                      subtitle:
+                          'For nearby customer jobs and navigation while Online',
+                      statusLabel: _locationStatus,
+                      onTap: _requesting ? null : _requestLocation,
+                    ),
+                    const Divider(height: 24, color: ProTheme.borderHairline),
+                    const _PermissionRow(
+                      icon: Icons.phone_android_rounded,
+                      title: 'Phone & Account',
+                      subtitle:
+                          'To link your verified technician account and call customers',
+                    ),
+                    const Divider(height: 24, color: ProTheme.borderHairline),
+                    _PermissionRow(
+                      icon: Icons.notifications_active_rounded,
+                      title: 'UstadPlace Pro notifications',
+                      subtitle:
+                          'Instant alerts when nearby repair requests arrive',
+                      statusLabel: _notifStatus,
+                      onTap: _requesting ? null : _requestNotifications,
+                    ),
+                    const Divider(height: 24, color: ProTheme.borderHairline),
+                    const _PermissionRow(
+                      icon: Icons.camera_alt_rounded,
+                      title: 'Camera & Photo Check',
+                      subtitle: 'For quick CNIC & selfie badge verification',
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 10),
-              const Text(
-                "Now we'll request access to features UstadPlace Pro needs so you can receive alerts and complete repair jobs.",
-                style: TextStyle(
-                  fontSize: 15,
-                  color: ProTheme.inkMuted,
-                  height: 1.4,
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+              decoration: const BoxDecoration(
+                color: ProTheme.cardSurface,
+                border: Border(
+                  top: BorderSide(color: ProTheme.borderHairline),
                 ),
               ),
-              const SizedBox(height: 28),
-              const _PermissionRow(
-                icon: Icons.near_me_rounded,
-                title: 'Location',
-                subtitle: 'For nearby customer jobs and navigation while Online',
-              ),
-              const Divider(height: 28, color: ProTheme.borderHairline),
-              const _PermissionRow(
-                icon: Icons.phone_android_rounded,
-                title: 'Phone & Account',
-                subtitle: 'To link your verified technician account and call customers',
-              ),
-              const Divider(height: 28, color: ProTheme.borderHairline),
-              const _PermissionRow(
-                icon: Icons.notifications_active_rounded,
-                title: 'UstadPlace Pro notifications',
-                subtitle: 'Instant alerts when nearby repair requests arrive',
-              ),
-              const Divider(height: 28, color: ProTheme.borderHairline),
-              const _PermissionRow(
-                icon: Icons.camera_alt_rounded,
-                title: 'Camera & Photo Check',
-                subtitle: 'For quick CNIC & selfie badge verification',
-              ),
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: ProTheme.brandInk,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: ProTheme.brandInk,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _requesting ? null : _grantPermissions,
+                    child: Text(
+                      _requesting ? 'Configuring...' : 'Continue',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  onPressed: _requesting ? null : _grantPermissions,
-                  child: Text(
-                    _requesting ? 'Configuring permissions...' : 'Continue',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -247,53 +304,97 @@ class _PermissionRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+  final String? statusLabel;
+  final VoidCallback? onTap;
 
   const _PermissionRow({
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.statusLabel,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: ProTheme.brandTeal.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
+    final rowContent = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: ProTheme.brandTeal.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: ProTheme.brandTeal, size: 22),
           ),
-          child: Icon(icon, color: ProTheme.brandTeal, size: 22),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: ProTheme.brandInk,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: ProTheme.brandInk,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: ProTheme.inkMuted,
-                  height: 1.35,
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: ProTheme.inkMuted,
+                    height: 1.35,
+                  ),
                 ),
-              ),
-            ],
+                if (statusLabel != null) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: statusLabel == 'Allowed'
+                          ? ProTheme.onlineSoftBg
+                          : ProTheme.mutedSurface,
+                      borderRadius: BorderRadius.circular(ProTheme.pillRadius),
+                    ),
+                    child: Text(
+                      statusLabel!,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: statusLabel == 'Allowed'
+                            ? ProTheme.emeraldDark
+                            : ProTheme.inkMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
+        ],
+      ),
+    );
+
+    if (onTap == null) return rowContent;
+    return Semantics(
+      button: true,
+      label: statusLabel != null ? '$title, $statusLabel' : 'Request $title',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: rowContent,
         ),
-      ],
+      ),
     );
   }
 }
@@ -314,7 +415,23 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
   int _resendSec = 0;
   Timer? _resendTimer;
   String? _error;
+  String? _nameError;
+  String? _phoneError;
+  String? _emailError;
+  String? _passwordError;
+  String? _otpError;
   String _selectedTrade = ProConfig.trades.first.id;
+
+  static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  void _clearErrors() {
+    _error = null;
+    _nameError = null;
+    _phoneError = null;
+    _emailError = null;
+    _passwordError = null;
+    _otpError = null;
+  }
 
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _phoneCtrl = TextEditingController();
@@ -351,13 +468,31 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
   }
 
   Future<void> _sendOtp() async {
+    final rawPhone = _phoneCtrl.text.trim();
+    final name = _nameCtrl.text.trim();
+    String? phoneErr;
+    String? nameErr;
+    if (rawPhone.isEmpty || ProSupabaseService.toE164Pakistan(rawPhone) == null) {
+      phoneErr = 'Enter a valid number (e.g. 0300-1234567).';
+    }
+    if (_isSignUp && name.isEmpty) {
+      nameErr = 'Enter your full name.';
+    }
+    if (phoneErr != null || nameErr != null) {
+      setState(() {
+        _error = null;
+        _phoneError = phoneErr;
+        _nameError = nameErr;
+      });
+      return;
+    }
     setState(() {
       _busy = true;
-      _error = null;
+      _clearErrors();
     });
     final res = await ProSupabaseService.instance.sendPhoneOtp(
-      _phoneCtrl.text,
-      name: _isSignUp ? _nameCtrl.text : null,
+      rawPhone,
+      name: _isSignUp ? name : null,
       trade: _isSignUp ? _selectedTrade : null,
     );
     if (!mounted) return;
@@ -371,13 +506,21 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
   }
 
   Future<void> _verifyOtp() async {
+    final token = _otpCtrl.text.trim();
+    if (token.length < 6) {
+      setState(() {
+        _error = null;
+        _otpError = 'Enter the 6-digit SMS code.';
+      });
+      return;
+    }
     setState(() {
       _busy = true;
-      _error = null;
+      _clearErrors();
     });
     final res = await ProSupabaseService.instance.verifyPhoneOtp(
       rawPhone: _phoneCtrl.text,
-      token: _otpCtrl.text,
+      token: token,
       name: _isSignUp ? _nameCtrl.text : null,
       trade: _isSignUp ? _selectedTrade : null,
     );
@@ -391,29 +534,55 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
   }
 
   Future<void> _submitEmail() async {
-    if (_emailCtrl.text.trim().isEmpty || _passCtrl.text.length < 6) {
-      setState(() => _error = 'Enter a valid email and password (min 6 characters).');
-      return;
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text;
+    final name = _nameCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
+    String? nameErr;
+    String? phoneErr;
+    String? emailErr;
+    String? passErr;
+    if (_isSignUp && name.isEmpty) {
+      nameErr = 'Enter your full name.';
     }
-    if (_isSignUp && _nameCtrl.text.trim().isEmpty) {
-      setState(() => _error = 'Enter your full name to create a technician account.');
+    if (_isSignUp &&
+        (phone.isEmpty || ProSupabaseService.toE164Pakistan(phone) == null)) {
+      phoneErr = 'Enter a valid number (03XX-XXXXXXX).';
+    }
+    if (email.isEmpty || !_emailRegex.hasMatch(email)) {
+      emailErr = 'Enter a valid email address.';
+    }
+    if (pass.length < 6) {
+      passErr = 'Password must be at least 6 characters.';
+    }
+    if (nameErr != null ||
+        phoneErr != null ||
+        emailErr != null ||
+        passErr != null) {
+      setState(() {
+        _error = null;
+        _nameError = nameErr;
+        _phoneError = phoneErr;
+        _emailError = emailErr;
+        _passwordError = passErr;
+      });
       return;
     }
     setState(() {
       _busy = true;
-      _error = null;
+      _clearErrors();
     });
     final res = _isSignUp
         ? await ProSupabaseService.instance.signUpWithEmailPassword(
-            email: _emailCtrl.text,
-            password: _passCtrl.text,
-            fullName: _nameCtrl.text,
-            phone: _phoneCtrl.text,
+            email: email,
+            password: pass,
+            fullName: name,
+            phone: phone,
             trade: _selectedTrade,
           )
         : await ProSupabaseService.instance.signInWithEmailPassword(
-            email: _emailCtrl.text,
-            password: _passCtrl.text,
+            email: email,
+            password: pass,
           );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -596,7 +765,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                           const SizedBox(height: 14),
                         ],
 
-                        // Full-width segmented toggle matching Customer App
+                        // Full-width segmented toggle (48dp min touch targets, balanced single line)
                         if (!_otpStep) ...[
                           Container(
                             padding: const EdgeInsets.all(4),
@@ -607,81 +776,113 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             child: Row(
                               children: [
                                 Expanded(
-                                  child: GestureDetector(
-                                    onTap: () => setState(() {
-                                      _useEmailMode = false;
-                                      _error = null;
-                                    }),
-                                    child: AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 160),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: !_useEmailMode
-                                            ? ProTheme.cardSurface
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(10),
-                                        boxShadow: !_useEmailMode
-                                            ? const [
-                                                BoxShadow(
-                                                  color: Color(0x140F172A),
-                                                  blurRadius: 6,
-                                                ),
-                                              ]
-                                            : null,
-                                      ),
-                                      child: Text(
-                                        'Phone (+92)',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 13,
+                                  child: Semantics(
+                                    button: true,
+                                    selected: !_useEmailMode,
+                                    label: 'Sign in with Phone',
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () => setState(() {
+                                        _useEmailMode = false;
+                                        _clearErrors();
+                                      }),
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 160),
+                                        constraints:
+                                            const BoxConstraints(minHeight: 48),
+                                        alignment: Alignment.center,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
                                           color: !_useEmailMode
-                                              ? ProTheme.brandInk
-                                              : ProTheme.inkMuted,
+                                              ? ProTheme.cardSurface
+                                              : Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          boxShadow: !_useEmailMode
+                                              ? const [
+                                                  BoxShadow(
+                                                    color: Color(0x140F172A),
+                                                    blurRadius: 6,
+                                                  ),
+                                                ]
+                                              : null,
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'Phone',
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13.5,
+                                              color: !_useEmailMode
+                                                  ? ProTheme.brandInk
+                                                  : ProTheme.inkMuted,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
                                 Expanded(
-                                  child: GestureDetector(
-                                    onTap: () => setState(() {
-                                      _useEmailMode = true;
-                                      _otpStep = false;
-                                      _error = null;
-                                    }),
-                                    child: AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 160),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _useEmailMode
-                                            ? ProTheme.cardSurface
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(10),
-                                        boxShadow: _useEmailMode
-                                            ? const [
-                                                BoxShadow(
-                                                  color: Color(0x140F172A),
-                                                  blurRadius: 6,
-                                                ),
-                                              ]
-                                            : null,
-                                      ),
-                                      child: Text(
-                                        'Email & Password',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 13,
+                                  child: Semantics(
+                                    button: true,
+                                    selected: _useEmailMode,
+                                    label: 'Sign in with Email',
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () => setState(() {
+                                        _useEmailMode = true;
+                                        _otpStep = false;
+                                        _clearErrors();
+                                      }),
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 160),
+                                        constraints:
+                                            const BoxConstraints(minHeight: 48),
+                                        alignment: Alignment.center,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
                                           color: _useEmailMode
-                                              ? ProTheme.brandInk
-                                              : ProTheme.inkMuted,
+                                              ? ProTheme.cardSurface
+                                              : Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          boxShadow: _useEmailMode
+                                              ? const [
+                                                  BoxShadow(
+                                                    color: Color(0x140F172A),
+                                                    blurRadius: 6,
+                                                  ),
+                                                ]
+                                              : null,
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'Email',
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13.5,
+                                              color: _useEmailMode
+                                                  ? ProTheme.brandInk
+                                                  : ProTheme.inkMuted,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -718,14 +919,16 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                         if (!_useEmailMode && !_otpStep) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
+                              horizontal: 10,
+                              vertical: 2,
                             ),
                             decoration: BoxDecoration(
                               color: ProTheme.canvas,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: ProTheme.borderHairline,
+                                color: _phoneError != null
+                                    ? ProTheme.crimson
+                                    : ProTheme.borderHairline,
                                 width: 1.2,
                               ),
                             ),
@@ -733,7 +936,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                                    horizontal: 8,
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
@@ -747,36 +950,76 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                     '🇵🇰 +92',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w800,
-                                      fontSize: 13.5,
+                                      fontSize: 13,
                                       fontFeatures: ProTheme.tabular,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 6),
                                 Expanded(
-                                  child: TextField(
-                                    controller: _phoneCtrl,
-                                    keyboardType: TextInputType.phone,
-                                    decoration: const InputDecoration(
-                                      hintText: '3XX XXXXXXX',
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      filled: false,
-                                      isDense: true,
+                                  child: Semantics(
+                                    label: 'Pakistani mobile number',
+                                    textField: true,
+                                    child: TextField(
+                                      controller: _phoneCtrl,
+                                      keyboardType: TextInputType.phone,
+                                      scrollPadding: const EdgeInsets.all(24),
+                                      onChanged: (_) {
+                                        if (_phoneError != null) {
+                                          setState(() => _phoneError = null);
+                                        }
+                                      },
+                                      decoration: const InputDecoration(
+                                        hintText: '300 1234567',
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        filled: false,
+                                        isDense: false,
+                                        contentPadding: EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 14,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                          if (_phoneError != null) ...[
+                            const SizedBox(height: 6),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 12),
+                              child: Text(
+                                _phoneError!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: ProTheme.crimson,
+                                ),
+                              ),
+                            ),
+                          ],
                           if (_isSignUp) ...[
                             const SizedBox(height: 12),
-                            TextField(
-                              controller: _nameCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Full Name *',
-                                hintText: 'e.g. Ansar Ahmed',
+                            Semantics(
+                              label: 'Full Name',
+                              textField: true,
+                              child: TextField(
+                                controller: _nameCtrl,
+                                onChanged: (_) {
+                                  if (_nameError != null) {
+                                    setState(() => _nameError = null);
+                                  }
+                                },
+                                decoration: InputDecoration(
+                                  labelText: 'Full Name *',
+                                  hintText: 'e.g. Ansar Ahmed',
+                                  floatingLabelBehavior:
+                                      FloatingLabelBehavior.always,
+                                  errorText: _nameError,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -784,6 +1027,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               initialValue: _selectedTrade,
                               decoration: const InputDecoration(
                                 labelText: 'Trade Category *',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
                               ),
                               items: ProConfig.trades
                                   .map(
@@ -801,23 +1046,24 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             ),
                           ],
                           const SizedBox(height: 18),
-                          SizedBox(
-                            height: 52,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: ProTheme.brandInk,
                                 foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
                               onPressed: _busy ? null : _sendOtp,
                               child: Text(
-                                _busy
-                                    ? 'Sending code...'
-                                    : (_isSignUp
-                                        ? 'Send Verification Code'
-                                        : 'Send Login Code'),
+                                _busy ? 'Sending code...' : 'Send Code',
+                                textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
@@ -835,37 +1081,53 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          TextField(
-                            controller: _otpCtrl,
-                            keyboardType: TextInputType.number,
-                            maxLength: 6,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 10,
-                              fontFeatures: ProTheme.tabular,
-                            ),
-                            decoration: const InputDecoration(
-                              hintText: '••••••',
+                          Semantics(
+                            label: '6-digit SMS code',
+                            textField: true,
+                            child: TextField(
+                              controller: _otpCtrl,
+                              keyboardType: TextInputType.number,
+                              maxLength: 6,
+                              textAlign: TextAlign.center,
+                              onChanged: (_) {
+                                if (_otpError != null) {
+                                  setState(() => _otpError = null);
+                                }
+                              },
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 10,
+                                fontFeatures: ProTheme.tabular,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: 'SMS Code',
+                                hintText: '••••••',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                errorText: _otpError,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 12),
-                          SizedBox(
-                            height: 52,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: ProTheme.brandInk,
                                 foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
                               onPressed: _busy ? null : _verifyOtp,
                               child: Text(
-                                _busy
-                                    ? 'Verifying...'
-                                    : 'Verify & Open Pro Dashboard',
+                                _busy ? 'Verifying...' : 'Verify Code',
+                                textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
@@ -878,11 +1140,17 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               TextButton(
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
                                 onPressed: () =>
                                     setState(() => _otpStep = false),
                                 child: const Text('Change number'),
                               ),
                               TextButton(
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
                                 onPressed: _resendSec > 0 ? null : _sendOtp,
                                 child: Text(
                                   _resendSec > 0
@@ -894,18 +1162,49 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                           ),
                         ] else ...[
                           if (_isSignUp) ...[
-                            TextField(
-                              controller: _nameCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Full Name *',
+                            Semantics(
+                              label: 'Full Name',
+                              textField: true,
+                              child: TextField(
+                                controller: _nameCtrl,
+                                onChanged: (_) {
+                                  if (_nameError != null) {
+                                    setState(() => _nameError = null);
+                                  }
+                                },
+                                decoration: InputDecoration(
+                                  labelText: 'Full Name *',
+                                  hintText: 'e.g. Ansar Ahmed',
+                                  floatingLabelBehavior:
+                                      FloatingLabelBehavior.always,
+                                  errorText: _nameError,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
-                            TextField(
-                              controller: _phoneCtrl,
-                              keyboardType: TextInputType.phone,
-                              decoration: const InputDecoration(
-                                labelText: 'Phone Number (03XX-XXXXXXX) *',
+                            Semantics(
+                              label: 'Phone Number',
+                              textField: true,
+                              child: TextField(
+                                controller: _phoneCtrl,
+                                keyboardType: TextInputType.phone,
+                                scrollPadding: const EdgeInsets.all(24),
+                                onChanged: (_) {
+                                  if (_phoneError != null) {
+                                    setState(() => _phoneError = null);
+                                  }
+                                },
+                                decoration: InputDecoration(
+                                  labelText: 'Phone Number *',
+                                  hintText: '03XX-XXXXXXX',
+                                  floatingLabelBehavior:
+                                      FloatingLabelBehavior.always,
+                                  errorText: _phoneError,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 14,
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -913,6 +1212,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               initialValue: _selectedTrade,
                               decoration: const InputDecoration(
                                 labelText: 'Trade Category *',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
                               ),
                               items: ProConfig.trades
                                   .map(
@@ -930,28 +1231,58 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             ),
                             const SizedBox(height: 10),
                           ],
-                          TextField(
-                            controller: _emailCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                              labelText: 'Email Address',
+                          Semantics(
+                            label: 'Email Address',
+                            textField: true,
+                            child: TextField(
+                              controller: _emailCtrl,
+                              keyboardType: TextInputType.emailAddress,
+                              onChanged: (_) {
+                                if (_emailError != null) {
+                                  setState(() => _emailError = null);
+                                }
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Email Address',
+                                hintText: 'you@example.com',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                errorText: _emailError,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 12),
-                          TextField(
-                            controller: _passCtrl,
-                            obscureText: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Password (min 6 characters)',
+                          Semantics(
+                            label: 'Password',
+                            textField: true,
+                            child: TextField(
+                              controller: _passCtrl,
+                              obscureText: true,
+                              onChanged: (_) {
+                                if (_passwordError != null) {
+                                  setState(() => _passwordError = null);
+                                }
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Password',
+                                hintText: 'Minimum 6 characters',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                errorText: _passwordError,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 18),
-                          SizedBox(
-                            height: 52,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: ProTheme.brandInk,
                                 foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -960,9 +1291,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               child: Text(
                                 _busy
                                     ? 'Please wait...'
-                                    : (_isSignUp
-                                        ? 'Create Technician Account'
-                                        : 'Sign In'),
+                                    : (_isSignUp ? 'Create Account' : 'Sign In'),
+                                textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,

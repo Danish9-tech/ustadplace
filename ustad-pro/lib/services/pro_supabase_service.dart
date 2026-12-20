@@ -224,7 +224,7 @@ class ProSupabaseService extends ChangeNotifier {
     if (db == null) {
       return const ProAuthResult(
         ok: false,
-        error: 'Supabase is not configured in this build.',
+        error: 'Service is temporarily unavailable. Please try again later.',
       );
     }
     try {
@@ -255,7 +255,10 @@ class ProSupabaseService extends ChangeNotifier {
     }
     final db = _client;
     if (db == null) {
-      return const ProAuthResult(ok: false, error: 'Supabase not configured.');
+      return const ProAuthResult(
+        ok: false,
+        error: 'Service is temporarily unavailable. Please try again later.',
+      );
     }
     try {
       final res = await db.auth.verifyOTP(
@@ -305,7 +308,7 @@ class ProSupabaseService extends ChangeNotifier {
     if (db == null) {
       return const ProAuthResult(
         ok: false,
-        error: 'Supabase is not configured in this build.',
+        error: 'Service is temporarily unavailable. Please try again later.',
       );
     }
     try {
@@ -335,7 +338,7 @@ class ProSupabaseService extends ChangeNotifier {
     if (db == null) {
       return const ProAuthResult(
         ok: false,
-        error: 'Supabase is not configured in this build.',
+        error: 'Service is temporarily unavailable. Please try again later.',
       );
     }
     try {
