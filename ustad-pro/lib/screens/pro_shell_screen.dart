@@ -9,8 +9,8 @@ import '../services/background_gps_service.dart';
 import '../services/pro_push_dispatch_service.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
+import 'pro_active_job_screen.dart';
 import 'pro_chat_screen.dart';
-import 'pro_inbox_tab.dart';
 import 'pro_jobs_tab.dart';
 import 'pro_kyc_screen.dart';
 import 'pro_money_and_wallet.dart';
@@ -38,7 +38,7 @@ class ProShellScreen extends StatefulWidget {
 }
 
 class _ProShellScreenState extends State<ProShellScreen> {
-  int _tabIndex = 0; // 0: Jobs, 1: Radar, 2: Money, 3: Inbox, 4: Profile
+  int _tabIndex = 0; // 0: Home, 1: Jobs, 2: Active, 3: Earnings, 4: Profile
   bool _loading = true;
   bool _togglingDuty = false;
   ProWorkerProfile? _worker;
@@ -244,7 +244,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
   }
 
   void _openQuickBidSheet(ProJobItem job) {
-    final baseAmount = job.offerPricePkr ?? _worker?.startingRatePkr ?? 800;
+    final baseAmount = job.offerPricePkr ?? _worker?.startingRatePkr ?? 500;
     final laborCtrl = TextEditingController(text: '$baseAmount');
     final partsCtrl = TextEditingController(text: '0');
     final addCtrl = TextEditingController(text: '0');
@@ -265,9 +265,19 @@ class _ProShellScreenState extends State<ProShellScreen> {
           final additional = parseInt(addCtrl);
           final totalPkr = labor + parts + additional;
 
+          void addPreset(String target, int amount) {
+            setSheetState(() {
+              if (target == 'labor') {
+                laborCtrl.text = '${parseInt(laborCtrl) + amount}';
+              } else {
+                partsCtrl.text = '${parseInt(partsCtrl) + amount}';
+              }
+            });
+          }
+
           return Dialog(
             insetPadding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
             child: ConstrainedBox(
@@ -281,10 +291,26 @@ class _ProShellScreenState extends State<ProShellScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            widget.isUrdu ? job.titleUr : job.titleEn,
-                            style: const TextStyle(
-                                fontSize: 17, fontWeight: FontWeight.w900),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Send quote',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              Text(
+                                widget.isUrdu ? job.titleUr : job.titleEn,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: ProTheme.inkMuted,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         IconButton(
@@ -293,12 +319,42 @@ class _ProShellScreenState extends State<ProShellScreen> {
                         ),
                       ],
                     ),
-                    Text(
-                      '${job.customerName} · ${zoneLabel(job.neighborhoodId, widget.isUrdu)}',
-                      style: const TextStyle(
-                          fontSize: 12, color: ProTheme.inkMuted),
+                    const SizedBox(height: 10),
+
+                    // Tap to add quick presets
+                    const Text(
+                      'Tap to add',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: ProTheme.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        ActionChip(
+                          label: const Text('Visit fee 500'),
+                          onPressed: () => addPreset('labor', 500),
+                        ),
+                        ActionChip(
+                          label: const Text('P-trap 650'),
+                          onPressed: () => addPreset('parts', 650),
+                        ),
+                        ActionChip(
+                          label: const Text('Seal kit 200'),
+                          onPressed: () => addPreset('parts', 200),
+                        ),
+                        ActionChip(
+                          label: const Text('Pipe 400'),
+                          onPressed: () => addPreset('parts', 400),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
+
                     Row(
                       children: [
                         Expanded(
@@ -308,7 +364,6 @@ class _ProShellScreenState extends State<ProShellScreen> {
                             onChanged: (_) => setSheetState(() {}),
                             decoration: const InputDecoration(
                               labelText: 'Labor (PKR)',
-                              border: OutlineInputBorder(),
                               isDense: true,
                             ),
                           ),
@@ -321,7 +376,6 @@ class _ProShellScreenState extends State<ProShellScreen> {
                             onChanged: (_) => setSheetState(() {}),
                             decoration: const InputDecoration(
                               labelText: 'Parts (PKR)',
-                              border: OutlineInputBorder(),
                               isDense: true,
                             ),
                           ),
@@ -337,8 +391,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
                             keyboardType: TextInputType.number,
                             onChanged: (_) => setSheetState(() {}),
                             decoration: const InputDecoration(
-                              labelText: 'Additional (PKR)',
-                              border: OutlineInputBorder(),
+                              labelText: 'Extra (PKR)',
                               isDense: true,
                             ),
                           ),
@@ -349,18 +402,21 @@ class _ProShellScreenState extends State<ProShellScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
-                              color: ProTheme.emerald.withValues(alpha: 0.14),
+                              color: ProTheme.onlineSoftBg,
                               borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: ProTheme.emerald.withValues(alpha: 0.4),
+                              ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'TOTAL QUOTE',
+                                  'TOTAL',
                                   style: TextStyle(
                                     fontSize: 9,
                                     fontWeight: FontWeight.w800,
-                                    color: ProTheme.emeraldDark,
+                                    color: ProTheme.brandTeal,
                                   ),
                                 ),
                                 Text(
@@ -368,10 +424,8 @@ class _ProShellScreenState extends State<ProShellScreen> {
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w900,
-                                    color: ProTheme.obsidian,
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                    color: ProTheme.brandTeal,
+                                    fontFeatures: ProTheme.tabular,
                                   ),
                                 ),
                               ],
@@ -387,7 +441,6 @@ class _ProShellScreenState extends State<ProShellScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Work Scope (required)',
                         hintText: 'e.g. Replace 32A breaker & test UPS load',
-                        border: OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -395,21 +448,34 @@ class _ProShellScreenState extends State<ProShellScreen> {
                     TextField(
                       controller: warrantyCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Warranty Terms (optional)',
+                        labelText: 'Warranty (optional)',
                         hintText: 'e.g. 7 days workmanship warranty',
-                        border: OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
                     const SizedBox(height: 10),
+                    const Text(
+                      'I can reach in',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: ProTheme.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Wrap(
-                      spacing: 8,
-                      children: [15, 20, 30, 45].map((mins) {
+                      spacing: 6,
+                      children: [
+                        (10, '10 min'),
+                        (20, '20 min'),
+                        (30, '30 min'),
+                        (60, '1 hr'),
+                      ].map((item) {
                         return ChoiceChip(
-                          label: Text('$mins min ETA'),
-                          selected: etaMins == mins,
+                          label: Text(item.$2),
+                          selected: etaMins == item.$1,
                           onSelected: (_) =>
-                              setSheetState(() => etaMins = mins),
+                              setSheetState(() => etaMins = item.$1),
                         );
                       }).toList(),
                     ),
@@ -441,10 +507,8 @@ class _ProShellScreenState extends State<ProShellScreen> {
                             height: 48,
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: ProTheme.emeraldDark,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
+                                backgroundColor: ProTheme.brandTeal,
+                                foregroundColor: Colors.white,
                               ),
                               onPressed: () async {
                                 if (scopeCtrl.text.trim().isEmpty) {
@@ -477,9 +541,11 @@ class _ProShellScreenState extends State<ProShellScreen> {
                                 );
                               },
                               child: Text(
-                                'Send Quote · PKR $totalPkr',
+                                'Send quote · PKR $totalPkr',
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w800),
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: ProTheme.tabular,
+                                ),
                               ),
                             ),
                           ),
@@ -521,66 +587,67 @@ class _ProShellScreenState extends State<ProShellScreen> {
     }
 
     final body = switch (_tabIndex) {
-      0 => ProJobsTab(
-          worker: worker,
-          activeJob: _activeJob,
-          issues: issues,
-          todayEarningsPkr: _todayEarningsPkr,
-          todayJobsCount: _todayJobsCount,
-          isUrdu: widget.isUrdu,
-          onCenterGps: _centerGps,
-          onOpenKyc: openKyc,
-          onSimulateRing: () => _triggerIncomingRingBanner({
-            'title': 'URGENT · UPS Main Breaker Tripping',
-            'offerPkr': '1500',
-          }),
-          onOpenBid: _openQuickBidSheet,
-          onRefresh: _loadDashboardData,
+      0 => SafeArea(
+          child: ProJobsTab(
+            worker: worker,
+            activeJob: _activeJob,
+            issues: issues,
+            todayEarningsPkr: _todayEarningsPkr,
+            todayJobsCount: _todayJobsCount,
+            isUrdu: widget.isUrdu,
+            onToggleDuty: _toggleDuty,
+            onCenterGps: _centerGps,
+            onOpenKyc: openKyc,
+            onSimulateRing: () => _triggerIncomingRingBanner({
+              'title': 'URGENT · UPS Main Breaker Tripping',
+              'offerPkr': '1500',
+            }),
+            onOpenBid: _openQuickBidSheet,
+            onRefresh: _loadDashboardData,
+          ),
         ),
       1 => SafeArea(
-          child: ProRadarTab(
-            worker: worker,
-            isUrdu: widget.isUrdu,
-            onOpenBid: _openQuickBidSheet,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: ProRadarTab(
+                worker: worker,
+                isUrdu: widget.isUrdu,
+                onOpenBid: _openQuickBidSheet,
+              ),
+            ),
           ),
         ),
       2 => SafeArea(
-          child: ProMoneyTab(
-            worker: worker,
+          child: ProActiveJobScreen(
+            job: _activeJob,
             isUrdu: widget.isUrdu,
-            onOpenSupport: () => setState(() => _tabIndex = 3),
-            onRefresh: _loadDashboardData,
+            onJobChanged: _loadDashboardData,
           ),
         ),
       3 => SafeArea(
-          child: ProInboxTab(
+          child: ProMoneyTab(
             worker: worker,
-            issues: issues,
             isUrdu: widget.isUrdu,
-            onToggleLanguage: widget.onToggleLanguage,
-            onOpenKyc: openKyc,
-            onOpenWallet: () {
-              Navigator.of(context)
-                  .push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          ProWalletScreen(daysLeft: worker.passDaysLeft),
-                    ),
-                  )
-                  .then((_) => _loadDashboardData());
-            },
+            onOpenSupport: () => setState(() => _tabIndex = 4),
+            onRefresh: _loadDashboardData,
           ),
         ),
       _ => SafeArea(
-          child: ProProfileTab(
-            worker: worker,
-            issues: issues,
-            isUrdu: widget.isUrdu,
-            isDark: widget.isDark,
-            onToggleLanguage: widget.onToggleLanguage,
-            onToggleDark: widget.onToggleDark,
-            onRefresh: _loadDashboardData,
-            onSignedOut: widget.onSignedOut,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: ProProfileTab(
+                worker: worker,
+                issues: issues,
+                isUrdu: widget.isUrdu,
+                isDark: widget.isDark,
+                onToggleLanguage: widget.onToggleLanguage,
+                onToggleDark: widget.onToggleDark,
+                onRefresh: _loadDashboardData,
+                onSignedOut: widget.onSignedOut,
+              ),
+            ),
           ),
         ),
     };
@@ -790,31 +857,31 @@ class _ProShellScreenState extends State<ProShellScreen> {
         onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
         destinations: [
           NavigationDestination(
-            icon: const Icon(Icons.near_me_outlined),
-            selectedIcon: const Icon(Icons.near_me_rounded),
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: widget.isUrdu ? 'ہوم' : 'Home',
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.work_outline_rounded),
+            selectedIcon: const Icon(Icons.work_rounded),
             label: widget.isUrdu ? 'کام' : 'Jobs',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.radar_outlined),
-            selectedIcon: const Icon(Icons.radar_rounded),
-            label: widget.isUrdu ? 'ریڈار' : 'Radar',
+            icon: const Icon(Icons.bolt_outlined),
+            selectedIcon: const Icon(Icons.bolt_rounded),
+            label: widget.isUrdu ? 'جاری' : 'Active',
           ),
           NavigationDestination(
             icon: const Icon(Icons.account_balance_wallet_outlined),
             selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
-            label: widget.isUrdu ? 'آمدنی' : 'Money',
+            label: widget.isUrdu ? 'آمدنی' : 'Earnings',
           ),
           NavigationDestination(
             icon: Badge(
               isLabelVisible: issues.isNotEmpty,
               label: Text('${issues.length}'),
-              child: const Icon(Icons.chat_bubble_outline_rounded),
+              child: const Icon(Icons.person_outline_rounded),
             ),
-            selectedIcon: const Icon(Icons.chat_bubble_rounded),
-            label: widget.isUrdu ? 'پیغامات' : 'Inbox',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
             selectedIcon: const Icon(Icons.person_rounded),
             label: widget.isUrdu ? 'پروفائل' : 'Profile',
           ),

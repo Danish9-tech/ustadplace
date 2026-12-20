@@ -48,209 +48,115 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
     });
   }
 
-  int get _todayEarnings {
-    final now = DateTime.now();
-    return _completedJobs
-        .where((j) {
-          final dt = j.completedAt ?? j.createdAt;
-          return dt.year == now.year &&
-              dt.month == now.month &&
-              dt.day == now.day;
-        })
-        .fold<int>(0, (sum, j) => sum + (j.offerPricePkr ?? 0));
-  }
-
   int get _totalEarnings => _completedJobs.fold<int>(
         0,
         (sum, j) => sum + (j.offerPricePkr ?? 0),
       );
 
+  List<int> _dailyTotals() {
+    // Index 0 = Mon ... 6 = Sun
+    final totals = List<int>.filled(7, 0);
+    final now = DateTime.now();
+    for (final j in _completedJobs) {
+      final dt = j.completedAt ?? j.createdAt;
+      if (now.difference(dt).inDays <= 7) {
+        totals[(dt.weekday - 1).clamp(0, 6)] += (j.offerPricePkr ?? 0);
+      }
+    }
+    return totals;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isUrdu = widget.isUrdu;
     final daysLeft = widget.worker.passDaysLeft;
+    final daily = _dailyTotals();
+    final maxDaily = daily.reduce((a, b) => a > b ? a : b);
+    const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
             children: [
-              Text(
-                isUrdu ? 'آمدنی اور والٹ' : 'Money',
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.6,
-                ),
-              ),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: ProTheme.emeraldDark,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                onPressed: widget.onOpenSupport,
-                icon: const Icon(Icons.support_agent_rounded, size: 18),
-                label: Text(isUrdu ? 'مدد' : 'Support'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Today Hero Earnings + 7-Day Mini Tracker (Yango Pro style)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  const Text(
+                    'Earnings',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: widget.onOpenSupport,
+                    icon: const Icon(Icons.support_agent_rounded, size: 18),
+                    label: const Text('Support'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Free pilot banner (respects ProConfig.enablePaidPasses)
+              if (!ProConfig.enablePaidPasses)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: ProTheme.cardDecoration(
+                    color: ProTheme.onlineSoftBg,
+                    borderColor: ProTheme.emerald.withValues(alpha: 0.45),
+                  ),
+                  child: const Row(
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Rs. $_todayEarnings',
-                            style: const TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -1,
+                      Icon(Icons.verified_rounded,
+                          color: ProTheme.emeraldDark, size: 22),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Free pilot · 0% commission',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                color: ProTheme.emeraldDark,
+                              ),
                             ),
-                          ),
-                          Text(
-                            isUrdu
-                                ? 'آج کی نقد کمائی (0% کٹوتی)'
-                                : 'Today · 100% Cash Kept',
-                            style: const TextStyle(
-                              color: ProTheme.inkMuted,
-                              fontWeight: FontWeight.w600,
+                            SizedBox(height: 2),
+                            Text(
+                              'You keep 100% of the cash customers pay you.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF065F46),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      _WeeklyBars(completedJobs: _completedJobs),
                     ],
                   ),
-                  const Divider(height: 24),
-                  Row(
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: ProTheme.cardDecoration(),
+                  child: Row(
                     children: [
-                      const Icon(Icons.history_rounded, size: 20),
-                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '${_completedJobs.length} completed jobs · Rs. $_totalEarnings total cash',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          daysLeft > 0
+                              ? 'Pro Pass: $daysLeft days left'
+                              : 'Pro Pass Expired',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Pilot Mode Banner / Paid Pass Card (D-005 feature flag)
-          if (!ProConfig.enablePaidPasses)
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: ProTheme.cardDecoration(
-                color: ProTheme.onlineSoftBg,
-                borderColor: ProTheme.emerald.withValues(alpha: 0.45),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: ProTheme.emerald.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.verified_rounded,
-                          color: ProTheme.emeraldDark,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                          'Free Pilot Mode — 0% Commission',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            color: ProTheme.emeraldDark,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'No pass is required during the pilot. Receive jobs, chat with customers, and keep 100% of your direct earnings (Cash / JazzCash / Easypaisa).',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      height: 1.4,
-                      color: Color(0xFF065F46),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          isUrdu ? 'پرو پاس بیلنس' : 'Pro Pass Status',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: ProTheme.inkMuted,
-                          ),
-                        ),
-                        Text(
-                          daysLeft > 0 ? '$daysLeft Days Left' : 'Expired',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: daysLeft > 0
-                                ? ProTheme.emeraldDark
-                                : ProTheme.crimson,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      '0% Commission Partner · All customer cash goes directly to you.',
-                      style: TextStyle(fontSize: 12, color: ProTheme.inkMuted),
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: FilledButton.icon(
+                      FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: ProTheme.obsidian,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                          backgroundColor: ProTheme.brandInk,
                         ),
                         onPressed: () async {
                           await Navigator.of(context).push(
@@ -262,152 +168,208 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
                           await _load();
                           widget.onRefresh();
                         },
-                        icon: const Icon(Icons.add_card_rounded, size: 18),
-                        label: Text(
-                          daysLeft > 0
-                              ? 'Extend Zero-Commission Pass'
-                              : 'Activate Pro Pass (Rs. 499 / 7d)',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
+                        child: const Text('Manage'),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 14),
+
+              // Two KPI Cards: Cash collected | Jobs done
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: ProTheme.cardDecoration(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'PKR $_totalEarnings',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: ProTheme.brandInk,
+                              fontFeatures: ProTheme.tabular,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Cash collected',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: ProTheme.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: ProTheme.cardDecoration(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${_completedJobs.length}',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: ProTheme.brandTeal,
+                              fontFeatures: ProTheme.tabular,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Jobs done',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: ProTheme.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Daily cash 7-day bar chart (Teal bars)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: ProTheme.cardDecoration(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Daily cash',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 120,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: List.generate(7, (i) {
+                          final value = daily[i];
+                          final frac =
+                              maxDaily > 0 ? (value / maxDaily) : 0.08;
+                          return Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: FractionallySizedBox(
+                                      heightFactor:
+                                          frac.clamp(0.08, 1.0).toDouble(),
+                                      child: Container(
+                                        width: 22,
+                                        decoration: BoxDecoration(
+                                          color: value > 0
+                                              ? ProTheme.brandTeal
+                                              : ProTheme.borderHairline,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  dayLabels[i],
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: ProTheme.inkMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          const SizedBox(height: 18),
+              const SizedBox(height: 14),
 
-          Text(
-            isUrdu ? 'حالیہ مکمل کام' : 'Recent Completed Cash Jobs',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 10),
-          if (_loading)
-            const Center(child: CircularProgressIndicator())
-          else if (_completedJobs.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Text(
-                  'Complete your first repair job to see cash earnings here.',
-                  textAlign: TextAlign.center,
-                ),
+              const Text(
+                'Completed jobs',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
               ),
-            )
-          else
-            ..._completedJobs.map(
-              (job) => Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: ProTheme.emerald.withValues(alpha: 0.14),
-                    child: const Icon(
-                      Icons.check_circle_rounded,
-                      color: ProTheme.emeraldDark,
-                    ),
+              const SizedBox(height: 8),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_completedJobs.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: ProTheme.cardDecoration(),
+                  child: const Text(
+                    'No completed jobs yet. Complete your first repair to see earnings here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: ProTheme.inkMuted),
                   ),
-                  title: Text(
-                    isUrdu ? job.titleUr : job.titleEn,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  subtitle: Text(
-                    '${job.customerName} · ${zoneLabel(job.neighborhoodId, isUrdu)}',
-                  ),
-                  trailing: Text(
-                    '+Rs. ${job.offerPricePkr ?? 0}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: ProTheme.emeraldDark,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-          if (_transactions.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Text(
-              isUrdu ? 'پاس ٹرانزیکشنز' : 'Pass Top-Up History',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            ..._transactions.map(
-              (tx) => Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.receipt_long_rounded,
-                    color: ProTheme.amber,
-                  ),
-                  title: Text(
-                    '${tx.planDays}-Day Pass · ${tx.provider}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  subtitle: Text('TID: ${tx.referenceCode}'),
-                  trailing: Chip(
-                    label: Text(
-                      tx.status.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
+                )
+              else
+                ..._completedJobs.map(
+                  (job) => Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: ProTheme.cardDecoration(),
+                    child: ListTile(
+                      title: Text(
+                        job.titleEn,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Text(
+                        job.customerName,
+                        style: const TextStyle(
+                            fontSize: 12, color: ProTheme.inkMuted),
+                      ),
+                      trailing: Text(
+                        'PKR ${job.offerPricePkr ?? 0} ✓',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: ProTheme.emeraldDark,
+                          fontFeatures: ProTheme.tabular,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _WeeklyBars extends StatelessWidget {
-  final List<ProJobItem> completedJobs;
-  const _WeeklyBars({required this.completedJobs});
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: List.generate(7, (idx) {
-        final day = now.subtract(Duration(days: 6 - idx));
-        final count = completedJobs.where((j) {
-          final d = j.completedAt ?? j.createdAt;
-          return d.year == day.year && d.month == day.month && d.day == day.day;
-        }).length;
-        final isToday = idx == 6;
-        final barHeight = (6 + count * 10).clamp(6, 36).toDouble();
-        return Padding(
-          padding: const EdgeInsets.only(left: 6),
-          child: Column(
-            children: [
-              Container(
-                width: 14,
-                height: barHeight,
-                decoration: BoxDecoration(
-                  color: isToday
-                      ? ProTheme.actionBlue
-                      : (count > 0 ? ProTheme.emerald : ProTheme.mutedSurface),
-                  borderRadius: BorderRadius.circular(4),
+              if (ProConfig.enablePaidPasses && _transactions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Pass transactions',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${day.day}',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isToday ? FontWeight.w900 : FontWeight.w600,
-                  color: isToday ? ProTheme.actionBlue : ProTheme.inkMuted,
-                ),
-              ),
+              ],
             ],
           ),
-        );
-      }),
+        ),
+      ),
     );
   }
 }
@@ -423,11 +385,9 @@ class ProWalletScreen extends StatefulWidget {
 class _ProWalletScreenState extends State<ProWalletScreen> {
   final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _tidCtrl = TextEditingController();
-  int _selectedDays = 30;
+  int _planDays = 7;
   String _provider = 'NayaPay';
   bool _saving = false;
-
-  int get _planAmount => _selectedDays == 7 ? 499 : 1499;
 
   @override
   void dispose() {
@@ -438,142 +398,72 @@ class _ProWalletScreenState extends State<ProWalletScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final amountPkr = _planDays == 30 ? 1499 : 499;
     return Scaffold(
       appBar: AppBar(title: const Text('Zero-Commission Pass Wallet')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: ProTheme.obsidian,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '0% COMMISSION CUT',
-                  style: TextStyle(
-                    color: ProTheme.emerald,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${widget.daysLeft} Days Left',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Wallet Number: ${ProConfig.nayapayNumber}',
-                        style: TextStyle(color: Colors.white70, fontSize: 13),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () {
-                        Clipboard.setData(
-                          const ClipboardData(text: ProConfig.nayapayNumber),
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Copied 03362377416!'),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('Copy'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Select Pro Pass Plan',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Row(
+          Wrap(
+            spacing: 8,
             children: [
-              Expanded(
-                child: ChoiceChip(
-                  label: const Text('7 Days · Rs. 499'),
-                  selected: _selectedDays == 7,
-                  onSelected: (_) => setState(() => _selectedDays = 7),
-                ),
+              ChoiceChip(
+                label: const Text('7 Days · PKR 499'),
+                selected: _planDays == 7,
+                onSelected: (_) => setState(() => _planDays = 7),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ChoiceChip(
-                  label: const Text('30 Days · Rs. 1,499'),
-                  selected: _selectedDays == 30,
-                  onSelected: (_) => setState(() => _selectedDays = 30),
-                ),
+              ChoiceChip(
+                label: const Text('30 Days · PKR 1,499'),
+                selected: _planDays == 30,
+                onSelected: (_) => setState(() => _planDays = 30),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () {
+              Clipboard.setData(
+                  const ClipboardData(text: ProConfig.nayapayNumber));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Payment number copied.')),
+              );
+            },
+            icon: const Icon(Icons.copy_rounded, size: 16),
+            label: const Text('Copy NayaPay: ${ProConfig.nayapayNumber}'),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _provider,
-            decoration: const InputDecoration(
-              labelText: 'Payment Wallet',
-              border: OutlineInputBorder(),
-            ),
-            items: const [
-              DropdownMenuItem(value: 'NayaPay', child: Text('NayaPay')),
-              DropdownMenuItem(value: 'JazzCash', child: Text('JazzCash')),
-              DropdownMenuItem(value: 'EasyPaisa', child: Text('EasyPaisa')),
-            ],
+            decoration: const InputDecoration(labelText: 'Payment Method'),
+            items: const ['NayaPay', 'JazzCash', 'EasyPaisa']
+                .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                .toList(),
             onChanged: (v) {
               if (v != null) setState(() => _provider = v);
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           TextField(
             controller: _phoneCtrl,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'Sender Wallet Mobile Number',
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(labelText: 'Sender Wallet Phone'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           TextField(
             controller: _tidCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Transaction ID (TID)',
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(labelText: 'Transaction ID (TID)'),
           ),
           const SizedBox(height: 16),
           FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              backgroundColor: ProTheme.emeraldDark,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: ProTheme.brandTeal),
             onPressed: _saving
                 ? null
                 : () async {
-                    if (_tidCtrl.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Enter Transaction ID (TID).')),
-                      );
-                      return;
-                    }
                     setState(() => _saving = true);
-                    final res = await ProSupabaseService.instance.submitPassPayment(
-                      planDays: _selectedDays,
-                      amountPkr: _planAmount,
+                    final res =
+                        await ProSupabaseService.instance.submitPassPayment(
+                      planDays: _planDays,
+                      amountPkr: amountPkr,
                       provider: _provider,
                       walletPhone: _phoneCtrl.text.trim(),
                       referenceCode: _tidCtrl.text.trim(),
@@ -584,27 +474,20 @@ class _ProWalletScreenState extends State<ProWalletScreen> {
                       Navigator.of(context).pop();
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(res.error ?? 'Failed to submit TID.')),
+                        SnackBar(content: Text(res.error ?? 'Failed.')),
                       );
                     }
                   },
-            child: Text(
-              _saving
-                  ? 'Submitting...'
-                  : 'Submit Rs. $_planAmount Receipt (+$_selectedDays Days)',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
+            child: Text(_saving ? 'Submitting...' : 'Submit for Approval'),
           ),
           const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () {
-              final uri = Uri.parse(
-                'https://wa.me/${ProConfig.supportWhatsAppNumber}?text=UstadPlace%20Pro%20Pass%20Receipt%20($_selectedDays%20days)',
-              );
-              launchUrl(uri, mode: LaunchMode.externalApplication);
-            },
-            icon: const Icon(Icons.chat_rounded, color: ProTheme.emeraldDark),
-            label: const Text('Send Screenshot on WhatsApp Support'),
+          TextButton.icon(
+            onPressed: () => launchUrl(
+              Uri.parse('https://wa.me/${ProConfig.supportWhatsAppNumber}'),
+              mode: LaunchMode.externalApplication,
+            ),
+            icon: const Icon(Icons.chat_outlined),
+            label: const Text('Need help? WhatsApp Support'),
           ),
         ],
       ),

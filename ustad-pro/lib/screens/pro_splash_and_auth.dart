@@ -490,6 +490,84 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             color: ProTheme.inkMuted,
                           ),
                         ),
+                        if (_isSignUp && !_otpStep) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: ProTheme.canvas,
+                              borderRadius: BorderRadius.circular(14),
+                              border:
+                                  Border.all(color: ProTheme.borderHairline),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Start earning in 3 steps',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: ProTheme.brandInk,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                for (final item in const [
+                                  ('Phone number verified', 'Step 1'),
+                                  ('CNIC front photo', 'Upload'),
+                                  ('CNIC back photo', 'Upload'),
+                                  ('Selfie with CNIC', 'Upload'),
+                                ])
+                                  Padding(
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 2),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          item.$1,
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: ProTheme.brandInk,
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: item.$2 == 'Step 1'
+                                                ? ProTheme.onlineSoftBg
+                                                : ProTheme.mutedSurface,
+                                            borderRadius: BorderRadius.circular(
+                                                ProTheme.pillRadius),
+                                          ),
+                                          child: Text(
+                                            item.$2,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              color: item.$2 == 'Step 1'
+                                                  ? ProTheme.emeraldDark
+                                                  : ProTheme.inkMuted,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'You can browse jobs now. Going online unlocks after review — usually within 2 hours.',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: ProTheme.inkMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 14),
                         if (!_otpStep) ...[
                           Wrap(
