@@ -619,7 +619,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: ProTheme.slateMuted,
+                        color: ProTheme.inkMuted,
                       ),
                     ),
                     const SizedBox(height: 18),
