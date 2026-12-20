@@ -187,6 +187,23 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   bool _busy = false;
   String? _statusMsg;
   bool _isError = false;
+  String? _nameError;
+  String? _phoneError;
+  String? _emailError;
+  String? _passwordError;
+  String? _otpError;
+
+  static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  void _clearErrors() {
+    _statusMsg = null;
+    _isError = false;
+    _nameError = null;
+    _phoneError = null;
+    _emailError = null;
+    _passwordError = null;
+    _otpError = null;
+  }
 
   @override
   void dispose() {
@@ -199,13 +216,22 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   }
 
   Future<void> _sendOtp() async {
+    final rawPhone = _phoneCtrl.text.trim();
+    if (rawPhone.isEmpty ||
+        CustomerSupabaseService.toE164Pakistan(rawPhone) == null) {
+      setState(() {
+        _statusMsg = null;
+        _phoneError = 'Enter a valid number (e.g. 0300-1234567).';
+      });
+      return;
+    }
+
     setState(() {
       _busy = true;
-      _statusMsg = null;
-      _isError = false;
+      _clearErrors();
     });
     final res = await CustomerSupabaseService.instance.sendPhoneOtp(
-      rawPhone: _phoneCtrl.text.trim(),
+      rawPhone: rawPhone,
       fullName: _nameCtrl.text.trim(),
     );
     if (!mounted) return;
@@ -216,20 +242,28 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
         _statusMsg = '6-digit SMS code sent. Enter it below to continue.';
       } else {
         _isError = true;
-        _statusMsg = res.error ?? 'Could not send OTP.';
+        _statusMsg = res.error ?? 'Could not send OTP. Please try again.';
       }
     });
   }
 
   Future<void> _verifyOtp() async {
+    final token = _otpCtrl.text.trim();
+    if (token.length < 6) {
+      setState(() {
+        _statusMsg = null;
+        _otpError = 'Enter the 6-digit SMS code.';
+      });
+      return;
+    }
+
     setState(() {
       _busy = true;
-      _statusMsg = null;
-      _isError = false;
+      _clearErrors();
     });
     final res = await CustomerSupabaseService.instance.verifyPhoneOtp(
       rawPhone: _phoneCtrl.text.trim(),
-      token: _otpCtrl.text.trim(),
+      token: token,
       fullName: _nameCtrl.text.trim(),
     );
     if (!mounted) return;
@@ -245,37 +279,61 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   }
 
   Future<void> _submitEmailAuth() async {
-    if (_emailCtrl.text.trim().isEmpty || _passwordCtrl.text.length < 6) {
-      setState(() {
-        _isError = true;
-        _statusMsg = 'Enter a valid email and password (min 6 characters).';
-      });
-      return;
+    final email = _emailCtrl.text.trim();
+    final password = _passwordCtrl.text;
+    final name = _nameCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
+
+    String? nameErr;
+    String? phoneErr;
+    String? emailErr;
+    String? passwordErr;
+
+    if (_isEmailSignUp && name.isEmpty) {
+      nameErr = 'Enter your full name.';
     }
-    if (_isEmailSignUp && _nameCtrl.text.trim().isEmpty) {
+    if (_isEmailSignUp &&
+        phone.isNotEmpty &&
+        CustomerSupabaseService.toE164Pakistan(phone) == null) {
+      phoneErr = 'Enter a valid number (03XX-XXXXXXX).';
+    }
+    if (email.isEmpty || !_emailRegex.hasMatch(email)) {
+      emailErr = 'Enter a valid email address.';
+    }
+    if (password.length < 6) {
+      passwordErr = 'Password must be at least 6 characters.';
+    }
+
+    if (nameErr != null ||
+        phoneErr != null ||
+        emailErr != null ||
+        passwordErr != null) {
       setState(() {
-        _isError = true;
-        _statusMsg = 'Enter your full name to create a customer account.';
+        _statusMsg = null;
+        _isError = false;
+        _nameError = nameErr;
+        _phoneError = phoneErr;
+        _emailError = emailErr;
+        _passwordError = passwordErr;
       });
       return;
     }
 
     setState(() {
       _busy = true;
-      _statusMsg = null;
-      _isError = false;
+      _clearErrors();
     });
 
     final res = _isEmailSignUp
         ? await CustomerSupabaseService.instance.signUpWithEmailPassword(
-            email: _emailCtrl.text.trim(),
-            password: _passwordCtrl.text,
-            fullName: _nameCtrl.text.trim(),
-            phone: _phoneCtrl.text.trim(),
+            email: email,
+            password: password,
+            fullName: name,
+            phone: phone,
           )
         : await CustomerSupabaseService.instance.signInWithEmailPassword(
-            email: _emailCtrl.text.trim(),
-            password: _passwordCtrl.text,
+            email: email,
+            password: password,
           );
 
     if (!mounted) return;
@@ -296,7 +354,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     } else {
       setState(() {
         _isError = true;
-        _statusMsg = res.error ?? 'Authentication failed.';
+        _statusMsg = res.error ?? 'Authentication failed. Please try again.';
       });
     }
   }
@@ -388,7 +446,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                         ),
                         const SizedBox(height: 18),
 
-                        // Full-width segmented switcher
+                        // Full-width segmented switcher (48dp min touch targets, balanced single line)
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
@@ -398,79 +456,111 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: GestureDetector(
-                                  onTap: () => setState(() {
-                                    _useEmailMode = false;
-                                    _statusMsg = null;
-                                  }),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 160),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: !_useEmailMode
-                                          ? UstadTheme.surfaceCard
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(10),
-                                      boxShadow: !_useEmailMode
-                                          ? const [
-                                              BoxShadow(
-                                                color: Color(0x140F172A),
-                                                blurRadius: 6,
-                                              ),
-                                            ]
-                                          : null,
-                                    ),
-                                    child: Text(
-                                      'Phone (+92)',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13,
+                                child: Semantics(
+                                  button: true,
+                                  selected: !_useEmailMode,
+                                  label: 'Sign in with Phone',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () => setState(() {
+                                      _useEmailMode = false;
+                                      _clearErrors();
+                                    }),
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 160),
+                                      constraints:
+                                          const BoxConstraints(minHeight: 48),
+                                      alignment: Alignment.center,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
                                         color: !_useEmailMode
-                                            ? UstadTheme.brandInk
-                                            : UstadTheme.slateMuted,
+                                            ? UstadTheme.surfaceCard
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: !_useEmailMode
+                                            ? const [
+                                                BoxShadow(
+                                                  color: Color(0x140F172A),
+                                                  blurRadius: 6,
+                                                ),
+                                              ]
+                                            : null,
+                                      ),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          'Phone',
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13.5,
+                                            color: !_useEmailMode
+                                                ? UstadTheme.brandInk
+                                                : UstadTheme.slateMuted,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
                               Expanded(
-                                child: GestureDetector(
-                                  onTap: () => setState(() {
-                                    _useEmailMode = true;
-                                    _otpSent = false;
-                                    _statusMsg = null;
-                                  }),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 160),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _useEmailMode
-                                          ? UstadTheme.surfaceCard
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(10),
-                                      boxShadow: _useEmailMode
-                                          ? const [
-                                              BoxShadow(
-                                                color: Color(0x140F172A),
-                                                blurRadius: 6,
-                                              ),
-                                            ]
-                                          : null,
-                                    ),
-                                    child: Text(
-                                      'Email & Password',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13,
+                                child: Semantics(
+                                  button: true,
+                                  selected: _useEmailMode,
+                                  label: 'Sign in with Email',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () => setState(() {
+                                      _useEmailMode = true;
+                                      _otpSent = false;
+                                      _clearErrors();
+                                    }),
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 160),
+                                      constraints:
+                                          const BoxConstraints(minHeight: 48),
+                                      alignment: Alignment.center,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
                                         color: _useEmailMode
-                                            ? UstadTheme.brandInk
-                                            : UstadTheme.slateMuted,
+                                            ? UstadTheme.surfaceCard
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: _useEmailMode
+                                            ? const [
+                                                BoxShadow(
+                                                  color: Color(0x140F172A),
+                                                  blurRadius: 6,
+                                                ),
+                                              ]
+                                            : null,
+                                      ),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          'Email',
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13.5,
+                                            color: _useEmailMode
+                                                ? UstadTheme.brandInk
+                                                : UstadTheme.slateMuted,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -484,14 +574,16 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                         if (!_useEmailMode) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
+                              horizontal: 10,
+                              vertical: 2,
                             ),
                             decoration: BoxDecoration(
                               color: UstadTheme.surfaceBg,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: UstadTheme.borderHairline,
+                                color: _phoneError != null
+                                    ? UstadTheme.crimson
+                                    : UstadTheme.borderHairline,
                                 width: 1.2,
                               ),
                             ),
@@ -499,7 +591,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                                    horizontal: 8,
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
@@ -513,54 +605,105 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                     '🇵🇰 +92',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w800,
-                                      fontSize: 13.5,
+                                      fontSize: 13,
                                       fontFeatures: UstadTheme.tabular,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 6),
                                 Expanded(
-                                  child: TextField(
-                                    controller: _phoneCtrl,
-                                    keyboardType: TextInputType.phone,
-                                    decoration: const InputDecoration(
-                                      hintText: '3XX XXXXXXX',
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      filled: false,
-                                      isDense: true,
+                                  child: Semantics(
+                                    label: 'Pakistani mobile number',
+                                    textField: true,
+                                    child: TextField(
+                                      controller: _phoneCtrl,
+                                      keyboardType: TextInputType.phone,
+                                      scrollPadding: const EdgeInsets.all(24),
+                                      onChanged: (_) {
+                                        if (_phoneError != null) {
+                                          setState(() => _phoneError = null);
+                                        }
+                                      },
+                                      decoration: const InputDecoration(
+                                        hintText: '300 1234567',
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        filled: false,
+                                        isDense: false,
+                                        contentPadding: EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 14,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                          if (_phoneError != null) ...[
+                            const SizedBox(height: 6),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 12),
+                              child: Text(
+                                _phoneError!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: UstadTheme.crimson,
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 12),
-                          TextField(
-                            controller: _nameCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Full Name (for new customers)',
-                              hintText: 'e.g. Bilal Raza',
+                          Semantics(
+                            label: 'Full Name',
+                            textField: true,
+                            child: TextField(
+                              controller: _nameCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Full Name',
+                                hintText: 'Optional for returning users',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                              ),
                             ),
                           ),
                           if (_otpSent) ...[
                             const SizedBox(height: 12),
-                            TextField(
-                              controller: _otpCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: '6-Digit SMS Code',
+                            Semantics(
+                              label: '6-Digit SMS Code',
+                              textField: true,
+                              child: TextField(
+                                controller: _otpCtrl,
+                                keyboardType: TextInputType.number,
+                                onChanged: (_) {
+                                  if (_otpError != null) {
+                                    setState(() => _otpError = null);
+                                  }
+                                },
+                                decoration: InputDecoration(
+                                  labelText: 'SMS Code',
+                                  hintText: '6-digit code',
+                                  floatingLabelBehavior:
+                                      FloatingLabelBehavior.always,
+                                  errorText: _otpError,
+                                ),
                               ),
                             ),
                           ],
                           const SizedBox(height: 18),
-                          SizedBox(
-                            height: 52,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: UstadTheme.brandInk,
                                 foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -572,8 +715,9 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                 _busy
                                     ? 'Please wait...'
                                     : (_otpSent
-                                        ? 'Verify Code & Continue'
+                                        ? 'Verify Code'
                                         : 'Continue with Phone'),
+                                textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 15,
@@ -591,7 +735,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                 selected: _isEmailSignUp,
                                 onSelected: (_) => setState(() {
                                   _isEmailSignUp = true;
-                                  _statusMsg = null;
+                                  _clearErrors();
                                 }),
                               ),
                               ChoiceChip(
@@ -599,51 +743,112 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                 selected: !_isEmailSignUp,
                                 onSelected: (_) => setState(() {
                                   _isEmailSignUp = false;
-                                  _statusMsg = null;
+                                  _clearErrors();
                                 }),
                               ),
                             ],
                           ),
                           const SizedBox(height: 12),
                           if (_isEmailSignUp) ...[
-                            TextField(
-                              controller: _nameCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Full Name *',
+                            Semantics(
+                              label: 'Full Name',
+                              textField: true,
+                              child: TextField(
+                                controller: _nameCtrl,
+                                onChanged: (_) {
+                                  if (_nameError != null) {
+                                    setState(() => _nameError = null);
+                                  }
+                                },
+                                decoration: InputDecoration(
+                                  labelText: 'Full Name *',
+                                  hintText: 'e.g. Bilal Raza',
+                                  floatingLabelBehavior:
+                                      FloatingLabelBehavior.always,
+                                  errorText: _nameError,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
-                            TextField(
-                              controller: _phoneCtrl,
-                              keyboardType: TextInputType.phone,
-                              decoration: const InputDecoration(
-                                labelText: 'Mobile Number (03XX-XXXXXXX, optional)',
+                            Semantics(
+                              label: 'Mobile Number',
+                              textField: true,
+                              child: TextField(
+                                controller: _phoneCtrl,
+                                keyboardType: TextInputType.phone,
+                                scrollPadding: const EdgeInsets.all(24),
+                                onChanged: (_) {
+                                  if (_phoneError != null) {
+                                    setState(() => _phoneError = null);
+                                  }
+                                },
+                                decoration: InputDecoration(
+                                  labelText: 'Mobile Number',
+                                  hintText: '03XX-XXXXXXX (optional)',
+                                  floatingLabelBehavior:
+                                      FloatingLabelBehavior.always,
+                                  errorText: _phoneError,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 14,
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
                           ],
-                          TextField(
-                            controller: _emailCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                              labelText: 'Email Address',
+                          Semantics(
+                            label: 'Email Address',
+                            textField: true,
+                            child: TextField(
+                              controller: _emailCtrl,
+                              keyboardType: TextInputType.emailAddress,
+                              onChanged: (_) {
+                                if (_emailError != null) {
+                                  setState(() => _emailError = null);
+                                }
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Email Address',
+                                hintText: 'you@example.com',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                errorText: _emailError,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 10),
-                          TextField(
-                            controller: _passwordCtrl,
-                            obscureText: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Password (min 6 characters)',
+                          Semantics(
+                            label: 'Password',
+                            textField: true,
+                            child: TextField(
+                              controller: _passwordCtrl,
+                              obscureText: true,
+                              onChanged: (_) {
+                                if (_passwordError != null) {
+                                  setState(() => _passwordError = null);
+                                }
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Password',
+                                hintText: 'Minimum 6 characters',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                errorText: _passwordError,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 18),
-                          SizedBox(
-                            height: 52,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: UstadTheme.brandInk,
                                 foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -653,8 +858,9 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                 _busy
                                     ? 'Signing in...'
                                     : (_isEmailSignUp
-                                        ? 'Create Customer Account'
+                                        ? 'Create Account'
                                         : 'Sign In'),
+                                textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 15,
@@ -697,46 +903,79 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                   const SizedBox(height: 18),
                   Wrap(
                     alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       const Text(
-                        'By continuing, I accept the ',
+                        'By continuing, I accept the',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           color: UstadTheme.slateMuted,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () => _showLegalModal(
-                          'User Agreement',
-                          'UstadPlace connects homeowners directly with verified local technicians at 0% platform commission.',
-                        ),
-                        child: const Text(
-                          'User Agreement',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: UstadTheme.brandTeal,
-                            fontWeight: FontWeight.w700,
+                      Semantics(
+                        link: true,
+                        label: 'User Agreement',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => _showLegalModal(
+                            'User Agreement',
+                            'UstadPlace connects homeowners directly with verified local technicians at 0% platform commission.',
+                          ),
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minHeight: 48,
+                              minWidth: 48,
+                            ),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 12,
+                            ),
+                            child: const Text(
+                              'User Agreement',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: UstadTheme.brandTeal,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                       const Text(
-                        ' and ',
+                        'and',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           color: UstadTheme.slateMuted,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () => _showLegalModal(
-                          'Privacy Policy',
-                          'Your location and contact number are shared only with the technician whose quotation you confirm.',
-                        ),
-                        child: const Text(
-                          'Privacy Policy.',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: UstadTheme.brandTeal,
-                            fontWeight: FontWeight.w700,
+                      Semantics(
+                        link: true,
+                        label: 'Privacy Policy',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => _showLegalModal(
+                            'Privacy Policy',
+                            'Your location and contact number are shared only with the technician whose quotation you confirm.',
+                          ),
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minHeight: 48,
+                              minWidth: 48,
+                            ),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 12,
+                            ),
+                            child: const Text(
+                              'Privacy Policy',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: UstadTheme.brandTeal,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ),

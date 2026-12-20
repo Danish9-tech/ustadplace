@@ -255,7 +255,7 @@ class CustomerSupabaseService extends ChangeNotifier {
     if (db == null) {
       return const CustomerAuthResult(
         ok: false,
-        error: 'Supabase key missing in build — tap "Explore Preview Mode" below.',
+        error: 'Service is temporarily unavailable. Please try again later.',
       );
     }
     try {
@@ -285,7 +285,10 @@ class CustomerSupabaseService extends ChangeNotifier {
     }
     final db = _client;
     if (db == null) {
-      return const CustomerAuthResult(ok: false, error: 'Supabase not configured.');
+      return const CustomerAuthResult(
+        ok: false,
+        error: 'Service is temporarily unavailable. Please try again later.',
+      );
     }
     try {
       final res = await db.auth.verifyOTP(
@@ -318,7 +321,7 @@ class CustomerSupabaseService extends ChangeNotifier {
     if (db == null) {
       return const CustomerAuthResult(
         ok: false,
-        error: 'Supabase key missing — use Demo Preview mode below.',
+        error: 'Service is temporarily unavailable. Please try again later.',
       );
     }
     try {
@@ -348,7 +351,7 @@ class CustomerSupabaseService extends ChangeNotifier {
     if (db == null) {
       return const CustomerAuthResult(
         ok: false,
-        error: 'Supabase key missing — use Demo Preview mode below.',
+        error: 'Service is temporarily unavailable. Please try again later.',
       );
     }
     try {
