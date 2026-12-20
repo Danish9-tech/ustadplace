@@ -269,7 +269,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                   height: 50,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: UstadTheme.yangoRed,
+                      backgroundColor: UstadTheme.brandInk,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(18),
@@ -368,7 +368,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                   const SizedBox(height: 14),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: UstadTheme.yangoRed,
+                      backgroundColor: UstadTheme.brandInk,
                       minimumSize: const Size.fromHeight(48),
                     ),
                     onPressed: () async {
@@ -463,14 +463,14 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                     child: Container(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: UstadTheme.yangoRed.withValues(alpha: 0.25),
+                        color: UstadTheme.brandInk.withValues(alpha: 0.25),
                         border:
-                            Border.all(color: UstadTheme.yangoRed, width: 3),
+                            Border.all(color: UstadTheme.brandInk, width: 3),
                       ),
                       child: const Center(
                         child: CircleAvatar(
                           radius: 6,
-                          backgroundColor: UstadTheme.yangoRedDark,
+                          backgroundColor: UstadTheme.brandTeal,
                         ),
                       ),
                     ),
@@ -513,14 +513,14 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      drawer: Drawer(
+      endDrawer: Drawer(
         child: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
                 padding: const EdgeInsets.all(20),
-                color: UstadTheme.yangoRed,
+                color: UstadTheme.brandInk,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -616,7 +616,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
           else
             Positioned.fill(
               child: Container(
-                color: UstadTheme.yangoRed,
+                color: UstadTheme.brandInk,
                 child: SafeArea(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -653,7 +653,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                       label: Text(
                                         '${activeOrOpenJobs.length} Active',
                                         style: const TextStyle(
-                                          color: UstadTheme.yangoRed,
+                                          color: UstadTheme.brandInk,
                                           fontWeight: FontWeight.w800,
                                           fontSize: 12,
                                         ),
@@ -672,7 +672,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                 ),
                                 IconButton(
                                   onPressed: () =>
-                                      _scaffoldKey.currentState?.openDrawer(),
+                                      _scaffoldKey.currentState?.openEndDrawer(),
                                   icon: const Icon(
                                     Icons.menu_rounded,
                                     color: Colors.white,
@@ -716,7 +716,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                     ),
                                     child: DropdownButtonHideUnderline(
                                       child: DropdownButton<String>(
-                                        dropdownColor: UstadTheme.yangoRedDark,
+                                        dropdownColor: UstadTheme.brandTeal,
                                         iconEnabledColor: Colors.white,
                                         value: _zones.any(
                                                 (z) => z.id == _selectedZoneId)
@@ -800,7 +800,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                     FloatingActionButton.small(
                       heroTag: 'cust_gps_btn',
                       backgroundColor: Colors.white,
-                      foregroundColor: UstadTheme.yangoRed,
+                      foregroundColor: UstadTheme.brandInk,
                       onPressed: _lockLiveGps,
                       child: const Icon(Icons.my_location_rounded),
                     ),
@@ -895,7 +895,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                             children: [
                               const Icon(
                                 Icons.search_rounded,
-                                color: UstadTheme.yangoRed,
+                                color: UstadTheme.brandInk,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -916,7 +916,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 10, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: UstadTheme.yangoRed,
+                                  color: UstadTheme.brandInk,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: const Text(
@@ -1059,11 +1059,11 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                 }
                               },
                               leading: CircleAvatar(
-                                backgroundColor: UstadTheme.yangoRed
+                                backgroundColor: UstadTheme.brandInk
                                     .withValues(alpha: 0.12),
                                 child: Icon(
                                   _tradeIcon(job.trade),
-                                  color: UstadTheme.yangoRed,
+                                  color: UstadTheme.brandInk,
                                 ),
                               ),
                               title: Text(

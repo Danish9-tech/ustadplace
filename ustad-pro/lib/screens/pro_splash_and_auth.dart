@@ -28,7 +28,7 @@ class _ProEntryGateState extends State<ProEntryGate> {
   Future<void> _bootstrap() async {
     final prefs = await SharedPreferences.getInstance();
     final seen = prefs.getBool('pro_permissions_seen_v2') ?? false;
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     setState(() {
       _permissionsSeen = seen;
@@ -72,78 +72,59 @@ class _ProSplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              ProTheme.emeraldDark,
-              Color(0xFF065F46),
-              ProTheme.obsidian,
-            ],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: ProTheme.emerald.withValues(alpha: 0.8),
-                    width: 2.5,
-                  ),
+      backgroundColor: ProTheme.brandInk,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                color: ProTheme.brandTeal.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: ProTheme.brandTeal.withValues(alpha: 0.8),
+                  width: 2,
                 ),
-                child: const Icon(
-                  Icons.handyman_rounded,
-                  color: Colors.white,
-                  size: 42,
-                ),
-              )
-                  .animate()
-                  .scale(
-                    begin: const Offset(0.75, 0.75),
-                    end: const Offset(1.0, 1.0),
-                    duration: 550.ms,
-                    curve: Curves.easeOutBack,
-                  )
-                  .then()
-                  .shimmer(duration: 900.ms),
-              const SizedBox(height: 22),
-              const Text(
-                'USTADPLACE PRO',
+              ),
+              child: const Icon(
+                Icons.handyman_rounded,
+                color: Colors.white,
+                size: 40,
+              ),
+            )
+                .animate()
+                .fadeIn(duration: 320.ms)
+                .scaleXY(begin: 0.92, end: 1.0, duration: 360.ms),
+            const SizedBox(height: 20),
+            const Text(
+              'USTADPLACE PRO',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 30,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.2,
+              ),
+            ).animate().fadeIn(duration: 420.ms),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(ProTheme.pillRadius),
+              ),
+              child: const Text(
+                'TECHNICIAN PARTNER APP',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.5,
-                  fontStyle: FontStyle.italic,
+                  color: Color(0xFF99F6E4),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.4,
                 ),
-              ).animate().fadeIn(duration: 450.ms).slideY(begin: 0.25, end: 0),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: const Text(
-                  '0% COMMISSION · KEEP 100% CASH',
-                  style: TextStyle(
-                    color: Color(0xFFA7F3D0),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ).animate().fadeIn(delay: 250.ms),
-            ],
-          ),
+              ),
+            ).animate().fadeIn(delay: 220.ms),
+          ],
         ),
       ),
     );
@@ -182,7 +163,7 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: ProTheme.cardSurface,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
@@ -194,7 +175,7 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w900,
-                  color: ProTheme.inkPrimary,
+                  color: ProTheme.brandInk,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -203,7 +184,7 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
                 "Now we'll request access to features UstadPlace Pro needs so you can receive alerts and complete repair jobs.",
                 style: TextStyle(
                   fontSize: 15,
-                  color: Color(0xFF4B5563),
+                  color: ProTheme.inkMuted,
                   height: 1.4,
                 ),
               ),
@@ -211,21 +192,21 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
               const _PermissionRow(
                 icon: Icons.near_me_rounded,
                 title: 'Location',
-                subtitle: 'For live customer radar & turn-by-turn navigation while on duty',
+                subtitle: 'For nearby customer jobs and navigation while Online',
               ),
-              const Divider(height: 28, color: Color(0xFFE5E7EB)),
+              const Divider(height: 28, color: ProTheme.borderHairline),
               const _PermissionRow(
                 icon: Icons.phone_android_rounded,
                 title: 'Phone & Account',
                 subtitle: 'To link your verified technician account and call customers',
               ),
-              const Divider(height: 28, color: Color(0xFFE5E7EB)),
+              const Divider(height: 28, color: ProTheme.borderHairline),
               const _PermissionRow(
                 icon: Icons.notifications_active_rounded,
                 title: 'UstadPlace Pro notifications',
                 subtitle: 'Instant alerts when nearby repair requests arrive',
               ),
-              const Divider(height: 28, color: Color(0xFFE5E7EB)),
+              const Divider(height: 28, color: ProTheme.borderHairline),
               const _PermissionRow(
                 icon: Icons.camera_alt_rounded,
                 title: 'Camera & Photo Check',
@@ -234,20 +215,20 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
               const Spacer(),
               SizedBox(
                 width: double.infinity,
-                height: 54,
+                height: 52,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: ProTheme.emerald,
-                    foregroundColor: ProTheme.obsidian,
+                    backgroundColor: ProTheme.brandInk,
+                    foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   onPressed: _requesting ? null : _grantPermissions,
                   child: Text(
-                    _requesting ? 'Configuring permissions...' : 'Next',
+                    _requesting ? 'Configuring permissions...' : 'Continue',
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -281,10 +262,10 @@ class _PermissionRow extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: ProTheme.emerald.withValues(alpha: 0.12),
+            color: ProTheme.brandTeal.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: ProTheme.emeraldDark, size: 22),
+          child: Icon(icon, color: ProTheme.brandTeal, size: 22),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -296,7 +277,7 @@ class _PermissionRow extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: ProTheme.inkPrimary,
+                  color: ProTheme.brandInk,
                 ),
               ),
               const SizedBox(height: 3),
@@ -334,7 +315,6 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
 
   final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _otpCtrl = TextEditingController();
-  final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _emailCtrl = TextEditingController();
   final TextEditingController _passCtrl = TextEditingController();
 
@@ -343,7 +323,6 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
     _resendTimer?.cancel();
     _phoneCtrl.dispose();
     _otpCtrl.dispose();
-    _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
@@ -371,9 +350,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
       _busy = true;
       _error = null;
     });
-    final res = await ProSupabaseService.instance.sendPhoneOtp(
-      _phoneCtrl.text,
-    );
+    final res = await ProSupabaseService.instance.sendPhoneOtp(_phoneCtrl.text);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!res.ok) {
@@ -422,386 +399,378 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final supabaseReady = ProSupabaseService.instance.isSupabaseConfigured;
-
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: ProTheme.canvas,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (_otpStep)
-                    IconButton(
-                      onPressed: () => setState(() => _otpStep = false),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    )
-                  else
-                    const SizedBox(width: 40),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Phone')),
-                      ButtonSegment(value: true, label: Text('Email')),
-                    ],
-                    selected: {_useEmailMode},
-                    onSelectionChanged: (s) => setState(() {
-                      _useEmailMode = s.first;
-                      _otpStep = false;
-                      _error = null;
-                    }),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
-              Center(
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ProTheme.emerald.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'USTADPLACE\nPRO',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: ProTheme.emeraldDark,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          fontStyle: FontStyle.italic,
-                          height: 1.05,
-                        ),
-                      ),
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: ProTheme.brandInk,
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _otpStep
-                          ? 'Enter 6-digit SMS code'
-                          : _useEmailMode
-                              ? 'Verified Technician Sign In'
-                              : 'Sign in with your registered phone',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: ProTheme.inkPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 28),
-
-              if (!supabaseReady)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: ProTheme.amber.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: ProTheme.amber.withValues(alpha: 0.5),
+                    child: const Icon(
+                      Icons.handyman_rounded,
+                      color: Colors.white,
+                      size: 28,
                     ),
                   ),
-                  child: const Text(
-                    'Preview Build Notice: Add SUPABASE_ANON_KEY in GitHub Secrets for live OTP & database sync — or tap "Explore Live Demo Sandbox" below to test every screen and job flow right now.',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                ),
-
-              if (_error != null) ...[
-                Container(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: ProTheme.crimson.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    _error!,
-                    style: const TextStyle(
-                      color: ProTheme.crimson,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                  const SizedBox(height: 12),
+                  const Text(
+                    'USTADPLACE PRO',
+                    style: TextStyle(
+                      color: ProTheme.brandInk,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.8,
                     ),
                   ),
-                ),
-              ],
-
-              if (!_useEmailMode && !_otpStep) ...[
-                Container(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: ProTheme.emerald.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: ProTheme.emerald.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: const Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.verified_user_outlined,
-                        size: 18,
-                        color: ProTheme.emeraldDark,
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          ProSupabaseService.manualRegistrationMessage,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: ProTheme.emeraldDark,
-                            height: 1.35,
+                  const SizedBox(height: 20),
+                  Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: ProTheme.cardDecoration(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _otpStep
+                              ? 'Enter 6-digit SMS code'
+                              : _useEmailMode
+                                  ? 'Verified Technician Sign In'
+                                  : 'Sign in with your registered phone',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                            color: ProTheme.brandInk,
+                            letterSpacing: -0.4,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: ProTheme.canvas,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '🇵🇰  Pakistan',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Technicians are registered in person by the UstadPlace team.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: ProTheme.inkMuted,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '+92',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: ProTheme.inkMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    labelText: 'Mobile Number',
-                    hintText: '0336 2377416',
-                    prefixText: '+92 ',
-                    filled: true,
-                    fillColor: ProTheme.canvas,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 54,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: ProTheme.emerald,
-                      foregroundColor: ProTheme.obsidian,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: _busy ? null : _sendOtp,
-                    child: Text(
-                      _busy ? 'Sending code...' : 'Send Login Code',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-              ] else if (!_useEmailMode && _otpStep) ...[
-                Text(
-                  'We sent an SMS verification code to ${_phoneCtrl.text}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: ProTheme.inkMuted),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _otpCtrl,
-                  keyboardType: TextInputType.number,
-                  maxLength: 6,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 10,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: '••••••',
-                    filled: true,
-                    fillColor: ProTheme.canvas,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 54,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: ProTheme.obsidian,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: _busy ? null : _verifyOtp,
-                    child: Text(
-                      _busy ? 'Verifying...' : 'Verify & Open Pro Dashboard',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextButton(
-                  onPressed: _resendSec > 0 ? null : _sendOtp,
-                  child: Text(
-                    _resendSec > 0
-                        ? 'Resend SMS code in $_resendSec s'
-                        : 'Resend SMS code',
-                  ),
-                ),
-              ] else ...[
-                Container(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: ProTheme.emerald.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: ProTheme.emerald.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: const Text(
-                    ProSupabaseService.manualRegistrationMessage,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: ProTheme.emeraldDark,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-                TextField(
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: 'Email Address',
-                    filled: true,
-                    fillColor: ProTheme.canvas,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _passCtrl,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    filled: true,
-                    fillColor: ProTheme.canvas,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 54,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: ProTheme.emeraldDark,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: _busy ? null : _submitEmail,
-                    child: Text(
-                      _busy ? 'Signing in...' : 'Sign In',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ),
-              ],
+                        const SizedBox(height: 18),
 
-              const SizedBox(height: 22),
-              const Row(
-                children: [
-                  Expanded(child: Divider()),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      'OR TEST INSTANTLY',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: ProTheme.inkMuted,
-                      ),
+                        // Full-width segmented toggle matching Customer App
+                        if (!_otpStep) ...[
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: ProTheme.mutedSurface,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => setState(() {
+                                      _useEmailMode = false;
+                                      _error = null;
+                                    }),
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 160),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: !_useEmailMode
+                                            ? ProTheme.cardSurface
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: !_useEmailMode
+                                            ? const [
+                                                BoxShadow(
+                                                  color: Color(0x140F172A),
+                                                  blurRadius: 6,
+                                                ),
+                                              ]
+                                            : null,
+                                      ),
+                                      child: Text(
+                                        'Phone (+92)',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                          color: !_useEmailMode
+                                              ? ProTheme.brandInk
+                                              : ProTheme.inkMuted,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => setState(() {
+                                      _useEmailMode = true;
+                                      _otpStep = false;
+                                      _error = null;
+                                    }),
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 160),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _useEmailMode
+                                            ? ProTheme.cardSurface
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: _useEmailMode
+                                            ? const [
+                                                BoxShadow(
+                                                  color: Color(0x140F172A),
+                                                  blurRadius: 6,
+                                                ),
+                                              ]
+                                            : null,
+                                      ),
+                                      child: Text(
+                                        'Email & Password',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                          color: _useEmailMode
+                                              ? ProTheme.brandInk
+                                              : ProTheme.inkMuted,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                        ],
+
+                        if (_error != null) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: ProTheme.crimsonSoftBg,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFFFCA5A5),
+                              ),
+                            ),
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                color: ProTheme.crimson,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+
+                        if (!_useEmailMode && !_otpStep) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: ProTheme.canvas,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: ProTheme.borderHairline,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: ProTheme.cardSurface,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: ProTheme.borderHairline,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    '🇵🇰 +92',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13.5,
+                                      fontFeatures: ProTheme.tabular,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _phoneCtrl,
+                                    keyboardType: TextInputType.phone,
+                                    decoration: const InputDecoration(
+                                      hintText: '3XX XXXXXXX',
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
+                                      isDense: true,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          SizedBox(
+                            height: 52,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: ProTheme.brandInk,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              onPressed: _busy ? null : _sendOtp,
+                              child: Text(
+                                _busy ? 'Sending code...' : 'Send Login Code',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ] else if (!_useEmailMode && _otpStep) ...[
+                          Text(
+                            'We sent an SMS verification code to ${_phoneCtrl.text}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: ProTheme.inkMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: _otpCtrl,
+                            keyboardType: TextInputType.number,
+                            maxLength: 6,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 10,
+                              fontFeatures: ProTheme.tabular,
+                            ),
+                            decoration: const InputDecoration(
+                              hintText: '••••••',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            height: 52,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: ProTheme.brandInk,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              onPressed: _busy ? null : _verifyOtp,
+                              child: Text(
+                                _busy
+                                    ? 'Verifying...'
+                                    : 'Verify & Open Pro Dashboard',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              TextButton(
+                                onPressed: () =>
+                                    setState(() => _otpStep = false),
+                                child: const Text('Change number'),
+                              ),
+                              TextButton(
+                                onPressed: _resendSec > 0 ? null : _sendOtp,
+                                child: Text(
+                                  _resendSec > 0
+                                      ? 'Resend in $_resendSec s'
+                                      : 'Resend code',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ] else ...[
+                          TextField(
+                            controller: _emailCtrl,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              labelText: 'Email Address',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _passCtrl,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Password',
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          SizedBox(
+                            height: 52,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: ProTheme.brandInk,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              onPressed: _busy ? null : _submitEmail,
+                              child: Text(
+                                _busy ? 'Signing in...' : 'Sign In',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  Expanded(child: Divider()),
                 ],
               ),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  side: const BorderSide(color: ProTheme.emeraldDark, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: () {
-                  ProSupabaseService.instance.enterDemoMode(
-                    name: _nameCtrl.text,
-                    phone: _phoneCtrl.text,
-                  );
-                  widget.onAuthenticated();
-                },
-                icon: const Icon(
-                  Icons.bolt_rounded,
-                  color: ProTheme.emeraldDark,
-                ),
-                label: const Text(
-                  'Explore Live Demo Sandbox',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: ProTheme.emeraldDark,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

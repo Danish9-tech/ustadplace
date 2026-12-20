@@ -20,7 +20,7 @@ void main() {
     );
   });
 
-  testWidgets('Pro auth screen displays phone OTP login and demo sandbox option', (tester) async {
+  testWidgets('Pro auth screen displays universal phone OTP & email login without demo sandbox', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: ProTheme.light(),
@@ -28,6 +28,8 @@ void main() {
       ),
     );
     expect(find.text('Sign in with your registered phone'), findsOneWidget);
-    expect(find.text('Explore Live Demo Sandbox'), findsOneWidget);
+    expect(find.text('Phone (+92)'), findsOneWidget);
+    expect(find.text('Email & Password'), findsOneWidget);
+    expect(find.text('Explore Live Demo Sandbox'), findsNothing);
   });
 }
