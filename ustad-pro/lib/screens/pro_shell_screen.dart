@@ -180,6 +180,18 @@ class _ProShellScreenState extends State<ProShellScreen> {
     if (current == null || _togglingDuty) return;
     final nextOnline = !current.isOnline;
 
+    if (nextOnline && current.kycStatus != 'verified') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.fromLTRB(16, 0, 16, 78),
+          content: Text('Please complete Photo Check KYC verification before going online.'),
+        ),
+      );
+      setState(() => _tabIndex = 4);
+      return;
+    }
+
     setState(() {
       _togglingDuty = true;
       _worker = current.copyWith(isOnline: nextOnline);
@@ -830,109 +842,6 @@ class _ProShellScreenState extends State<ProShellScreen> {
                 ),
               ),
             ),
-
-          // Signature Yango-Pro-Inspired Persistent Bottom-Left Active ON/OFF Toggle
-          Positioned(
-            bottom: 14,
-            left: 14,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: _toggleDuty,
-                  child: Container(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                  decoration: BoxDecoration(
-                    color: _activeJob != null
-                        ? ProTheme.amber
-                        : worker.isOnline
-                            ? ProTheme.emeraldDark
-                            : ProTheme.offlineSlate,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.4),
-                      width: 2,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black38, blurRadius: 16),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: worker.isOnline
-                              ? Colors.white
-                              : Colors.redAccent,
-                        ),
-                      )
-                          .animate(
-                            target: worker.isOnline ? 1 : 0,
-                            onPlay: (c) => c.repeat(reverse: true),
-                          )
-                          .scaleXY(begin: 0.9, end: 1.25, duration: 850.ms),
-                      const SizedBox(width: 8),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'DUTY',
-                            style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white70,
-                            ),
-                          ),
-                          Text(
-                            _activeJob != null
-                                ? 'BUSY'
-                                : worker.isOnline
-                                    ? 'Active ON'
-                                    : 'Offline',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 38,
-                        height: 22,
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Align(
-                          alignment: worker.isOnline
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: Container(
-                            width: 18,
-                            height: 18,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            ),
-          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(

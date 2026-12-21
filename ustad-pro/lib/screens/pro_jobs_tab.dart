@@ -111,6 +111,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
                 children: [
                   // Header: Greeting + Name + Prominent Online / Offline Pill
+                  // Pill positioned with adequate top margin to avoid overflow below
                   Row(
                     children: [
                       Expanded(
@@ -139,8 +140,8 @@ class _ProJobsTabState extends State<ProJobsTab> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      InkWell(
+      const SizedBox(width: 10),
+      InkWell(
                         onTap: widget.onToggleDuty,
                         borderRadius:
                             BorderRadius.circular(ProTheme.pillRadius),

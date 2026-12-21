@@ -269,7 +269,7 @@ class ProInboxTab extends StatelessWidget {
                       context,
                       title: 'KYC Verified & All Checks Clear',
                       body:
-                          'Your CNIC & Live Selfie KYC is approved (${worker.kycStatus}) and your account has no warnings. Toggle the bottom-left DUTY pill whenever you are ready to go online.',
+                          'Your CNIC & Live Selfie KYC is approved (${worker.kycStatus}) and your account has no warnings. Toggle the Online/Offline switch in the top header whenever you are ready to go online.',
                     );
                   } else {
                     onOpenKyc();

@@ -875,15 +875,43 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                     : const Color(0xFF6EE7B7),
                               ),
                             ),
-                            child: Text(
-                              _statusMsg!,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: _isError
-                                    ? UstadTheme.crimson
-                                    : UstadTheme.emeraldDark,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _statusMsg!,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: _isError
+                                        ? UstadTheme.crimson
+                                        : UstadTheme.emeraldDark,
+                                  ),
+                                ),
+                                if (_statusMsg!.toLowerCase().contains('already exists') || _statusMsg!.toLowerCase().contains('try signing in')) ...[
+                                  const SizedBox(height: 8),
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(0, 32),
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        _isEmailSignUp = false;
+                                        _statusMsg = null;
+                                      });
+                                    },
+                                    child: const Text(
+                                      'Switch to Sign In →',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        color: UstadTheme.brandInk,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],

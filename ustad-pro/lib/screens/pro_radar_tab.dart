@@ -46,8 +46,9 @@ class _ProRadarTabState extends State<ProRadarTab> {
         const SizedBox(height: 14),
 
         // Pilot Zones Horizontal Demand Strip
+        // Increased height and made text flexible for 1.3x font scale
         SizedBox(
-          height: 106,
+          height: 145,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: ProConfig.pilotZones.length,
@@ -55,7 +56,7 @@ class _ProRadarTabState extends State<ProRadarTab> {
             itemBuilder: (ctx, i) {
               final z = ProConfig.pilotZones[i];
               return Container(
-                width: 175,
+                width: 185,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
@@ -106,7 +107,7 @@ class _ProRadarTabState extends State<ProRadarTab> {
                     ),
                     Text(
                       isUrdu ? z.nameUr : z.nameEn,
-                      maxLines: 1,
+                      maxLines: 2,  // Increased from 1 to 2 for 1.3x font scale
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
@@ -128,32 +129,28 @@ class _ProRadarTabState extends State<ProRadarTab> {
         ),
         const SizedBox(height: 16),
 
-        // Trade filter chips
-        SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: const Text('All Trades'),
-                  selected: _tradeFilter == null,
-                  onSelected: (_) => setState(() => _tradeFilter = null),
-                ),
+        // Trade filter chips with flexible wrapping
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('All Trades'),
+              selected: _tradeFilter == null,
+              onSelected: (_) => setState(() => _tradeFilter = null),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+            ...ProConfig.trades.map(
+              (t) => ChoiceChip(
+                label: Text(isUrdu ? t.labelUr : t.labelEn),
+                selected: _tradeFilter == t.id,
+                onSelected: (_) => setState(() => _tradeFilter = t.id),
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
-              ...ProConfig.trades.map(
-                (t) => Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(isUrdu ? t.labelUr : t.labelEn),
-                    selected: _tradeFilter == t.id,
-                    onSelected: (_) => setState(() => _tradeFilter = t.id),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         const SizedBox(height: 14),
 

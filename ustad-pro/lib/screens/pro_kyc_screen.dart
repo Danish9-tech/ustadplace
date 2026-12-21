@@ -45,12 +45,18 @@ class _ProKycScreenState extends State<ProKycScreen> {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.worker.fullName);
     _phoneCtrl = TextEditingController(text: widget.worker.phone);
-    _cnicCtrl = TextEditingController(text: widget.worker.cnicNumber);
+    final cnic = widget.worker.cnicNumber;
+    _cnicCtrl = TextEditingController(
+      text: (cnic.startsWith('PENDING-') || cnic.isEmpty) ? '' : cnic,
+    );
     _rateCtrl =
         TextEditingController(text: widget.worker.startingRatePkr.toString());
     _expCtrl =
         TextEditingController(text: widget.worker.experienceYears.toString());
-    _bioCtrl = TextEditingController(text: widget.worker.bioEn);
+    final bio = widget.worker.bioEn;
+    _bioCtrl = TextEditingController(
+      text: (bio.contains('Complete CNIC Photo Check') || bio.isEmpty) ? '' : bio,
+    );
     _trade = widget.worker.trade;
     _zoneId = widget.worker.neighborhoodId;
   }
@@ -97,10 +103,42 @@ class _ProKycScreenState extends State<ProKycScreen> {
   }
 
   Future<void> _submit() async {
-    if (_cnicCtrl.text.trim().length < 13) {
+    if (_cnicCtrl.text.replaceAll(RegExp(r'\D'), '').length != 13) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enter your valid 13-digit CNIC (e.g. 42101-1234567-1).'),
+          content: Text('Enter a valid 13-digit CNIC (e.g. 42101-7482910-1).'),
+        ),
+      );
+      return;
+    }
+    if (_bioCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter your tools & specialties bio.'),
+        ),
+      );
+      return;
+    }
+    if (_frontBytes == null && (widget.worker.cnicFrontUrl == null || widget.worker.cnicFrontUrl!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('CNIC Front photo is required.'),
+        ),
+      );
+      return;
+    }
+    if (_backBytes == null && (widget.worker.cnicBackUrl == null || widget.worker.cnicBackUrl!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('CNIC Back photo is required.'),
+        ),
+      );
+      return;
+    }
+    if (_selfieBytes == null && (widget.worker.selfieUrl == null || widget.worker.selfieUrl!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Live Selfie photo is required.'),
         ),
       );
       return;
@@ -431,16 +469,19 @@ class _PhotoTile extends StatelessWidget {
               children: [
                 InkWell(
                   onTap: onCamera,
+                  borderRadius: BorderRadius.circular(8),
                   child: const Padding(
-                    padding: EdgeInsets.all(4),
-                    child: Icon(Icons.camera_alt_rounded, size: 16),
+                    padding: EdgeInsets.all(10),
+                    child: Icon(Icons.camera_alt_rounded, size: 20),
                   ),
                 ),
+                const SizedBox(width: 8),
                 InkWell(
                   onTap: onPick,
+                  borderRadius: BorderRadius.circular(8),
                   child: const Padding(
-                    padding: EdgeInsets.all(4),
-                    child: Icon(Icons.photo_library_rounded, size: 16),
+                    padding: EdgeInsets.all(10),
+                    child: Icon(Icons.photo_library_rounded, size: 20),
                   ),
                 ),
               ],

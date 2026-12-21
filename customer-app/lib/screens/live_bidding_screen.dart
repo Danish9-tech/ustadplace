@@ -336,35 +336,39 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                         },
                       ),
 
-                      if (quotes.isEmpty && legacyBids.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 44),
-                          decoration: UstadTheme.cardDecoration(elevated: false),
-                          child: Column(
-                            children: [
-                              const CircularProgressIndicator(
-                                color: UstadTheme.brandTeal,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Sharing "${job.titleEn}" with nearby online ${job.trade.labelEn}s...',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800),
-                              ),
-                              const SizedBox(height: 6),
-                              const Text(
-                                'Multiple verified Ustads receive your request simultaneously and can chat or send itemized quotes.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: UstadTheme.slateMuted,
+                      if (quotes.isEmpty && legacyBids.isEmpty) ...[
+                        if (job.zeroOnlineFlagged)
+                          const SizedBox.shrink()
+                        else
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 24, vertical: 44),
+                            decoration: UstadTheme.cardDecoration(elevated: false),
+                            child: Column(
+                              children: [
+                                const CircularProgressIndicator(
+                                  color: UstadTheme.brandTeal,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Sharing "${job.titleEn}" with nearby online ${job.trade.labelEn}s...',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800),
+                                ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Multiple verified Ustads receive your request simultaneously and can chat or send itemized quotes.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: UstadTheme.slateMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                      ],
 
                       ...quotes.map((q) {
                         final techName = q.technicianName ?? 'Verified Ustad';
