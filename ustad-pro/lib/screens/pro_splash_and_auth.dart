@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -442,6 +443,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
   final TextEditingController _otpCtrl = TextEditingController();
   final TextEditingController _emailCtrl = TextEditingController();
   final TextEditingController _passCtrl = TextEditingController();
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -600,7 +602,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ProTheme.canvas,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -615,20 +617,20 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                     width: 56,
                     height: 56,
                     decoration: BoxDecoration(
-                      color: ProTheme.brandInk,
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.handyman_rounded,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onPrimary,
                       size: 28,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'USTADPLACE PRO',
                     style: TextStyle(
-                      color: ProTheme.brandInk,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.8,
@@ -637,7 +639,13 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                   const SizedBox(height: 20),
                   Container(
                     padding: const EdgeInsets.all(22),
-                    decoration: ProTheme.cardDecoration(),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: Theme.of(context).dividerColor,
+                      ),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -648,20 +656,20 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                   ? 'CREATE TECHNICIAN ACCOUNT'
                                   : 'TECHNICIAN SIGN IN',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w900,
-                            color: ProTheme.brandInk,
+                            color: Theme.of(context).colorScheme.onSurface,
                             letterSpacing: -0.4,
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           ProSupabaseService.pendingKycNotice,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: ProTheme.inkMuted,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         if (_isSignUp && !_otpStep) ...[
@@ -669,20 +677,21 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: ProTheme.canvas,
+                              color: Theme.of(context).scaffoldBackgroundColor,
                               borderRadius: BorderRadius.circular(14),
-                              border:
-                                  Border.all(color: ProTheme.borderHairline),
+                              border: Border.all(
+                                color: Theme.of(context).dividerColor,
+                              ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Start earning in 3 steps',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
-                                    color: ProTheme.brandInk,
+                                    color: Theme.of(context).colorScheme.onSurface,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -701,9 +710,9 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                       children: [
                                         Text(
                                           item.$1,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11.5,
-                                            color: ProTheme.brandInk,
+                                            color: Theme.of(context).colorScheme.onSurface,
                                           ),
                                         ),
                                         Container(
@@ -711,10 +720,9 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                               horizontal: 8, vertical: 2),
                                           decoration: BoxDecoration(
                                             color: item.$2 == 'Step 1'
-                                                ? ProTheme.onlineSoftBg
-                                                : ProTheme.mutedSurface,
-                                            borderRadius: BorderRadius.circular(
-                                                ProTheme.pillRadius),
+                                                ? Theme.of(context).colorScheme.primaryContainer
+                                                : Theme.of(context).colorScheme.surfaceContainerHighest,
+                                            borderRadius: BorderRadius.circular(ProTheme.pillRadius),
                                           ),
                                           child: Text(
                                             item.$2,
@@ -722,8 +730,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                               fontSize: 10,
                                               fontWeight: FontWeight.w800,
                                               color: item.$2 == 'Step 1'
-                                                  ? ProTheme.emeraldDark
-                                                  : ProTheme.inkMuted,
+                                                  ? Theme.of(context).colorScheme.onPrimaryContainer
+                                                  : Theme.of(context).colorScheme.onSurfaceVariant,
                                             ),
                                           ),
                                         ),
@@ -731,11 +739,11 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                     ),
                                   ),
                                 const SizedBox(height: 6),
-                                const Text(
+                                Text(
                                   'You can browse jobs now. Going online unlocks after review — usually within 2 hours.',
                                   style: TextStyle(
                                     fontSize: 10.5,
-                                    color: ProTheme.inkMuted,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
@@ -775,7 +783,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                           Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
-                              color: ProTheme.mutedSurface,
+                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Row(
@@ -785,7 +793,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                     button: true,
                                     excludeSemantics: true,
                                     selected: !_useEmailMode,
-                                    label: 'Sign in with Phone',
+                                    label: _isSignUp ? 'Sign up with Phone' : 'Sign in with Phone',
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(10),
                                       onTap: () => setState(() {
@@ -804,14 +812,14 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: !_useEmailMode
-                                              ? ProTheme.cardSurface
+                                              ? Theme.of(context).cardColor
                                               : Colors.transparent,
                                           borderRadius:
                                               BorderRadius.circular(10),
                                           boxShadow: !_useEmailMode
-                                              ? const [
+                                              ? [
                                                   BoxShadow(
-                                                    color: Color(0x140F172A),
+                                                    color: Theme.of(context).shadowColor.withValues(alpha: 0.1),
                                                     blurRadius: 6,
                                                   ),
                                                 ]
@@ -828,8 +836,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                               fontWeight: FontWeight.w800,
                                               fontSize: 13.5,
                                               color: !_useEmailMode
-                                                  ? ProTheme.brandInk
-                                                  : ProTheme.inkMuted,
+                                                  ? Theme.of(context).colorScheme.onSurface
+                                                  : Theme.of(context).colorScheme.onSurfaceVariant,
                                             ),
                                           ),
                                         ),
@@ -842,7 +850,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                     button: true,
                                     excludeSemantics: true,
                                     selected: _useEmailMode,
-                                    label: 'Sign in with Email',
+                                    label: _isSignUp ? 'Sign up with Email' : 'Sign in with Email',
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(10),
                                       onTap: () => setState(() {
@@ -862,14 +870,14 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: _useEmailMode
-                                              ? ProTheme.cardSurface
+                                              ? Theme.of(context).cardColor
                                               : Colors.transparent,
                                           borderRadius:
                                               BorderRadius.circular(10),
                                           boxShadow: _useEmailMode
-                                              ? const [
+                                              ? [
                                                   BoxShadow(
-                                                    color: Color(0x140F172A),
+                                                    color: Theme.of(context).shadowColor.withValues(alpha: 0.1),
                                                     blurRadius: 6,
                                                   ),
                                                 ]
@@ -886,8 +894,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                               fontWeight: FontWeight.w800,
                                               fontSize: 13.5,
                                               color: _useEmailMode
-                                                  ? ProTheme.brandInk
-                                                  : ProTheme.inkMuted,
+                                                  ? Theme.of(context).colorScheme.onSurface
+                                                  : Theme.of(context).colorScheme.onSurfaceVariant,
                                             ),
                                           ),
                                         ),
@@ -906,19 +914,55 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             margin: const EdgeInsets.only(bottom: 14),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: ProTheme.crimsonSoftBg,
+                              color: Theme.of(context).colorScheme.errorContainer,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: const Color(0xFFFCA5A5),
+                                color: Theme.of(context).colorScheme.error,
                               ),
                             ),
-                            child: Text(
-                              _error!,
-                              style: const TextStyle(
-                                color: ProTheme.crimson,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _error!,
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onErrorContainer,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (_isSignUp &&
+                                    (_error!.toLowerCase().contains('already exists') ||
+                                        _error!.toLowerCase().contains('try signing in'))) ...[
+                                  const SizedBox(height: 4),
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4),
+                                      minimumSize: const Size(48, 48),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.padded,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        _isSignUp = false;
+                                        _error = null;
+                                      });
+                                    },
+                                    child: Text(
+                                      'Switch to Sign In \u2192',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],
@@ -930,12 +974,12 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: ProTheme.canvas,
+                              color: Theme.of(context).scaffoldBackgroundColor,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: _phoneError != null
-                                    ? ProTheme.crimson
-                                    : ProTheme.borderHairline,
+                                    ? Theme.of(context).colorScheme.error
+                                    : Theme.of(context).dividerColor,
                                 width: 1.2,
                               ),
                             ),
@@ -947,18 +991,19 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: ProTheme.cardSurface,
+                                    color: Theme.of(context).cardColor,
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: ProTheme.borderHairline,
+                                      color: Theme.of(context).dividerColor,
                                     ),
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     '🇵🇰 +92',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 13,
                                       fontFeatures: ProTheme.tabular,
+                                      color: Theme.of(context).colorScheme.onSurface,
                                     ),
                                   ),
                                 ),
@@ -967,6 +1012,10 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                   child: TextField(
                                     controller: _phoneCtrl,
                                     keyboardType: TextInputType.phone,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
+                                      LengthLimitingTextInputFormatter(12),
+                                    ],
                                     scrollPadding:
                                         const EdgeInsets.only(bottom: 120),
                                     onChanged: (_) {
@@ -974,9 +1023,9 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                         setState(() => _phoneError = null);
                                       }
                                     },
-                                    decoration: const InputDecoration(
+                                    decoration: InputDecoration(
                                       labelText: 'Mobile',
-                                      hintText: '300 1234567',
+                                      hintText: '0300-1234567',
                                       floatingLabelBehavior:
                                           FloatingLabelBehavior.never,
                                       border: InputBorder.none,
@@ -984,9 +1033,12 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                       focusedBorder: InputBorder.none,
                                       filled: false,
                                       isDense: false,
-                                      contentPadding: EdgeInsets.symmetric(
+                                      contentPadding: const EdgeInsets.symmetric(
                                         horizontal: 6,
                                         vertical: 14,
+                                      ),
+                                      labelStyle: TextStyle(
+                                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ),
@@ -1000,10 +1052,10 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               padding: const EdgeInsets.only(left: 12),
                               child: Text(
                                 _phoneError!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: ProTheme.crimson,
+                                  color: Theme.of(context).colorScheme.error,
                                 ),
                               ),
                             ),
@@ -1054,8 +1106,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: ProTheme.brandInk,
-                                foregroundColor: Colors.white,
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
                                   vertical: 14,
@@ -1079,9 +1131,9 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                           Text(
                             'We sent an SMS verification code to ${_phoneCtrl.text}',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: ProTheme.inkMuted,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -1095,11 +1147,12 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                 setState(() => _otpError = null);
                               }
                             },
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 10,
                               fontFeatures: ProTheme.tabular,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                             decoration: InputDecoration(
                               labelText: 'SMS Code',
@@ -1115,8 +1168,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: ProTheme.brandInk,
-                                foregroundColor: Colors.white,
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
                                   vertical: 14,
@@ -1183,6 +1236,10 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             TextField(
                               controller: _phoneCtrl,
                               keyboardType: TextInputType.phone,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
+                                LengthLimitingTextInputFormatter(12),
+                              ],
                               scrollPadding:
                                   const EdgeInsets.only(bottom: 120),
                               onChanged: (_) {
@@ -1192,7 +1249,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               },
                               decoration: InputDecoration(
                                 labelText: 'Phone Number *',
-                                hintText: '0300-1234567',
+                                hintText: 'e.g. 0300-1234567',
                                 floatingLabelBehavior:
                                     FloatingLabelBehavior.always,
                                 errorText: _phoneError,
@@ -1237,7 +1294,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               }
                             },
                             decoration: InputDecoration(
-                              labelText: 'Email Address',
+                              labelText: _isSignUp ? 'Email Address *' : 'Email Address',
                               hintText: 'you@example.com',
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
@@ -1248,7 +1305,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                           const SizedBox(height: 12),
                           TextField(
                             controller: _passCtrl,
-                            obscureText: true,
+                            obscureText: _obscurePassword,
                             scrollPadding: const EdgeInsets.only(bottom: 140),
                             onChanged: (_) {
                               if (_passwordError != null) {
@@ -1256,12 +1313,25 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               }
                             },
                             decoration: InputDecoration(
-                              labelText: 'Password',
+                              labelText: _isSignUp ? 'Password *' : 'Password',
                               hintText: 'Min 6 characters',
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
                               errorText: _passwordError,
                               errorMaxLines: 2,
+                              suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(height: 18),
@@ -1269,8 +1339,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: ProTheme.brandInk,
-                                foregroundColor: Colors.white,
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
                                   vertical: 14,

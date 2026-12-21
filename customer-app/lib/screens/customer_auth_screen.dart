@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../services/supabase_service.dart';
 import '../theme/ustad_theme.dart';
@@ -101,19 +102,19 @@ class _CustomerYangoIntroGateState extends State<CustomerYangoIntroGate> {
     }
 
     return Scaffold(
-      backgroundColor: UstadTheme.surfaceBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'Just a moment',
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w900,
-                  color: UstadTheme.brandInk,
+                  color: Theme.of(context).colorScheme.onSurface,
                   letterSpacing: -0.6,
                 ),
               ),
@@ -176,6 +177,7 @@ class CustomerAuthScreen extends StatefulWidget {
 
 class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   final _phoneCtrl = TextEditingController();
+  final _emailPhoneCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
@@ -208,6 +210,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   @override
   void dispose() {
     _phoneCtrl.dispose();
+    _emailPhoneCtrl.dispose();
     _otpCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
@@ -282,7 +285,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
     final name = _nameCtrl.text.trim();
-    final phone = _phoneCtrl.text.trim();
+    final phone = _emailPhoneCtrl.text.trim();
 
     String? nameErr;
     String? phoneErr;
@@ -295,7 +298,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     if (_isEmailSignUp &&
         phone.isNotEmpty &&
         CustomerSupabaseService.toE164Pakistan(phone) == null) {
-      phoneErr = 'Enter a valid number (03XX-XXXXXXX).';
+      phoneErr = 'Enter a valid number (e.g. 0300-1234567).';
     }
     if (email.isEmpty || !_emailRegex.hasMatch(email)) {
       emailErr = 'Enter a valid email address.';
@@ -378,13 +381,16 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: UstadTheme.surfaceBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 56),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
@@ -394,20 +400,20 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                     width: 56,
                     height: 56,
                     decoration: BoxDecoration(
-                      color: UstadTheme.brandInk,
+                      color: isDark ? theme.colorScheme.primary : UstadTheme.brandInk,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.handyman_rounded,
-                      color: Colors.white,
+                      color: isDark ? theme.colorScheme.onPrimary : Colors.white,
                       size: 28,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'USTADPLACE',
                     style: TextStyle(
-                      color: UstadTheme.brandInk,
+                      color: theme.colorScheme.onSurface,
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.8,
@@ -416,7 +422,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                   const SizedBox(height: 20),
                   Container(
                     padding: const EdgeInsets.all(22),
-                    decoration: UstadTheme.cardDecoration(),
+                    decoration: UstadTheme.cardDecoration(
+                      color: theme.cardTheme.color ?? theme.colorScheme.surface,
+                      borderColor: isDark ? Colors.white10 : UstadTheme.borderHairline,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -427,10 +436,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                   : 'SIGN IN WITH EMAIL')
                               : 'ENTER YOUR PHONE NUMBER',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w900,
-                            color: UstadTheme.brandInk,
+                            color: theme.colorScheme.onSurface,
                             letterSpacing: -0.4,
                           ),
                         ),
@@ -451,7 +460,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
+                            color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Row(
@@ -480,10 +489,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: !_useEmailMode
-                                            ? UstadTheme.surfaceCard
+                                            ? (isDark ? Colors.white.withValues(alpha: 0.1) : UstadTheme.surfaceCard)
                                             : Colors.transparent,
                                         borderRadius: BorderRadius.circular(10),
-                                        boxShadow: !_useEmailMode
+                                        boxShadow: !_useEmailMode && !isDark
                                             ? const [
                                                 BoxShadow(
                                                   color: Color(0x140F172A),
@@ -503,7 +512,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                             fontWeight: FontWeight.w800,
                                             fontSize: 13.5,
                                             color: !_useEmailMode
-                                                ? UstadTheme.brandInk
+                                                ? theme.colorScheme.onSurface
                                                 : UstadTheme.slateMuted,
                                           ),
                                         ),
@@ -537,10 +546,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: _useEmailMode
-                                            ? UstadTheme.surfaceCard
+                                            ? (isDark ? Colors.white.withValues(alpha: 0.1) : UstadTheme.surfaceCard)
                                             : Colors.transparent,
                                         borderRadius: BorderRadius.circular(10),
-                                        boxShadow: _useEmailMode
+                                        boxShadow: _useEmailMode && !isDark
                                             ? const [
                                                 BoxShadow(
                                                   color: Color(0x140F172A),
@@ -560,7 +569,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                             fontWeight: FontWeight.w800,
                                             fontSize: 13.5,
                                             color: _useEmailMode
-                                                ? UstadTheme.brandInk
+                                                ? theme.colorScheme.onSurface
                                                 : UstadTheme.slateMuted,
                                           ),
                                         ),
@@ -581,12 +590,12 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: UstadTheme.surfaceBg,
+                              color: theme.inputDecorationTheme.fillColor ?? UstadTheme.surfaceBg,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: _phoneError != null
                                     ? UstadTheme.crimson
-                                    : UstadTheme.borderHairline,
+                                    : (isDark ? Colors.white24 : UstadTheme.borderHairline),
                                 width: 1.2,
                               ),
                             ),
@@ -598,10 +607,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: UstadTheme.surfaceCard,
+                                    color: isDark ? Colors.white.withValues(alpha: 0.05) : UstadTheme.surfaceCard,
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: UstadTheme.borderHairline,
+                                      color: isDark ? Colors.white10 : UstadTheme.borderHairline,
                                     ),
                                   ),
                                   child: const Text(
@@ -618,6 +627,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                   child: TextField(
                                     controller: _phoneCtrl,
                                     keyboardType: TextInputType.phone,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
+                                      LengthLimitingTextInputFormatter(12),
+                                    ],
                                     scrollPadding:
                                         const EdgeInsets.only(bottom: 120),
                                     onChanged: (_) {
@@ -627,7 +640,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                     },
                                     decoration: const InputDecoration(
                                       labelText: 'Mobile',
-                                      hintText: '300 1234567',
+                                      hintText: '0300-1234567',
                                       floatingLabelBehavior:
                                           FloatingLabelBehavior.never,
                                       border: InputBorder.none,
@@ -694,8 +707,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                             constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: UstadTheme.brandInk,
-                                foregroundColor: Colors.white,
+                                backgroundColor: isDark ? theme.colorScheme.primary : UstadTheme.brandInk,
+                                foregroundColor: isDark ? theme.colorScheme.onPrimary : Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
                                   vertical: 14,
@@ -764,8 +777,12 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                             ),
                             const SizedBox(height: 10),
                             TextField(
-                              controller: _phoneCtrl,
+                              controller: _emailPhoneCtrl,
                               keyboardType: TextInputType.phone,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
+                                LengthLimitingTextInputFormatter(12),
+                              ],
                               scrollPadding:
                                   const EdgeInsets.only(bottom: 120),
                               onChanged: (_) {
@@ -833,8 +850,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                             constraints: const BoxConstraints(minHeight: 52),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: UstadTheme.brandInk,
-                                foregroundColor: Colors.white,
+                                backgroundColor: isDark ? theme.colorScheme.primary : UstadTheme.brandInk,
+                                foregroundColor: isDark ? theme.colorScheme.onPrimary : Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
                                   vertical: 14,
@@ -892,9 +909,9 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                   const SizedBox(height: 8),
                                   TextButton(
                                     style: TextButton.styleFrom(
-                                      padding: EdgeInsets.zero,
-                                      minimumSize: const Size(0, 32),
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                                      minimumSize: const Size(48, 48),
+                                      tapTargetSize: MaterialTapTargetSize.padded,
                                     ),
                                     onPressed: () {
                                       setState(() {
@@ -902,11 +919,11 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                         _statusMsg = null;
                                       });
                                     },
-                                    child: const Text(
+                                    child: Text(
                                       'Switch to Sign In →',
                                       style: TextStyle(
                                         fontWeight: FontWeight.w800,
-                                        color: UstadTheme.brandInk,
+                                        color: theme.colorScheme.primary,
                                       ),
                                     ),
                                   ),
@@ -932,6 +949,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                       ),
                       Semantics(
                         link: true,
+                        excludeSemantics: true,
                         label: 'User Agreement',
                         child: InkWell(
                           borderRadius: BorderRadius.circular(8),
@@ -949,11 +967,11 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               horizontal: 6,
                               vertical: 12,
                             ),
-                            child: const Text(
+                            child: Text(
                               'User Agreement',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: UstadTheme.brandTeal,
+                                color: theme.colorScheme.secondary,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -969,6 +987,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                       ),
                       Semantics(
                         link: true,
+                        excludeSemantics: true,
                         label: 'Privacy Policy',
                         child: InkWell(
                           borderRadius: BorderRadius.circular(8),
@@ -986,11 +1005,11 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               horizontal: 6,
                               vertical: 12,
                             ),
-                            child: const Text(
+                            child: Text(
                               'Privacy Policy',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: UstadTheme.brandTeal,
+                                color: theme.colorScheme.secondary,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),

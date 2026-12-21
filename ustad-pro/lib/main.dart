@@ -24,7 +24,7 @@ class UstadPlaceProApp extends StatefulWidget {
 
 class _UstadPlaceProAppState extends State<UstadPlaceProApp> {
   bool _isUrdu = false;
-  bool _isDark = false;
+  ThemeMode? _themeOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -33,21 +33,29 @@ class _UstadPlaceProAppState extends State<UstadPlaceProApp> {
       debugShowCheckedModeBanner: false,
       theme: ProTheme.light(),
       darkTheme: ProTheme.dark(),
-      themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
-      home: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: _isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-        child: Directionality(
-          textDirection: _isUrdu ? TextDirection.rtl : TextDirection.ltr,
-          child: ProEntryGate(
-            authenticatedBuilder: (onSignedOut) => ProShellScreen(
-              isUrdu: _isUrdu,
-              isDark: _isDark,
-              onToggleLanguage: () => setState(() => _isUrdu = !_isUrdu),
-              onToggleDark: () => setState(() => _isDark = !_isDark),
-              onSignedOut: onSignedOut,
+      themeMode: _themeOverride ?? ThemeMode.system,
+      home: Builder(
+        builder: (ctx) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: isDark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
+            child: Directionality(
+              textDirection: _isUrdu ? TextDirection.rtl : TextDirection.ltr,
+              child: ProEntryGate(
+                authenticatedBuilder: (onSignedOut) => ProShellScreen(
+                  isUrdu: _isUrdu,
+                  isDark: isDark,
+                  onToggleLanguage: () => setState(() => _isUrdu = !_isUrdu),
+                  onToggleDark: () => setState(() => _themeOverride =
+                      isDark ? ThemeMode.light : ThemeMode.dark),
+                  onSignedOut: onSignedOut,
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

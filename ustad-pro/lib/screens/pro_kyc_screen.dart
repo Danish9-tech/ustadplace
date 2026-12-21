@@ -111,7 +111,7 @@ class _ProKycScreenState extends State<ProKycScreen> {
       );
       return;
     }
-    if (_bioCtrl.text.trim().isEmpty) {
+    if (_bioCtrl.text.trim().isEmpty || _bioCtrl.text.trim().toLowerCase() == 'verified-on-file') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please enter your tools & specialties bio.'),
@@ -119,7 +119,11 @@ class _ProKycScreenState extends State<ProKycScreen> {
       );
       return;
     }
-    if (_frontBytes == null && (widget.worker.cnicFrontUrl == null || widget.worker.cnicFrontUrl!.isEmpty)) {
+    final bool hasFront = _frontBytes != null ||
+        (widget.worker.cnicFrontUrl != null &&
+            widget.worker.cnicFrontUrl!.isNotEmpty &&
+            widget.worker.cnicFrontUrl != 'verified-on-file');
+    if (!hasFront) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('CNIC Front photo is required.'),
@@ -127,7 +131,12 @@ class _ProKycScreenState extends State<ProKycScreen> {
       );
       return;
     }
-    if (_backBytes == null && (widget.worker.cnicBackUrl == null || widget.worker.cnicBackUrl!.isEmpty)) {
+
+    final bool hasBack = _backBytes != null ||
+        (widget.worker.cnicBackUrl != null &&
+            widget.worker.cnicBackUrl!.isNotEmpty &&
+            widget.worker.cnicBackUrl != 'verified-on-file');
+    if (!hasBack) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('CNIC Back photo is required.'),
@@ -135,7 +144,12 @@ class _ProKycScreenState extends State<ProKycScreen> {
       );
       return;
     }
-    if (_selfieBytes == null && (widget.worker.selfieUrl == null || widget.worker.selfieUrl!.isEmpty)) {
+
+    final bool hasSelfie = _selfieBytes != null ||
+        (widget.worker.selfieUrl != null &&
+            widget.worker.selfieUrl!.isNotEmpty &&
+            widget.worker.selfieUrl != 'verified-on-file');
+    if (!hasSelfie) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Live Selfie photo is required.'),
@@ -146,9 +160,18 @@ class _ProKycScreenState extends State<ProKycScreen> {
 
     setState(() => _submitting = true);
     try {
-      String frontUrl = widget.worker.cnicFrontUrl ?? 'verified-on-file';
-      String backUrl = widget.worker.cnicBackUrl ?? 'verified-on-file';
-      String selfieUrl = widget.worker.selfieUrl ?? 'verified-on-file';
+      String? frontUrl = (widget.worker.cnicFrontUrl == 'verified-on-file' ||
+              (widget.worker.cnicFrontUrl?.isEmpty ?? true))
+          ? null
+          : widget.worker.cnicFrontUrl;
+      String? backUrl = (widget.worker.cnicBackUrl == 'verified-on-file' ||
+              (widget.worker.cnicBackUrl?.isEmpty ?? true))
+          ? null
+          : widget.worker.cnicBackUrl;
+      String? selfieUrl = (widget.worker.selfieUrl == 'verified-on-file' ||
+              (widget.worker.selfieUrl?.isEmpty ?? true))
+          ? null
+          : widget.worker.selfieUrl;
 
       if (_frontBytes != null) {
         frontUrl = await ProSupabaseService.instance
@@ -164,6 +187,18 @@ class _ProKycScreenState extends State<ProKycScreen> {
         selfieUrl = await ProSupabaseService.instance
                 .uploadKycImage(kind: 'selfie', bytes: _selfieBytes!) ??
             selfieUrl;
+      }
+
+      if (frontUrl == null || backUrl == null || selfieUrl == null) {
+        if (!mounted) return;
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Photo upload failed. Check your connection and try again.'),
+          ),
+        );
+        return;
       }
 
       final res = await ProSupabaseService.instance.submitKycOnboarding(
@@ -464,24 +499,31 @@ class _PhotoTile extends StatelessWidget {
               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 4,
+              runSpacing: 2,
               children: [
-                InkWell(
-                  onTap: onCamera,
-                  borderRadius: BorderRadius.circular(8),
-                  child: const Padding(
-                    padding: EdgeInsets.all(10),
-                    child: Icon(Icons.camera_alt_rounded, size: 20),
+                Tooltip(
+                  message: 'Take $label photo',
+                  child: InkWell(
+                    onTap: onCamera,
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(Icons.camera_alt_rounded, size: 20),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: onPick,
-                  borderRadius: BorderRadius.circular(8),
-                  child: const Padding(
-                    padding: EdgeInsets.all(10),
-                    child: Icon(Icons.photo_library_rounded, size: 20),
+                Tooltip(
+                  message: 'Choose $label photo',
+                  child: InkWell(
+                    onTap: onPick,
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(Icons.photo_library_rounded, size: 20),
+                    ),
                   ),
                 ),
               ],

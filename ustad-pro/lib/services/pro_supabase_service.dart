@@ -10,8 +10,20 @@ class ProAuthResult {
   const ProAuthResult({required this.ok, this.error});
 }
 
-String _friendlyProAuthError(Object error) {
+String _friendlyProAuthError(Object error, {bool isSignUp = false}) {
   debugPrint('ProAuth error: $error');
+  if (error is PostgrestException) {
+    final msg = error.message.toLowerCase();
+    if (error.code == '23505' ||
+        msg.contains('profiles_phone_key') ||
+        (msg.contains('duplicate key') && msg.contains('phone'))) {
+      return 'This mobile number is already registered to another account. Try signing in or use a different number.';
+    }
+    if (msg.contains('duplicate key') || msg.contains('unique')) {
+      return 'An account with this information already exists. Try signing in.';
+    }
+    return error.message;
+  }
   if (error is AuthException) {
     final msg = error.message.toLowerCase();
     final status = error.statusCode;
@@ -36,25 +48,43 @@ String _friendlyProAuthError(Object error) {
         msg.contains('otp')) {
       return 'Invalid or expired verification code. Please request a new one.';
     }
-    if (status == '429' || msg.contains('rate limit') || msg.contains('too many')) {
-      return 'Too many attempts. Please wait a moment and try again.';
+    if (msg.contains('too many requests') ||
+        status == '429' ||
+        msg.contains('rate limit') ||
+        msg.contains('too many')) {
+      return 'Too many attempts. Please wait a few minutes and try again.';
     }
     if (status == '401' || msg.contains('invalid api key')) {
-      return 'Sign-in service is temporarily unavailable. Please try again later.';
+      return isSignUp
+          ? 'Sign-up service is temporarily unavailable. Please try again later.'
+          : 'Sign-in service is temporarily unavailable. Please try again later.';
     }
     if (msg.contains('network') ||
         msg.contains('socket') ||
         msg.contains('connection')) {
       return 'Unable to connect. Check your internet and try again.';
     }
+    if (msg.contains('duplicate key') ||
+        msg.contains('unique_violation') ||
+        msg.contains('profiles_phone_key')) {
+      return msg.contains('phone')
+          ? 'This mobile number is already registered to another account. Try signing in or use a different number.'
+          : 'An account with this email already exists. Try signing in.';
+    }
+    return error.message;
   }
   final raw = error.toString().toLowerCase();
+  if (raw.contains('23505') || raw.contains('profiles_phone_key')) {
+    return 'This mobile number is already registered to another account. Try signing in or use a different number.';
+  }
   if (raw.contains('socketexception') ||
       raw.contains('timeout') ||
       raw.contains('network')) {
     return 'Unable to connect. Check your internet and try again.';
   }
-  return 'Could not complete sign-in. Please try again.';
+  return isSignUp
+      ? 'Could not complete sign-up. Please try again.'
+      : 'Could not complete sign-in. Please try again.';
 }
 
 class ProSupabaseService extends ChangeNotifier {
@@ -430,7 +460,7 @@ class ProSupabaseService extends ChangeNotifier {
       notifyListeners();
       return const ProAuthResult(ok: true);
     } catch (e) {
-      return ProAuthResult(ok: false, error: _friendlyProAuthError(e));
+      return ProAuthResult(ok: false, error: _friendlyProAuthError(e, isSignUp: true));
     }
   }
 

@@ -16,6 +16,7 @@ class LiveBiddingScreen extends StatefulWidget {
 
 class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
   String _sortMode = 'Best match'; // Best match | Lowest price | Fastest
+  int _refreshTick = 0;
 
   JobRequest get job => widget.job;
 
@@ -138,6 +139,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: StreamBuilder<List<JobQuotation>>(
+            key: ValueKey('quotes-${job.id}-$_refreshTick'),
             stream: CustomerSupabaseService.instance.watchJobQuotations(job.id),
             builder: (context, qSnap) {
               final rawQuotes = (qSnap.data ?? const [])
@@ -258,6 +260,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                       ),
                       const SizedBox(height: 12),
 
+                      if (quotes.isNotEmpty) ...[
                       // Filter pills
                       Wrap(
                         spacing: 8,
@@ -282,6 +285,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                         }).toList(),
                       ),
                       const SizedBox(height: 14),
+                      ],
 
                       // Private Chat Threads strip
                       StreamBuilder<List<ChatThread>>(
@@ -337,8 +341,20 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                       ),
 
                       if (quotes.isEmpty && legacyBids.isEmpty) ...[
-                        if (job.zeroOnlineFlagged)
-                          const SizedBox.shrink()
+              if (job.zeroOnlineFlagged)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Center(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(140, 48),
+                      ),
+                      onPressed: () => setState(() => _refreshTick++),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Check again'),
+                    ),
+                  ),
+                )
                         else
                           Container(
                             padding: const EdgeInsets.symmetric(
