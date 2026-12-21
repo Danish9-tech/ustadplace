@@ -195,7 +195,7 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ProTheme.cardSurface,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
           children: [
@@ -207,21 +207,21 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Access to features',
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w900,
-                        color: ProTheme.brandInk,
+                        color: Theme.of(context).colorScheme.onSurface,
                         letterSpacing: -0.5,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       "Now we'll request access to features UstadPlace Pro needs so you can receive alerts and complete repair jobs.",
                       style: TextStyle(
                         fontSize: 15,
-                        color: ProTheme.inkMuted,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         height: 1.4,
                       ),
                     ),
@@ -687,7 +687,7 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Start earning in 3 steps',
+                                  'Start earning in 4 steps',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
@@ -1013,8 +1013,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                                     controller: _phoneCtrl,
                                     keyboardType: TextInputType.phone,
                                     inputFormatters: [
-                                      FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
-                                      LengthLimitingTextInputFormatter(12),
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(11),
                                     ],
                                     scrollPadding:
                                         const EdgeInsets.only(bottom: 120),
@@ -1237,8 +1237,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                               controller: _phoneCtrl,
                               keyboardType: TextInputType.phone,
                               inputFormatters: [
-                                FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
-                                LengthLimitingTextInputFormatter(12),
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(11),
                               ],
                               scrollPadding:
                                   const EdgeInsets.only(bottom: 120),

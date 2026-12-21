@@ -139,7 +139,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   void _openCategoryPicker() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: UstadTheme.surfaceCard,
+      backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -267,7 +267,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: UstadTheme.surfaceBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('New repair request')),
       body: Center(
         child: ConstrainedBox(
@@ -497,7 +497,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
                                 width: 96,
                                 margin: const EdgeInsets.only(right: 10),
                                 decoration: BoxDecoration(
-                                  color: UstadTheme.surfaceBg,
+                                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: UstadTheme.brandTeal
@@ -596,11 +596,12 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         return ChoiceChip(
                           label: Text(slot),
                           selected: selected,
-                          selectedColor: UstadTheme.brandInk,
+                          selectedColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                           labelStyle: TextStyle(
                             color: selected
-                                ? Colors.white
-                                : UstadTheme.brandInk,
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w700,
                           ),
                           onSelected: (_) => setState(() => _schedule = slot),

@@ -867,7 +867,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: UstadTheme.surfaceBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       endDrawer: _buildEndDrawer(),
       body: SafeArea(
         child: Center(

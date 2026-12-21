@@ -95,6 +95,18 @@ String _friendlyCustomerAuthError(Object error, {bool isSignUp = false}) {
           ? 'This mobile number is already registered to another account. Try signing in or use a different number.'
           : 'An account with this email already exists. Try signing in.';
     }
+    if (msg.contains('unsupported phone provider')) {
+      return 'SMS sign-in is temporarily unavailable. Please use the Email tab instead.';
+    }
+    if (msg.contains('database error saving new user') ||
+        msg.contains('unexpected_failure')) {
+      return 'This mobile number or email may already be registered. Try signing in or use a different number.';
+    }
+    if (msg.startsWith('{') || msg.contains('"code":')) {
+      return isSignUp
+          ? 'Could not complete sign-up. Please try again.'
+          : 'Could not complete sign-in. Please try again.';
+    }
     return error.message;
   }
   final raw = error.toString().toLowerCase();

@@ -590,7 +590,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: theme.inputDecorationTheme.fillColor ?? UstadTheme.surfaceBg,
+                              color: isDark ? theme.colorScheme.surfaceContainerHighest : (theme.inputDecorationTheme.fillColor ?? UstadTheme.surfaceBg),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: _phoneError != null
@@ -628,8 +628,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                     controller: _phoneCtrl,
                                     keyboardType: TextInputType.phone,
                                     inputFormatters: [
-                                      FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
-                                      LengthLimitingTextInputFormatter(12),
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(11),
                                     ],
                                     scrollPadding:
                                         const EdgeInsets.only(bottom: 120),
@@ -780,8 +780,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               controller: _emailPhoneCtrl,
                               keyboardType: TextInputType.phone,
                               inputFormatters: [
-                                FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
-                                LengthLimitingTextInputFormatter(12),
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(11),
                               ],
                               scrollPadding:
                                   const EdgeInsets.only(bottom: 120),
