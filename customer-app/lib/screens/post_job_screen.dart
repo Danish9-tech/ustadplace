@@ -227,6 +227,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
 
       if (!mounted) return;
       if (created != null) {
+        FocusScope.of(context).unfocus();
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) => LiveBiddingScreen(job: created),
@@ -279,7 +280,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: UstadTheme.cardDecoration(elevated: false),
+                decoration: UstadTheme.cardDecoration(elevated: false, color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                 child: Row(
                   children: [
                     Container(
@@ -311,7 +312,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
               // Problem Description Card
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: UstadTheme.cardDecoration(elevated: false),
+                decoration: UstadTheme.cardDecoration(elevated: false, color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -361,7 +362,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
               // Voice Note Card
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: UstadTheme.cardDecoration(elevated: false),
+                decoration: UstadTheme.cardDecoration(elevated: false, color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -472,7 +473,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
               // Photos Strip
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: UstadTheme.cardDecoration(elevated: false),
+                decoration: UstadTheme.cardDecoration(elevated: false, color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -571,7 +572,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
               // Schedule Chips
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: UstadTheme.cardDecoration(elevated: false),
+                decoration: UstadTheme.cardDecoration(elevated: false, color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -616,7 +617,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
               // Location Card
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: UstadTheme.cardDecoration(elevated: false),
+                decoration: UstadTheme.cardDecoration(elevated: false, color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

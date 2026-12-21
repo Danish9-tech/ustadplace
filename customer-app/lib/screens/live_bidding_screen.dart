@@ -83,7 +83,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: UstadTheme.surfaceBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Compare quotes'),
         actions: [
@@ -298,7 +298,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                             margin: const EdgeInsets.only(bottom: 14),
                             padding: const EdgeInsets.all(12),
                             decoration:
-                                UstadTheme.cardDecoration(elevated: false),
+                                UstadTheme.cardDecoration(elevated: false, color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -359,7 +359,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 24, vertical: 44),
-                            decoration: UstadTheme.cardDecoration(elevated: false),
+                            decoration: UstadTheme.cardDecoration(elevated: false, color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                             child: Column(
                               children: [
                                 const CircularProgressIndicator(
@@ -391,7 +391,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                         return Container(
                           margin: const EdgeInsets.only(bottom: 14),
                           padding: const EdgeInsets.all(16),
-                          decoration: UstadTheme.cardDecoration(),
+                          decoration: UstadTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -492,7 +492,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: UstadTheme.surfaceBg,
+                                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                       color: UstadTheme.borderHairline),
@@ -620,7 +620,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(14),
                             decoration:
-                                UstadTheme.cardDecoration(elevated: false),
+                                UstadTheme.cardDecoration(elevated: false, color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [

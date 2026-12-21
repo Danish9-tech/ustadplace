@@ -372,8 +372,8 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
             const SizedBox(height: 10),
             TextField(
               controller: phoneCtrl,
-              readOnly: true,
-              decoration: const InputDecoration(labelText: 'Mobile Number'),
+              enabled: false,
+              decoration: const InputDecoration(labelText: 'Mobile Number', helperText: 'Linked to your account'),
             ),
             const SizedBox(height: 10),
             ListTile(

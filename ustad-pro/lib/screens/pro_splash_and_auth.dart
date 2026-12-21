@@ -1289,8 +1289,8 @@ class _ProAuthScreenState extends State<ProAuthScreen> {
                             keyboardType: TextInputType.emailAddress,
                             scrollPadding: const EdgeInsets.only(bottom: 120),
                             onChanged: (_) {
-                              if (_emailError != null) {
-                                setState(() => _emailError = null);
+                              if (_emailError != null || _error != null) {
+                                setState(() { _emailError = null; _error = null; });
                               }
                             },
                             decoration: InputDecoration(

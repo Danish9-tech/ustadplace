@@ -813,8 +813,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                             keyboardType: TextInputType.emailAddress,
                             scrollPadding: const EdgeInsets.only(bottom: 120),
                             onChanged: (_) {
-                              if (_emailError != null) {
-                                setState(() => _emailError = null);
+                              if (_emailError != null || _statusMsg != null) {
+                                setState(() { _emailError = null; _statusMsg = null; });
                               }
                             },
                             decoration: InputDecoration(
