@@ -300,7 +300,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                             color: ProTheme.amber.withValues(alpha: 0.5),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
                             Icon(Icons.verified_user_outlined,
                                 color: ProTheme.amber),
