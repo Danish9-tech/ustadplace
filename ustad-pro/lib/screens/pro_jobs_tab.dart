@@ -194,7 +194,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.all(12),
-                          decoration: ProTheme.cardDecoration(),
+                          decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -226,7 +226,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.all(12),
-                          decoration: ProTheme.cardDecoration(),
+                          decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -256,7 +256,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.all(12),
-                          decoration: ProTheme.cardDecoration(),
+                          decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -360,7 +360,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                   if (featured == null)
                     Container(
                       padding: const EdgeInsets.all(24),
-                      decoration: ProTheme.cardDecoration(),
+                      decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                       child: const Column(
                         children: [
                           Icon(Icons.radar_rounded,
@@ -495,7 +495,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(15),
-                        decoration: ProTheme.cardDecoration(),
+                        decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

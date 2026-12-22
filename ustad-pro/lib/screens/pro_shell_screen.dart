@@ -607,7 +607,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
               padding: const EdgeInsets.all(24),
               child: Container(
                 padding: const EdgeInsets.all(22),
-                decoration: ProTheme.cardDecoration(),
+                decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

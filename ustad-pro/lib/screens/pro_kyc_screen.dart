@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../config/pro_config.dart';
 import '../models/pro_models.dart';
@@ -338,6 +339,10 @@ class _ProKycScreenState extends State<ProKycScreen> {
           TextField(
             controller: _cnicCtrl,
             keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
+              LengthLimitingTextInputFormatter(15),
+            ],
             decoration: const InputDecoration(
               labelText: 'CNIC Number (e.g. 42101-7482910-1)',
               border: OutlineInputBorder(),
@@ -392,6 +397,10 @@ class _ProKycScreenState extends State<ProKycScreen> {
                 child: TextField(
                   controller: _rateCtrl,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ],
                   decoration: const InputDecoration(
                     labelText: 'Base Rate (PKR)',
                     border: OutlineInputBorder(),
@@ -403,6 +412,10 @@ class _ProKycScreenState extends State<ProKycScreen> {
                 child: TextField(
                   controller: _expCtrl,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(2),
+                  ],
                   decoration: const InputDecoration(
                     labelText: 'Experience (Yrs)',
                     border: OutlineInputBorder(),

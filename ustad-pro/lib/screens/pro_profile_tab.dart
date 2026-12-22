@@ -102,7 +102,7 @@ class _ProProfileTabState extends State<ProProfileTab> {
             // Profile Card
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: ProTheme.cardDecoration(),
+              decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
               child: Row(
                 children: [
                   CircleAvatar(
@@ -213,7 +213,7 @@ class _ProProfileTabState extends State<ProProfileTab> {
             // Work radius Card
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: ProTheme.cardDecoration(),
+              decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -262,7 +262,7 @@ class _ProProfileTabState extends State<ProProfileTab> {
             // App language Card
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: ProTheme.cardDecoration(),
+              decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -307,7 +307,7 @@ class _ProProfileTabState extends State<ProProfileTab> {
 
             // Settings List
             Container(
-              decoration: ProTheme.cardDecoration(),
+              decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
               child: Column(
                 children: [
                   SwitchListTile(

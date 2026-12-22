@@ -308,7 +308,7 @@ class _ProActiveJobScreenState extends State<ProActiveJobScreen> {
             // Vertical Progress Timeline
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: ProTheme.cardDecoration(),
+              decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -409,7 +409,7 @@ class _ProActiveJobScreenState extends State<ProActiveJobScreen> {
             if (ProConfig.enableStartPin && !pinVerified) ...[
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: ProTheme.cardDecoration(),
+                decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -469,7 +469,7 @@ class _ProActiveJobScreenState extends State<ProActiveJobScreen> {
             // Cash Received / Direct Payment Card
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: ProTheme.cardDecoration(),
+              decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

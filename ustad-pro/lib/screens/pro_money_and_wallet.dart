@@ -143,7 +143,7 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
               else
                 Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: ProTheme.cardDecoration(),
+                  decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                   child: Row(
                     children: [
                       Expanded(
@@ -181,7 +181,7 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: ProTheme.cardDecoration(),
+                      decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -211,7 +211,7 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: ProTheme.cardDecoration(),
+                      decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -244,7 +244,7 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
               // Daily cash 7-day bar chart (Teal bars)
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: ProTheme.cardDecoration(),
+                decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -320,7 +320,7 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
               else if (_completedJobs.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: ProTheme.cardDecoration(),
+                  decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                   child: const Text(
                     'No completed jobs yet. Complete your first repair to see earnings here.',
                     textAlign: TextAlign.center,
@@ -331,7 +331,7 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
                 ..._completedJobs.map(
                   (job) => Container(
                     margin: const EdgeInsets.only(bottom: 10),
-                    decoration: ProTheme.cardDecoration(),
+                    decoration: ProTheme.cardDecoration(color: Theme.of(context).cardColor, borderColor: Theme.of(context).colorScheme.outlineVariant),
                     child: ListTile(
                       title: Text(
                         job.titleEn,

@@ -273,7 +273,7 @@ class _ProChatScreenState extends State<ProChatScreen> {
                         decoration: BoxDecoration(
                           color: isMine
                               ? ProTheme.brandInk
-                              : ProTheme.cardSurface,
+                              : Theme.of(context).cardColor,
                           borderRadius: BorderRadius.only(
                             topLeft: const Radius.circular(18),
                             topRight: const Radius.circular(18),
