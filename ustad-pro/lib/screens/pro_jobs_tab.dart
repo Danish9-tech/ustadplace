@@ -294,7 +294,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: ProTheme.amberSoftBg,
+                          color: Theme.of(context).brightness == Brightness.dark ? ProTheme.amber.withValues(alpha: 0.16) : ProTheme.amberSoftBg,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: ProTheme.amber.withValues(alpha: 0.5),
