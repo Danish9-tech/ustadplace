@@ -402,7 +402,30 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
               ),
-              onPressed: () => Navigator.of(ctx).pop(),
+              onPressed: () async {
+                FocusScope.of(ctx).unfocus();
+                final trimmed = nameCtrl.text.trim();
+                final currentName = _customerProfile?.fullName ??
+                    CustomerSupabaseService.instance.currentUserName;
+                if (trimmed.isNotEmpty && trimmed != currentName) {
+                  final ok = await CustomerSupabaseService.instance
+                      .updateMyCustomerName(trimmed);
+                  if (ok && mounted) {
+                    setState(() {
+                      final prev = _customerProfile;
+                      _customerProfile = CustomerProfileInfo(
+                        id: prev?.id ??
+                            (CustomerSupabaseService.instance.currentUserId ?? 'local'),
+                        fullName: trimmed,
+                        phone: prev?.phone ?? '',
+                        isBlocked: prev?.isBlocked ?? false,
+                        blockedReason: prev?.blockedReason,
+                      );
+                    });
+                  }
+                }
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
               child: const Text('Done'),
             ),
           ],

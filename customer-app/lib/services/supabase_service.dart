@@ -546,6 +546,29 @@ class CustomerSupabaseService extends ChangeNotifier {
     }
   }
 
+  Future<bool> updateMyCustomerName(String fullName) async {
+    final trimmed = fullName.trim();
+    if (trimmed.isEmpty) return false;
+    if (_isSandbox) return true;
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) return false;
+    try {
+      await db
+          .from('profiles')
+          .update({'full_name': trimmed})
+          .eq('id', uid);
+      try {
+        await db.auth.updateUser(
+          UserAttributes(data: {'full_name': trimmed}),
+        );
+      } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<List<NeighborhoodZone>> fetchZones() async {
     final db = _client;
     if (db == null) return _fallbackZones;

@@ -596,7 +596,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: _phoneError != null
-                                    ? UstadTheme.crimson
+                                    ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFCA5A5) : UstadTheme.crimson)
                                     : (isDark ? Colors.white24 : UstadTheme.borderHairline),
                                 width: 1.2,
                               ),
@@ -885,8 +885,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: _isError
-                                  ? UstadTheme.crimsonSoftBg
-                                  : UstadTheme.onlineSoftBg,
+                                  ? (Theme.of(context).brightness == Brightness.dark ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFCA5A5) : UstadTheme.crimson).withValues(alpha: 0.18) : UstadTheme.crimsonSoftBg)
+                                  : (Theme.of(context).brightness == Brightness.dark ? UstadTheme.emeraldDark.withValues(alpha: 0.18) : UstadTheme.onlineSoftBg),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: _isError
@@ -903,8 +903,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
                                     color: _isError
-                                        ? UstadTheme.crimson
-                                        : UstadTheme.emeraldDark,
+                                        ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFCA5A5) : UstadTheme.crimson)
+                                        : (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF6EE7B7) : UstadTheme.emeraldDark),
                                   ),
                                 ),
                                 if (_statusMsg!.toLowerCase().contains('already exists') || _statusMsg!.toLowerCase().contains('try signing in')) ...[
