@@ -129,7 +129,7 @@ class _ProProfileTabState extends State<ProProfileTab> {
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
-                            color: ProTheme.brandInk,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -195,7 +195,7 @@ class _ProProfileTabState extends State<ProProfileTab> {
                                     fontWeight: FontWeight.w800,
                                     color: isVerified
                                         ? ProTheme.emeraldDark
-                                        : ProTheme.brandInk,
+                                        : Theme.of(context).colorScheme.onSurface,
                                   ),
                                 ),
                               ],
@@ -282,10 +282,11 @@ class _ProProfileTabState extends State<ProProfileTab> {
                       return ChoiceChip(
                         label: Text(lang),
                         selected: selected,
-                        selectedColor: ProTheme.brandInk,
+                        selectedColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                         labelStyle: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: selected ? Colors.white : ProTheme.brandInk,
+                          color: selected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface,
                         ),
                         onSelected: (_) {
                           final shouldToggleLocale =

@@ -133,7 +133,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                               style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w900,
-                                color: ProTheme.brandInk,
+                                color: Theme.of(context).colorScheme.onSurface,
                                 letterSpacing: -0.4,
                               ),
                             ),
@@ -205,7 +205,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w900,
-                                  color: ProTheme.brandInk,
+                                  color: Theme.of(context).colorScheme.onSurface,
                                   fontFeatures: ProTheme.tabular,
                                 ),
                               ),
@@ -311,7 +311,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: ProTheme.brandInk,
+                                  color: Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
                             ),
@@ -392,7 +392,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                         return Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: ProTheme.brandInk,
+                            color: Theme.of(context).colorScheme.onSurface,
                             borderRadius: BorderRadius.circular(22),
                           ),
                           child: Column(
@@ -468,7 +468,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(
                                         backgroundColor: Colors.white,
-                                        foregroundColor: ProTheme.brandInk,
+                                        foregroundColor: Theme.of(context).colorScheme.onSurface,
                                       ),
                                       onPressed: () =>
                                           widget.onOpenBid(featured),
@@ -523,7 +523,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w900,
-                                    color: ProTheme.brandInk,
+                                    color: Theme.of(context).colorScheme.onSurface,
                                     fontFeatures: ProTheme.tabular,
                                   ),
                                 ),
