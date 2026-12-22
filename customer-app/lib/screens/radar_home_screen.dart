@@ -1172,24 +1172,24 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                 padding: const EdgeInsets.fromLTRB(
                                     14, 8, 8, 8),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0F172A) : Colors.white,
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.search_rounded,
                                       size: 20,
-                                      color: UstadTheme.slateMuted,
+                            color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF94A3B8) : UstadTheme.slateMuted,
                                     ),
                                     const SizedBox(width: 8),
-                                    const Expanded(
+                                    Expanded(
                                       child: Text(
                                         'What needs fixing?',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          color: UstadTheme.slateMuted,
+                                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF94A3B8) : UstadTheme.slateMuted,
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w500,
                                         ),
