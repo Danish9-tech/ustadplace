@@ -130,7 +130,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                               w.fullName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w900,
                                 color: Theme.of(context).colorScheme.onSurface,
@@ -202,7 +202,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                 'PKR ${widget.todayEarningsPkr}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w900,
                                   color: Theme.of(context).colorScheme.onSurface,
@@ -520,7 +520,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                   job.offerPricePkr != null
                                       ? 'PKR ${job.offerPricePkr}'
                                       : 'Open quote',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w900,
                                     color: Theme.of(context).colorScheme.onSurface,

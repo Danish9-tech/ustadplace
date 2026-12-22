@@ -263,7 +263,7 @@ class _ProPermissionsScreenState extends State<_ProPermissionsScreen> {
             ),
             Container(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Theme.of(context).scaffoldBackgroundColor,
                 border: Border(
                   top: BorderSide(color: ProTheme.borderHairline),
@@ -343,7 +343,7 @@ class _PermissionRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: Theme.of(context).colorScheme.onSurface,

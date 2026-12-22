@@ -272,7 +272,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (res.ok) {
-      widget.onAuthenticated();
+      FocusScope.of(context).unfocus();
+        widget.onAuthenticated();
     } else {
       setState(() {
         _isError = true;
@@ -352,6 +353,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
               'Account created! Check your email to confirm, then Sign In.';
         });
       } else {
+        FocusScope.of(context).unfocus();
         widget.onAuthenticated();
       }
     } else {

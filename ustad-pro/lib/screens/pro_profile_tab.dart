@@ -126,7 +126,7 @@ class _ProProfileTabState extends State<ProProfileTab> {
                           w.fullName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
                             color: Theme.of(context).colorScheme.onSurface,
