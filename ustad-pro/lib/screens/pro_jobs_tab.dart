@@ -90,6 +90,141 @@ class _ProJobsTabState extends State<ProJobsTab> {
     );
   }
 
+  Future<void> _openCustomerProfileSheet(ProJobItem job) async {
+    final customerId = job.customerId;
+    if (customerId == null || customerId.isEmpty) return;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+          child: FutureBuilder?>(
+            future: ProSupabaseService.instance.fetchCustomerProfileForWorker(
+              customerId: customerId,
+              jobId: job.id,
+            ),
+            builder: (ctx, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const SizedBox(
+                  height: 160,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final data = snap.data;
+              final fullName =
+                  (data?['full_name'] ?? job.customerName).toString();
+              final homeAddress =
+                  (data?['home_address'] ?? job.addressNote).toString();
+              final areaId =
+                  (data?['neighborhood_id'] ?? job.neighborhoodId).toString();
+              final phoneDisplay =
+                  (data?['phone_display'] ?? 'Hidden until quote accepted')
+                      .toString();
+              final phoneUnlocked = data?['phone_unlocked'] == true;
+              final totalJobs = data?['total_jobs'] ?? 1;
+              final completedJobs = data?['completed_jobs'] ?? 0;
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: ProTheme.brandTeal.withValues(alpha: 0.14),
+                        child: Text(
+                          fullName.isNotEmpty ? fullName[0].toUpperCase() : 'C',
+                          style: const TextStyle(
+                            color: ProTheme.brandTeal,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              fullName,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            Text(
+                              '${zoneLabel(areaId, widget.isUrdu)} · $totalJobs requests ($completedJobs completed)',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: ProTheme.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.home_outlined, color: ProTheme.brandTeal),
+                    title: const Text('Saved Home Address',
+                        style: TextStyle(fontSize: 12, color: ProTheme.inkMuted)),
+                    subtitle: Text(
+                      homeAddress,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                  ),
+                  if (job.addressNote.trim().isNotEmpty &&
+                      job.addressNote.trim() != homeAddress.trim())
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.place_outlined, color: ProTheme.brandTeal),
+                      title: const Text('Job Landmark / Note',
+                          style: TextStyle(fontSize: 12, color: ProTheme.inkMuted)),
+                      subtitle: Text(
+                        job.addressNote,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+                    ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      phoneUnlocked ? Icons.phone_rounded : Icons.lock_outline_rounded,
+                      color: phoneUnlocked ? ProTheme.emeraldDark : ProTheme.inkMuted,
+                    ),
+                    title: const Text('Contact Number',
+                        style: TextStyle(fontSize: 12, color: ProTheme.inkMuted)),
+                    subtitle: Text(
+                      phoneDisplay,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: phoneUnlocked ? ProTheme.emeraldDark : ProTheme.inkMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = widget.worker;
@@ -432,12 +567,63 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                 ],
                               ),
                               const SizedBox(height: 10),
+                              if (featured.directWorkerId == w.id) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: ProTheme.amber,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Text(
+                                    'DIRECT REQUEST FOR YOU',
+                                    style: TextStyle(
+                                      color: ProTheme.obsidian,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
                               Text(
                                 isUrdu ? featured.titleUr : featured.titleEn,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 18,
                                   fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              InkWell(
+                                onTap: () => _openCustomerProfileSheet(featured),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.person_outline_rounded,
+                                        size: 15, color: Color(0xFF5EEAD4)),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        '${featured.customerName} · ${featured.addressNote}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    const Text(
+                                      'View profile',
+                                      style: TextStyle(
+                                        color: Color(0xFF5EEAD4),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -530,11 +716,60 @@ class _ProJobsTabState extends State<ProJobsTab> {
                               ],
                             ),
                             const SizedBox(height: 6),
+                            if (job.directWorkerId == w.id) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: ProTheme.amber,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: const Text(
+                                  'DIRECT REQUEST',
+                                  style: TextStyle(
+                                    color: ProTheme.obsidian,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                            ],
                             Text(
                               isUrdu ? job.titleUr : job.titleEn,
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            InkWell(
+                              onTap: () => _openCustomerProfileSheet(job),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.person_outline_rounded,
+                                      size: 14, color: ProTheme.brandTeal),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      '${job.customerName} · ${job.addressNote}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const Text(
+                                    'Profile',
+                                    style: TextStyle(
+                                      color: ProTheme.brandTeal,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: 4),

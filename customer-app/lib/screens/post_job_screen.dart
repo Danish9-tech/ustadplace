@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,18 @@ class _PostJobScreenState extends State<PostJobScreen> {
   void initState() {
     super.initState();
     _trade = widget.initialTrade;
+    _loadSavedHomeAddress();
+  }
+
+  Future<void> _loadSavedHomeAddress() async {
+    final profile =
+        await CustomerSupabaseService.instance.fetchMyCustomerProfile();
+    final saved = profile?.homeAddress.trim() ?? '';
+    if (!mounted || saved.isEmpty) return;
+    if (_addressCtrl.text.trim().isEmpty ||
+        _addressCtrl.text.trim() == 'Near main road') {
+      setState(() => _addressCtrl.text = saved);
+    }
   }
 
   @override
@@ -119,15 +132,61 @@ class _PostJobScreenState extends State<PostJobScreen> {
   }
 
   Future<void> _pickPhotos() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            const Text(
+              'Add Photo',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_rounded, color: UstadTheme.brandTeal),
+              title: const Text('Take Photo (Camera)'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_rounded, color: UstadTheme.brandTeal),
+              title: const Text('Choose from Gallery'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+
+    if (source == null) return;
+
     try {
-      final picked = await _picker.pickMultiImage(imageQuality: 75);
-      if (picked.isEmpty) return;
-      final loaded = <Uint8List>[];
-      for (final file in picked.take(5 - _photoBytesList.length)) {
-        loaded.add(await file.readAsBytes());
+      if (source == ImageSource.camera) {
+        final picked = await _picker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 75,
+          maxWidth: 1200,
+        );
+        if (picked == null) return;
+        final bytes = await picked.readAsBytes();
+        if (!mounted) return;
+        setState(() => _photoBytesList.add(bytes));
+      } else {
+        final picked = await _picker.pickMultiImage(imageQuality: 75, maxWidth: 1200);
+        if (picked.isEmpty) return;
+        final loaded = <Uint8List>[];
+        for (final file in picked.take(5 - _photoBytesList.length)) {
+          loaded.add(await file.readAsBytes());
+        }
+        if (!mounted || loaded.isEmpty) return;
+        setState(() => _photoBytesList.addAll(loaded));
       }
-      if (!mounted || loaded.isEmpty) return;
-      setState(() => _photoBytesList.addAll(loaded));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -182,29 +241,49 @@ class _PostJobScreenState extends State<PostJobScreen> {
     try {
       final stamp = DateTime.now().millisecondsSinceEpoch;
       String? voiceNoteUrl;
+
+      // Prepare upload tasks
+      final uploadTasks = <Future<dynamic>>[];
+
       if (_recordedAudioBytes != null && _recordedAudioBytes!.isNotEmpty) {
-        voiceNoteUrl =
-            await CustomerSupabaseService.instance.uploadJobMediaBytes(
-          folder: 'jobs',
-          filename: 'voice_$stamp.m4a',
-          bytes: _recordedAudioBytes!,
-          contentType: 'audio/mp4',
+        uploadTasks.add(
+          CustomerSupabaseService.instance.uploadJobMediaBytes(
+            folder: 'jobs',
+            filename: 'voice_$stamp.m4a',
+            bytes: _recordedAudioBytes!,
+            contentType: 'audio/mp4',
+          ).then((url) => voiceNoteUrl = url),
         );
       }
 
-      final photoUrls = <String>[];
+      final photoUrls = List<String?>.filled(_photoBytesList.length, null);
       for (int i = 0; i < _photoBytesList.length; i++) {
-        final url = await CustomerSupabaseService.instance.uploadJobMediaBytes(
-          folder: 'jobs',
-          filename: 'photo_${stamp}_$i.jpg',
-          bytes: _photoBytesList[i],
-          contentType: 'image/jpeg',
+        uploadTasks.add(
+          CustomerSupabaseService.instance.uploadJobMediaBytes(
+            folder: 'jobs',
+            filename: 'photo_${stamp}_$i.jpg',
+            bytes: _photoBytesList[i],
+            contentType: 'image/jpeg',
+          ).then((url) => photoUrls[i] = url),
         );
-        if (url != null) photoUrls.add(url);
       }
+
+      // Execute uploads in parallel with a timeout
+      if (uploadTasks.isNotEmpty) {
+        await Future.wait(uploadTasks).timeout(
+          const Duration(seconds: 30),
+          onTimeout: () => throw TimeoutException('Upload timed out. Check your internet.'),
+        );
+      }
+
+      final cleanPhotoUrls = photoUrls.whereType<String>().toList();
 
       final onlineInTrade = await CustomerSupabaseService.instance
-          .fetchVerifiedWorkers(trade: _trade.dbValue);
+          .fetchVerifiedWorkers(trade: _trade.dbValue)
+          .timeout(
+            const Duration(seconds: 6),
+            onTimeout: () => const <WorkerProfile>[],
+          );
       final zeroOnline = onlineInTrade.isEmpty;
 
       final created = await CustomerSupabaseService.instance.createJobRequest(
@@ -221,8 +300,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
         offerPricePkr: _offerPkr,
         directWorkerId: widget.directWorkerId,
         voiceNoteUrl: voiceNoteUrl,
-        photoUrls: photoUrls,
+        photoUrls: cleanPhotoUrls,
         zeroOnlineFlagged: zeroOnline,
+      ).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => throw TimeoutException('Job submission timed out.'),
       );
 
       if (!mounted) return;

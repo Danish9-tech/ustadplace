@@ -116,7 +116,7 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                   await CustomerSupabaseService.instance.cancelJob(job.id);
               if (!context.mounted) return;
               if (res.ok) {
-                Navigator.of(context).pop();
+                Navigator.of(context).pop(true);
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(

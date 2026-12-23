@@ -527,22 +527,63 @@ class CustomerSupabaseService extends ChangeNotifier {
     final db = _client!;
     final uid = currentUserId!;
     try {
-      final rows = await db
-          .from('profiles')
-          .select('id, full_name, phone, is_blocked, blocked_reason')
-          .eq('id', uid)
-          .limit(1);
+      List<dynamic> rows;
+      try {
+        rows = await db
+            .from('profiles')
+            .select('id, full_name, phone, home_address, is_blocked, blocked_reason')
+            .eq('id', uid)
+            .limit(1);
+      } catch (_) {
+        rows = await db
+            .from('profiles')
+            .select('id, full_name, phone, is_blocked, blocked_reason')
+            .eq('id', uid)
+            .limit(1);
+      }
       if (rows.isEmpty) return null;
-      final row = rows.first;
+      final row = rows.first as Map<String, dynamic>;
       return CustomerProfileInfo(
         id: row['id'].toString(),
         fullName: (row['full_name'] ?? currentUserName).toString(),
         phone: (row['phone'] ?? '').toString(),
+        homeAddress: (row['home_address'] ?? '').toString(),
         isBlocked: row['is_blocked'] == true,
         blockedReason: row['blocked_reason']?.toString(),
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<bool> updateMyCustomerProfile({
+    required String fullName,
+    String? homeAddress,
+  }) async {
+    final trimmedName = fullName.trim();
+    final trimmedAddress = homeAddress?.trim();
+    if (trimmedName.isEmpty) return false;
+    if (_isSandbox) return true;
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) return false;
+    try {
+      final patch = <String, dynamic>{'full_name': trimmedName};
+      if (trimmedAddress != null) {
+        patch['home_address'] = trimmedAddress;
+      }
+      await db.from('profiles').update(patch).eq('id', uid);
+      try {
+        await db.auth.updateUser(
+          UserAttributes(data: {
+            'full_name': trimmedName,
+            if (trimmedAddress != null) 'home_address': trimmedAddress,
+          }),
+        );
+      } catch (_) {}
+      return true;
+    } catch (_) {
+      return updateMyCustomerName(trimmedName);
     }
   }
 
@@ -614,7 +655,9 @@ class CustomerSupabaseService extends ChangeNotifier {
 
   Future<List<JobRequest>> fetchMyJobs() async {
     if (_isSandbox) {
-      return List.unmodifiable(_demoJobs.reversed);
+      return List.unmodifiable(
+        _demoJobs.where((j) => j.status != 'cancelled').toList().reversed,
+      );
     }
     final db = _client!;
     final uid = currentUserId!;
@@ -623,6 +666,7 @@ class CustomerSupabaseService extends ChangeNotifier {
           .from('job_requests')
           .select('*')
           .eq('customer_id', uid)
+          .neq('status', 'cancelled')
           .order('created_at', ascending: false)
           .limit(30);
       return rows.map(JobRequest.fromJson).toList();

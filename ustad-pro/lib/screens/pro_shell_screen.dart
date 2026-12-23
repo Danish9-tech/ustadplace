@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -47,6 +48,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
   int _todayJobsCount = 0;
 
   Map<String, dynamic>? _ringAlert;
+  StreamSubscription>? _notifSub;
   StreamSubscription<Map<String, dynamic>>? _pushSub;
   Timer? _heartbeatTimer;
 
@@ -54,6 +56,9 @@ class _ProShellScreenState extends State<ProShellScreen> {
   void initState() {
     super.initState();
     _loadDashboardData();
+    _notifSub = ProSupabaseService.instance
+        .watchIncomingNotifications()
+        .listen(_handleRealtimeNotification);
     _pushSub = ProPushDispatchService.instance.incomingRingController.stream
         .listen(_triggerIncomingRingBanner);
     // Periodic stale-online heartbeat every 4 minutes (PRO-03)
@@ -68,6 +73,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
   void dispose() {
     _heartbeatTimer?.cancel();
     _pushSub?.cancel();
+    _notifSub?.cancel();
     super.dispose();
   }
 
@@ -164,6 +170,36 @@ class _ProShellScreenState extends State<ProShellScreen> {
       );
     }
     return items;
+  }
+
+  Future<void> _handleRealtimeNotification(Map<String, dynamic> row) async {
+    final isDirect = row['is_direct'] == true ||
+        row['notification_type']?.toString() == 'direct_ring';
+    final isOnline = _worker?.isOnline == true;
+    if (!isOnline && !isDirect) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final enabled = prefs.getBool('pro_notifications_enabled') ?? true;
+    if (!enabled) return;
+
+    final title = (row['title'] ?? 'New Repair Request!').toString();
+    final body = (row['body'] ?? 'Tap to review the job request and send your quote.').toString();
+    final id = (row['id'] ?? DateTime.now().millisecondsSinceEpoch).toString();
+
+    await ProPushDispatchService.showLocalJobRing(
+      id: id,
+      title: title,
+      body: body,
+      isDirect: isDirect,
+    );
+    if (!mounted) return;
+    _triggerIncomingRingBanner({
+      'id': id,
+      'job_id': row['job_id'],
+      'title': title,
+      'body': body,
+      'is_direct': isDirect,
+    });
   }
 
   void _triggerIncomingRingBanner(Map<String, dynamic> data) {
@@ -791,12 +827,14 @@ class _ProShellScreenState extends State<ProShellScreen> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: ProTheme.emerald,
+                              color: _ringAlert!['is_direct'] == true
+                                  ? ProTheme.amber
+                                  : ProTheme.emerald,
                               borderRadius: BorderRadius.circular(999),
                             ),
-                            child: const Text(
-                              'OPEN',
-                              style: TextStyle(
+                            child: Text(
+                              _ringAlert!['is_direct'] == true ? 'DIRECT' : 'OPEN',
+                              style: const TextStyle(
                                 color: ProTheme.obsidian,
                                 fontWeight: FontWeight.w900,
                                 fontSize: 11,

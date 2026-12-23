@@ -5,9 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'pro_supabase_service.dart';
 
+const String _ringChannelId = 'ustadplace_pro_ring_channel';
+
 @pragma('vm:entry-point')
 Future<void> proBackgroundPushHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {}
   await ProPushDispatchService.showHighPriorityJobRing(message);
 }
 
@@ -17,49 +21,91 @@ class ProPushDispatchService {
 
   static final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
+  static bool _localInitialized = false;
 
-  final StreamController<Map<String, dynamic>> incomingRingController =
-      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController> incomingRingController =
+      StreamController>.broadcast();
+
+  static Future<void> _ensureLocalNotificationsReady() async {
+    if (_localInitialized) return;
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const iosInit = DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestSoundPermission: true,
+    );
+    await _notifications.initialize(
+      const InitializationSettings(android: androidInit, iOS: iosInit),
+    );
+    const channel = AndroidNotificationChannel(
+      _ringChannelId,
+      'Incoming Job Ring Alerts',
+      description: 'High-priority repair & direct quote ring alerts',
+      importance: Importance.max,
+      playSound: true,
+      enableVibration: true,
+    );
+    final androidPlugin = _notifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    await androidPlugin?.createNotificationChannel(channel);
+    await androidPlugin?.requestNotificationsPermission();
+    _localInitialized = true;
+  }
+
+  static Future<void> showLocalJobRing({
+    required String id,
+    required String title,
+    required String body,
+    bool isDirect = false,
+  }) async {
+    try {
+      await _ensureLocalNotificationsReady();
+      await _notifications.show(
+        id.hashCode & 0x7fffffff,
+        isDirect ? 'Direct Quote Request: $title' : title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _ringChannelId,
+            'Incoming Job Ring Alerts',
+            channelDescription: 'High-priority repair & direct quote ring alerts',
+            importance: Importance.max,
+            priority: Priority.max,
+            fullScreenIntent: true,
+            category: AndroidNotificationCategory.call,
+            playSound: true,
+            enableVibration: true,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentSound: true,
+            interruptionLevel: InterruptionLevel.timeSensitive,
+          ),
+        ),
+      );
+    } catch (_) {}
+  }
 
   static Future<void> showHighPriorityJobRing(RemoteMessage message) async {
     final title = message.notification?.title ?? 'New Nearby Repair Request!';
     final body = message.notification?.body ??
         'Tap to review the job request and send your quote.';
-
-    await _notifications.show(
-      message.hashCode,
-      title,
-      body,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'ustadplace_pro_ring_channel',
-          'Incoming Job Ring Alerts',
-          channelDescription: 'High-priority multi-technician job dispatch alerts',
-          importance: Importance.max,
-          priority: Priority.max,
-          fullScreenIntent: true,
-          category: AndroidNotificationCategory.call,
-          playSound: true,
-          enableVibration: true,
-        ),
-        iOS: DarwinNotificationDetails(
-          presentAlert: true,
-          presentSound: true,
-          interruptionLevel: InterruptionLevel.timeSensitive,
-        ),
-      ),
+    await showLocalJobRing(
+      id: message.messageId ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      title: title,
+      body: body,
+      isDirect: message.data['is_direct'] == 'true',
     );
   }
 
   Future<void> initialize() async {
     try {
+      await _ensureLocalNotificationsReady();
+    } catch (_) {}
+
+    try {
       await Firebase.initializeApp();
       FirebaseMessaging.onBackgroundMessage(proBackgroundPushHandler);
-
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      await _notifications.initialize(
-        const InitializationSettings(android: androidInit),
-      );
 
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission(
@@ -88,7 +134,8 @@ class ProPushDispatchService {
         incomingRingController.add(msg.data);
       });
     } catch (_) {
-      // Allows local dev without google-services.json yet.
+      // Allows Staging/local builds without google-services.json;
+      // Realtime + local notifications continue working normally.
     }
   }
 }

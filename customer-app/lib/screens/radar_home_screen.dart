@@ -338,6 +338,9 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
     final phoneCtrl = TextEditingController(
       text: (_customerProfile?.phone ?? '').startsWith('user-') ? '' : (_customerProfile?.phone ?? ''),
     );
+    final addressCtrl = TextEditingController(
+      text: _customerProfile?.homeAddress ?? '',
+    );
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -397,7 +400,16 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                 child: const Text('Change'),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
+            TextField(
+              controller: addressCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Home Address (Flat, House, Street, Landmark)',
+                hintText: 'e.g. Flat A-311, Shumail Complex, Mosmiyat',
+              ),
+            ),
+            const SizedBox(height: 14),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
@@ -405,11 +417,18 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
               onPressed: () async {
                 FocusScope.of(ctx).unfocus();
                 final trimmed = nameCtrl.text.trim();
+                final trimmedAddress = addressCtrl.text.trim();
                 final currentName = _customerProfile?.fullName ??
                     CustomerSupabaseService.instance.currentUserName;
-                if (trimmed.isNotEmpty && trimmed != currentName) {
+                final currentAddress = _customerProfile?.homeAddress ?? '';
+                if (trimmed.isNotEmpty &&
+                    (trimmed != currentName ||
+                        trimmedAddress != currentAddress)) {
                   final ok = await CustomerSupabaseService.instance
-                      .updateMyCustomerName(trimmed);
+                      .updateMyCustomerProfile(
+                    fullName: trimmed,
+                    homeAddress: trimmedAddress,
+                  );
                   if (ok && mounted) {
                     setState(() {
                       final prev = _customerProfile;
@@ -418,15 +437,21 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                             (CustomerSupabaseService.instance.currentUserId ?? 'local'),
                         fullName: trimmed,
                         phone: prev?.phone ?? '',
+                        homeAddress: trimmedAddress,
                         isBlocked: prev?.isBlocked ?? false,
                         blockedReason: prev?.blockedReason,
                       );
                     });
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Profile & home address saved.'),
+                      ),
+                    );
                   }
                 }
                 if (ctx.mounted) Navigator.of(ctx).pop();
               },
-              child: const Text('Done'),
+              child: const Text('Save & Done'),
             ),
           ],
         ),
@@ -435,6 +460,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
   }
 
   void _openMyJobsDialog() {
+    final activeJobs = _myJobs.where((j) => j.status != 'cancelled').toList();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -455,7 +481,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'My Repairs & Quotes (${_myJobs.length})',
+                      'My Repairs & Quotes (${activeJobs.length})',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -469,7 +495,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                if (_myJobs.isEmpty)
+                if (activeJobs.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 28),
                     child: Text(
@@ -484,9 +510,9 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                   Flexible(
                     child: ListView.builder(
                       shrinkWrap: true,
-                      itemCount: _myJobs.length,
+                      itemCount: activeJobs.length,
                       itemBuilder: (ctx, i) {
-                        final job = _myJobs[i];
+                        final job = activeJobs[i];
                         return Container(
                           margin: const EdgeInsets.only(bottom: 10),
                           decoration: BoxDecoration(
@@ -507,7 +533,16 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                             LiveBiddingScreen(job: job),
                                       ),
                                     )
-                                    .then((_) => _loadData());
+                                    .then((result) {
+                                  if (result == true && mounted) {
+                                    setState(() {
+                                      _myJobs = _myJobs
+                                          .where((item) => item.id != job.id)
+                                          .toList();
+                                    });
+                                  }
+                                  _loadData();
+                                });
                               } else if (job.assignedWorkerId != null) {
                                 Navigator.of(context)
                                     .push(

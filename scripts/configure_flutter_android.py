@@ -15,9 +15,11 @@ FLAVOR_PERMISSIONS = {
     "customer": [
         *BASE_PERMISSIONS,
         "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
     ],
     "pro": [
         *BASE_PERMISSIONS,
+        "android.permission.CAMERA",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",

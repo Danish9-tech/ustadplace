@@ -572,17 +572,166 @@ class ProSupabaseService extends ChangeNotifier {
       });
     }
     final db = _client;
-    if (db == null) return const Stream.empty();
-    return db
-        .from('job_requests')
-        .stream(primaryKey: ['id'])
-        .eq('status', 'open')
-        .map(
-          (rows) => rows
-              .map(ProJobItem.fromJson)
-              .where((j) => tradeFilter == null || j.trade == tradeFilter)
-              .toList(),
+    final uid = currentUserId;
+    if (db == null || uid == null) return const Stream.empty();
+
+    late StreamController<List<ProJobItem>> controller;
+    RealtimeChannel? channel;
+    Timer? pollTimer;
+
+    Future<void> refresh() async {
+      if (controller.isClosed) return;
+      try {
+        final raw = await db.rpc(
+          'get_open_jobs_summary',
+          params: {'p_trade': tradeFilter},
         );
+        if (controller.isClosed) return;
+        if (raw is List) {
+          final items = raw
+              .whereType()
+              .map((row) => ProJobItem.fromJson(Map<String, dynamic>.from(row)))
+              .toList();
+          controller.add(items);
+        }
+      } catch (_) {}
+    }
+
+    controller = StreamController<List<ProJobItem>>(
+      onListen: () {
+        refresh();
+        channel = db
+            .channel('pro-open-jobs-$uid-${DateTime.now().millisecondsSinceEpoch}')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.insert,
+              schema: 'public',
+              table: 'notifications',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'technician_id',
+                value: uid,
+              ),
+              callback: (_) => refresh(),
+            )
+            .subscribe();
+        pollTimer = Timer.periodic(const Duration(seconds: 6), (_) => refresh());
+      },
+      onCancel: () async {
+        pollTimer?.cancel();
+        if (channel != null) {
+          await db.removeChannel(channel!);
+        }
+        await controller.close();
+      },
+    );
+    return controller.stream;
+  }
+
+  Stream> watchIncomingNotifications() {
+    if (_demoMode) return const Stream.empty();
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) return const Stream.empty();
+
+    late StreamController> controller;
+    RealtimeChannel? channel;
+    Timer? pollTimer;
+    final seenIds = <String>{};
+    final startedAt = DateTime.now().toUtc().subtract(const Duration(seconds: 15));
+
+    void emitRow(Map<String, dynamic> row) {
+      if (controller.isClosed) return;
+      final id = (row['id'] ?? '').toString();
+      if (id.isEmpty || seenIds.contains(id)) return;
+      final createdAt = DateTime.tryParse((row['created_at'] ?? '').toString())?.toUtc();
+      if (createdAt != null && createdAt.isBefore(startedAt)) {
+        seenIds.add(id);
+        return;
+      }
+      seenIds.add(id);
+      controller.add(row);
+    }
+
+    Future<void> pollLatest() async {
+      if (controller.isClosed) return;
+      try {
+        final rows = await db
+            .from('notifications')
+            .select('*')
+            .eq('technician_id', uid)
+            .gte('created_at', startedAt.toIso8601String())
+            .order('created_at', ascending: false)
+            .limit(10);
+        for (final row in rows) {
+          emitRow(Map<String, dynamic>.from(row));
+        }
+      } catch (_) {}
+    }
+
+    controller = StreamController>(
+      onListen: () {
+        channel = db
+            .channel('pro-notifs-$uid-${DateTime.now().millisecondsSinceEpoch}')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.insert,
+              schema: 'public',
+              table: 'notifications',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'technician_id',
+                value: uid,
+              ),
+              callback: (payload) {
+                emitRow(Map<String, dynamic>.from(payload.newRecord));
+              },
+            )
+            .subscribe();
+        pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => pollLatest());
+      },
+      onCancel: () async {
+        pollTimer?.cancel();
+        if (channel != null) {
+          await db.removeChannel(channel!);
+        }
+        await controller.close();
+      },
+    );
+    return controller.stream;
+  }
+
+  Future?> fetchCustomerProfileForWorker({
+    required String customerId,
+    String? jobId,
+  }) async {
+    if (_demoMode) {
+      return {
+        'id': customerId,
+        'full_name': 'Demo Homeowner',
+        'home_address': 'Flat A-311, Shumail Complex',
+        'neighborhood_id': 'johar-7',
+        'phone_display': 'Hidden until quote accepted',
+        'phone_unlocked': false,
+        'total_jobs': 3,
+        'completed_jobs': 2,
+      };
+    }
+    final db = _client;
+    if (db == null) return null;
+    try {
+      final raw = await db.rpc(
+        'get_customer_profile_for_worker',
+        params: {
+          'p_customer_id': customerId,
+          'p_job_id': jobId,
+        },
+      );
+      if (raw is List && raw.isNotEmpty && raw.first is Map) {
+        return Map<String, dynamic>.from(raw.first as Map);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<ProJobItem?> fetchActiveJob() async {

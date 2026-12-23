@@ -277,6 +277,7 @@ class CustomerProfileInfo {
   final String id;
   final String fullName;
   final String phone;
+  final String homeAddress;
   final bool isBlocked;
   final String? blockedReason;
 
@@ -284,6 +285,7 @@ class CustomerProfileInfo {
     required this.id,
     required this.fullName,
     required this.phone,
+    this.homeAddress = '',
     this.isBlocked = false,
     this.blockedReason,
   });
