@@ -48,7 +48,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
   int _todayJobsCount = 0;
 
   Map<String, dynamic>? _ringAlert;
-  StreamSubscription>? _notifSub;
+  StreamSubscription<Map<String, dynamic>>? _notifSub;
   StreamSubscription<Map<String, dynamic>>? _pushSub;
   Timer? _heartbeatTimer;
 

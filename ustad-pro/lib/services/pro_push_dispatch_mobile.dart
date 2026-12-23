@@ -23,8 +23,8 @@ class ProPushDispatchService {
       FlutterLocalNotificationsPlugin();
   static bool _localInitialized = false;
 
-  final StreamController> incomingRingController =
-      StreamController>.broadcast();
+  final StreamController<Map<String, dynamic>> incomingRingController =
+      StreamController<Map<String, dynamic>>.broadcast();
 
   static Future<void> _ensureLocalNotificationsReady() async {
     if (_localInitialized) return;

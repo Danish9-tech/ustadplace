@@ -1234,7 +1234,7 @@ class ProSupabaseService extends ChangeNotifier {
       return ctrl.stream;
     }
     final db = _client;
-    if (db == null) return Stream<Map<String, dynamic>>.empty();
+    if (db == null) return Stream<List<ProChatMessage>>.empty();
     return db
         .from('chat_messages')
         .stream(primaryKey: ['id'])
