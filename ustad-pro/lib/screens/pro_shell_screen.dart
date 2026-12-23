@@ -9,6 +9,7 @@ import '../services/background_gps_service.dart';
 import '../services/pro_push_dispatch_service.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
+import '../widgets/easy_pro_ui.dart';
 import 'pro_active_job_screen.dart';
 import 'pro_chat_screen.dart';
 import 'pro_jobs_tab.dart';
@@ -306,320 +307,98 @@ class _ProShellScreenState extends State<ProShellScreen> {
     );
   }
 
-  void _openQuickBidSheet(ProJobItem job) {
-    final baseAmount = job.offerPricePkr ?? _worker?.startingRatePkr ?? 500;
-    final laborCtrl = TextEditingController(text: '$baseAmount');
-    final partsCtrl = TextEditingController(text: '0');
-    final addCtrl = TextEditingController(text: '0');
-    final scopeCtrl = TextEditingController();
-    final warrantyCtrl = TextEditingController();
-    int etaMins = 20;
-    String? errorText;
-
-    int parseInt(TextEditingController c) =>
-        (int.tryParse(c.text.trim()) ?? 0).clamp(0, 500000);
-
-    showDialog<void>(
+  void _openRadarMapSheet(ProWorkerProfile worker) {
+    showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final labor = parseInt(laborCtrl);
-          final parts = parseInt(partsCtrl);
-          final additional = parseInt(addCtrl);
-          final totalPkr = labor + parts + additional;
-
-          void addPreset(String target, int amount) {
-            setSheetState(() {
-              if (target == 'labor') {
-                laborCtrl.text = '${parseInt(laborCtrl) + amount}';
-              } else {
-                partsCtrl.text = '${parseInt(partsCtrl) + amount}';
-              }
-            });
-          }
-
-          return Dialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Send quote',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                              Text(
-                                widget.isUrdu ? job.titleUr : job.titleEn,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: ProTheme.inkMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.of(ctx).pop(),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Tap to add quick presets
-                    const Text(
-                      'Tap to add',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: ProTheme.inkMuted,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.of(ctx).size.height * 0.82,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.isUrdu ? 'قریبی کام کا نقشہ' : 'Nearby Jobs Map',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        ActionChip(
-                          label: const Text('Visit fee 500'),
-                          onPressed: () => addPreset('labor', 500),
-                        ),
-                        ActionChip(
-                          label: const Text('P-trap 650'),
-                          onPressed: () => addPreset('parts', 650),
-                        ),
-                        ActionChip(
-                          label: const Text('Seal kit 200'),
-                          onPressed: () => addPreset('parts', 200),
-                        ),
-                        ActionChip(
-                          label: const Text('Pipe 400'),
-                          onPressed: () => addPreset('parts', 400),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: laborCtrl,
-                            keyboardType: TextInputType.number,
-                            onChanged: (_) => setSheetState(() {}),
-                            decoration: const InputDecoration(
-                              labelText: 'Labor (PKR)',
-                              isDense: true,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: partsCtrl,
-                            keyboardType: TextInputType.number,
-                            onChanged: (_) => setSheetState(() {}),
-                            decoration: const InputDecoration(
-                              labelText: 'Parts (PKR)',
-                              isDense: true,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: addCtrl,
-                            keyboardType: TextInputType.number,
-                            onChanged: (_) => setSheetState(() {}),
-                            decoration: const InputDecoration(
-                              labelText: 'Extra (PKR)',
-                              isDense: true,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: ProTheme.onlineSoftBg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: ProTheme.emerald.withValues(alpha: 0.4),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'TOTAL',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
-                                    color: ProTheme.brandTeal,
-                                  ),
-                                ),
-                                Text(
-                                  'PKR $totalPkr',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                    color: ProTheme.brandTeal,
-                                    fontFeatures: ProTheme.tabular,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: scopeCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Work Scope (required)',
-                        hintText: 'e.g. Replace 32A breaker & test UPS load',
-                        isDense: true,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: warrantyCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Warranty (optional)',
-                        hintText: 'e.g. 7 days workmanship warranty',
-                        isDense: true,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'I can reach in',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: ProTheme.inkMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        (10, '10 min'),
-                        (20, '20 min'),
-                        (30, '30 min'),
-                        (60, '1 hr'),
-                      ].map((item) {
-                        return ChoiceChip(
-                          label: Text(item.$2),
-                          selected: etaMins == item.$1,
-                          onSelected: (_) =>
-                              setSheetState(() => etaMins = item.$1),
-                        );
-                      }).toList(),
-                    ),
-                    if (errorText != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        errorText!,
-                        style: const TextStyle(
-                          color: ProTheme.crimson,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.of(ctx).pop();
-                            _openJobChat(job);
-                          },
-                          icon: const Icon(Icons.mic_none_rounded, size: 16),
-                          label: const Text('Chat'),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: SizedBox(
-                            height: 48,
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: ProTheme.brandTeal,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: () async {
-                                if (scopeCtrl.text.trim().isEmpty) {
-                                  setSheetState(() => errorText =
-                                      'Work scope is required to send quote.');
-                                  return;
-                                }
-                                final res = await ProSupabaseService.instance
-                                    .submitStructuredQuotation(
-                                  jobId: job.id,
-                                  laborPkr: labor,
-                                  partsPkr: parts,
-                                  additionalPkr: additional,
-                                  workScope: scopeCtrl.text.trim(),
-                                  warrantyTerms: warrantyCtrl.text.trim(),
-                                  etaMinutes: etaMins,
-                                );
-                                if (ctx.mounted) Navigator.of(ctx).pop();
-                                await _loadDashboardData();
-                                if (!mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      res.ok
-                                          ? 'Structured quotation PKR $totalPkr sent!'
-                                          : (res.error ??
-                                              'Could not submit quotation.'),
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: Text(
-                                'Send quote · PKR $totalPkr',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontFeatures: ProTheme.tabular,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
               ),
             ),
+            Expanded(
+              child: ProRadarTab(
+                worker: worker,
+                isUrdu: widget.isUrdu,
+                onOpenBid: (job) {
+                  Navigator.of(ctx).pop();
+                  _openQuickBidSheet(job);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openQuickBidSheet(ProJobItem job) {
+    final baseAmount = job.offerPricePkr ?? _worker?.startingRatePkr ?? 800;
+    showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => EasyOneTapQuoteSheet(
+        job: job,
+        initialAmount: baseAmount,
+        isUrdu: widget.isUrdu,
+        onSubmit: ({
+          required int laborPkr,
+          required int etaMinutes,
+          required String workScope,
+        }) async {
+          final res =
+              await ProSupabaseService.instance.submitStructuredQuotation(
+            jobId: job.id,
+            laborPkr: laborPkr,
+            partsPkr: 0,
+            additionalPkr: 0,
+            workScope: workScope,
+            etaMinutes: etaMinutes,
           );
+          if (!res.ok) {
+            return res.error ?? 'Could not submit quote.';
+          }
+          await _loadDashboardData();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  widget.isUrdu
+                      ? 'آپ کا ریٹ PKR $laborPkr بھیج دیا گیا!'
+                      : 'Quote PKR $laborPkr sent!',
+                ),
+              ),
+            );
+          }
+          return null;
         },
       ),
     );
@@ -728,6 +507,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
             onToggleDuty: _toggleDuty,
             onCenterGps: _centerGps,
             onOpenKyc: openKyc,
+            onOpenMap: () => _openRadarMapSheet(worker),
             onSimulateRing: () => _triggerIncomingRingBanner({
               'title': 'URGENT · UPS Main Breaker Tripping',
               'offerPkr': '1500',
@@ -737,45 +517,67 @@ class _ProShellScreenState extends State<ProShellScreen> {
           ),
         ),
       1 => SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: ProRadarTab(
-                worker: worker,
-                isUrdu: widget.isUrdu,
-                onOpenBid: _openQuickBidSheet,
-              ),
-            ),
-          ),
-        ),
-      2 => SafeArea(
           child: ProActiveJobScreen(
             job: _activeJob,
             isUrdu: widget.isUrdu,
             onJobChanged: _loadDashboardData,
           ),
         ),
-      3 => SafeArea(
-          child: ProMoneyTab(
-            worker: worker,
-            isUrdu: widget.isUrdu,
-            onOpenSupport: () => setState(() => _tabIndex = 4),
-            onRefresh: _loadDashboardData,
-          ),
-        ),
       _ => SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
-              child: ProProfileTab(
-                worker: worker,
-                issues: issues,
-                isUrdu: widget.isUrdu,
-                isDark: widget.isDark,
-                onToggleLanguage: widget.onToggleLanguage,
-                onToggleDark: widget.onToggleDark,
-                onRefresh: _loadDashboardData,
-                onSignedOut: widget.onSignedOut,
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0F766E),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 54),
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(
+                              title: Text(widget.isUrdu
+                                  ? 'آمدنی اور پاس'
+                                  : 'Earnings & Wallet'),
+                            ),
+                            body: ProMoneyTab(
+                              worker: worker,
+                              isUrdu: widget.isUrdu,
+                              onOpenSupport: () => Navigator.of(context).pop(),
+                              onRefresh: _loadDashboardData,
+                            ),
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.account_balance_wallet_rounded),
+                      label: Text(
+                        widget.isUrdu
+                            ? 'آمدنی اور پاس · PKR $_todayEarningsPkr'
+                            : 'Earnings & Wallet · Today PKR $_todayEarningsPkr',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  ProProfileTab(
+                    worker: worker,
+                    issues: issues,
+                    isUrdu: widget.isUrdu,
+                    isDark: widget.isDark,
+                    onToggleLanguage: widget.onToggleLanguage,
+                    onToggleDark: widget.onToggleDark,
+                    onRefresh: _loadDashboardData,
+                    onSignedOut: widget.onSignedOut,
+                  ),
+                ],
               ),
             ),
           ),
@@ -882,28 +684,21 @@ class _ProShellScreenState extends State<ProShellScreen> {
         ],
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
+        selectedIndex: _tabIndex.clamp(0, 2),
         onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
         destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: widget.isUrdu ? 'ہوم' : 'Home',
-          ),
           NavigationDestination(
             icon: const Icon(Icons.work_outline_rounded),
             selectedIcon: const Icon(Icons.work_rounded),
             label: widget.isUrdu ? 'کام' : 'Jobs',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.bolt_outlined),
+            icon: Badge(
+              isLabelVisible: _activeJob != null,
+              child: const Icon(Icons.bolt_outlined),
+            ),
             selectedIcon: const Icon(Icons.bolt_rounded),
             label: widget.isUrdu ? 'جاری' : 'Active',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
-            label: widget.isUrdu ? 'آمدنی' : 'Earnings',
           ),
           NavigationDestination(
             icon: Badge(
@@ -912,7 +707,7 @@ class _ProShellScreenState extends State<ProShellScreen> {
               child: const Icon(Icons.person_outline_rounded),
             ),
             selectedIcon: const Icon(Icons.person_rounded),
-            label: widget.isUrdu ? 'پروفائل' : 'Profile',
+            label: widget.isUrdu ? 'اکاؤنٹ' : 'Me',
           ),
         ],
       ),

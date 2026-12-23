@@ -4,6 +4,7 @@ import '../config/pro_config.dart';
 import '../models/pro_models.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
+import '../widgets/easy_pro_ui.dart';
 import 'pro_chat_screen.dart';
 
 class ProActiveJobScreen extends StatefulWidget {
@@ -302,6 +303,18 @@ class _ProActiveJobScreenState extends State<ProActiveJobScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+
+            // Visual 3-Step Active Job Bar (open-ui tactile stepper)
+            EasyActiveJobStepper(
+              progressPct: job.workerProgressPct,
+              isUrdu: widget.isUrdu,
+              onStepTap: (targetPct) async {
+                await ProSupabaseService.instance
+                    .updateJobProgress(job.id, targetPct);
+                widget.onJobChanged?.call();
+              },
             ),
             const SizedBox(height: 14),
 

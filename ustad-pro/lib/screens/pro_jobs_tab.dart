@@ -4,6 +4,7 @@ import '../config/pro_config.dart';
 import '../models/pro_models.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
+import '../widgets/easy_pro_ui.dart';
 import 'pro_chat_screen.dart';
 
 class ProJobsTab extends StatefulWidget {
@@ -19,6 +20,7 @@ class ProJobsTab extends StatefulWidget {
   final VoidCallback onSimulateRing;
   final void Function(ProJobItem job) onOpenBid;
   final VoidCallback onRefresh;
+  final VoidCallback? onOpenMap;
 
   const ProJobsTab({
     super.key,
@@ -34,6 +36,7 @@ class ProJobsTab extends StatefulWidget {
     required this.onSimulateRing,
     required this.onOpenBid,
     required this.onRefresh,
+    this.onOpenMap,
   });
 
   @override
@@ -441,51 +444,24 @@ class _ProJobsTabState extends State<ProJobsTab> {
                           ],
                         ),
                       ),
-      const SizedBox(width: 10),
-      InkWell(
-                        onTap: widget.onToggleDuty,
-                        borderRadius:
-                            BorderRadius.circular(ProTheme.pillRadius),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
+      const SizedBox(width: 8),
+                      if (widget.onOpenMap != null)
+                        IconButton.filledTonal(
+                          tooltip: widget.isUrdu ? 'نقشہ دیکھیں' : 'Open Map',
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(48, 48),
                           ),
-                          decoration: BoxDecoration(
-                            color: w.isOnline
-                                ? ProTheme.brandTeal
-                                : ProTheme.offlineSlate,
-                            borderRadius:
-                                BorderRadius.circular(ProTheme.pillRadius),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: w.isOnline
-                                      ? const Color(0xFF6EE7B7)
-                                      : Colors.white54,
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                w.isOnline ? 'Online' : 'Offline',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
+                          onPressed: widget.onOpenMap,
+                          icon: const Icon(Icons.map_outlined, size: 22),
                         ),
-                      ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  // Mega unmistakable ON/OFF duty toggle (open-ui Cash App pattern)
+                  EasyDutyTogglePill(
+                    isOnline: w.isOnline,
+                    isUrdu: widget.isUrdu,
+                    onToggle: widget.onToggleDuty,
                   ),
                   const SizedBox(height: 14),
 
