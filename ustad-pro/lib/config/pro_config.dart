@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class ProZoneSeed {
   final String id;
   final String nameEn;
@@ -48,10 +50,16 @@ class ProConfig {
     defaultValue: '',
   );
 
-  static const String apiBaseUrl = String.fromEnvironment(
+  static const String _envApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:3000',
+    defaultValue: '',
   );
+
+  static String get apiBaseUrl {
+    if (_envApiBaseUrl.isNotEmpty) return _envApiBaseUrl;
+    if (kIsWeb) return '';
+    return 'http://10.0.2.2:3000';
+  }
 
   static const int dispatchTurnSeconds = 10;
   static const double dispatchMaxRadiusKm = 15.0;

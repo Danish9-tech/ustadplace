@@ -1021,27 +1021,106 @@ class CustomerSupabaseService extends ChangeNotifier {
     final job = JobRequest.fromJson(inserted);
 
     final token = _client?.auth.currentSession?.accessToken;
-    unawaited(
-      http
-          .post(
-            Uri.parse('${AppConfig.apiBaseUrl}/api/dispatch/trigger'),
-            headers: {
-              'Content-Type': 'application/json',
-              if (token != null) 'Authorization': 'Bearer $token',
-            },
-            body: jsonEncode({
-              'jobId': job.id,
-              'trade': trade.dbValue,
-              'lat': lat,
-              'lng': lng,
-              'offerPricePkr': offerPricePkr,
-            }),
-          )
-          .timeout(const Duration(seconds: 5))
-          .catchError((_) => http.Response('', 504)),
-    );
+    final apiBase = AppConfig.apiBaseUrl;
+    if (apiBase.isNotEmpty) {
+      unawaited(
+        http
+            .post(
+              Uri.parse('$apiBase/api/dispatch/trigger'),
+              headers: {
+                'Content-Type': 'application/json',
+                if (token != null) 'Authorization': 'Bearer $token',
+              },
+              body: jsonEncode({
+                'jobId': job.id,
+                'trade': trade.dbValue,
+                'lat': lat,
+                'lng': lng,
+                'offerPricePkr': offerPricePkr,
+              }),
+            )
+            .timeout(const Duration(seconds: 5))
+            .catchError((_) => http.Response('', 504)),
+      );
+    }
 
     return job;
+  }
+
+  Future<CustomerAuthResult> cancelOrDeleteQuotation({
+    required String quotationId,
+    required String action, // 'cancel' | 'delete'
+    String? reason,
+  }) async {
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(
+        ok: false,
+        error: 'Service is temporarily unavailable. Please try again later.',
+      );
+    }
+    try {
+      await db.rpc('cancel_or_delete_quotation', params: {
+        'p_quotation_id': quotationId,
+        'p_action': action,
+        if (reason != null && reason.trim().isNotEmpty)
+          'p_reason': reason.trim(),
+      });
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      debugPrint('cancelOrDeleteQuotation error: $e');
+      return const CustomerAuthResult(
+        ok: false,
+        error: 'Could not update this quote. Please try again.',
+      );
+    }
+  }
+
+  Future<CustomerAuthResult> cancelOrDeleteBid({
+    required String bidId,
+    required String action, // 'cancel' | 'delete'
+    String? reason,
+  }) async {
+    final db = _client;
+    if (db == null) {
+      return const CustomerAuthResult(
+        ok: false,
+        error: 'Service is temporarily unavailable. Please try again later.',
+      );
+    }
+    try {
+      await db.rpc('cancel_or_delete_job_bid', params: {
+        'p_bid_id': bidId,
+        'p_action': action,
+        if (reason != null && reason.trim().isNotEmpty)
+          'p_reason': reason.trim(),
+      });
+      return const CustomerAuthResult(ok: true);
+    } catch (e) {
+      debugPrint('cancelOrDeleteBid error: $e');
+      return const CustomerAuthResult(
+        ok: false,
+        error: 'Could not update this quote. Please try again.',
+      );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchQuoteHistory() async {
+    final db = _client;
+    if (db == null) return const [];
+    try {
+      final rows = await db.rpc('get_quote_history');
+      if (rows is List) {
+        return rows
+            .whereType<Map>()
+            .map((r) => Map<String, dynamic>.from(r))
+            .toList();
+      }
+      return const [];
+    } catch (e) {
+      debugPrint('fetchQuoteHistory error: $e');
+      return const [];
+    }
   }
 
   Stream<List<JobBid>> watchJobBids(String jobId) {

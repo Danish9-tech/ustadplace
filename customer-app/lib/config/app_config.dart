@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class AppConfig {
   static const String appFlavor = 'customer';
   static const String bundleId = 'pk.ustadplace.app';
@@ -13,11 +15,17 @@ class AppConfig {
     defaultValue: '',
   );
 
-  // 10.0.2.2 reaches localhost from Android Emulator; override for production.
-  static const String apiBaseUrl = String.fromEnvironment(
+  static const String _envApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:3000',
+    defaultValue: '',
   );
+
+  // 10.0.2.2 reaches localhost only from Android Emulator; never use it on Web.
+  static String get apiBaseUrl {
+    if (_envApiBaseUrl.isNotEmpty) return _envApiBaseUrl;
+    if (kIsWeb) return '';
+    return 'http://10.0.2.2:3000';
+  }
 
   static const double defaultRadarLat = 24.9180;
   static const double defaultRadarLng = 67.1245;

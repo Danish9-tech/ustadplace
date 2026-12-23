@@ -16,6 +16,81 @@ class LiveBiddingScreen extends StatefulWidget {
 
 class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
   String _sortMode = 'Best match'; // Best match | Lowest price | Fastest
+  final Set<String> _hiddenQuoteIds = <String>{};
+  final Set<String> _hiddenBidIds = <String>{};
+
+  Future<void> _confirmCancelOrDeleteQuote({
+    required String id,
+    required bool isQuotation,
+    required String action,
+  }) async {
+    final isDelete = action == 'delete';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isDelete ? 'Delete quote?' : 'Cancel quote?'),
+        content: Text(
+          isDelete
+              ? 'This quote will be removed from active comparison and kept read-only in Job History.'
+              : 'This quote will be cancelled and moved to Job History. The technician will not be accepted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: UstadTheme.crimson),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(isDelete ? 'Delete' : 'Cancel Quote'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      if (isQuotation) {
+        _hiddenQuoteIds.add(id);
+      } else {
+        _hiddenBidIds.add(id);
+      }
+    });
+
+    final res = isQuotation
+        ? await CustomerSupabaseService.instance.cancelOrDeleteQuotation(
+            quotationId: id,
+            action: action,
+          )
+        : await CustomerSupabaseService.instance.cancelOrDeleteBid(
+            bidId: id,
+            action: action,
+          );
+    if (!mounted) return;
+    if (!res.ok) {
+      setState(() {
+        if (isQuotation) {
+          _hiddenQuoteIds.remove(id);
+        } else {
+          _hiddenBidIds.remove(id);
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error ?? 'Could not update quote.')),
+      );
+      return;
+    }
+    setState(() => _refreshTick += 1);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isDelete
+              ? 'Quote deleted and saved in Job History.'
+              : 'Quote cancelled and moved to Job History.',
+        ),
+      ),
+    );
+  }
   int _refreshTick = 0;
 
   JobRequest get job => widget.job;
@@ -143,8 +218,12 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
             stream: CustomerSupabaseService.instance.watchJobQuotations(job.id),
             builder: (context, qSnap) {
               final rawQuotes = (qSnap.data ?? const [])
-                  .where(
-                      (q) => q.status != 'withdrawn' && q.status != 'rejected')
+                  .where((q) =>
+                      !_hiddenQuoteIds.contains(q.id) &&
+                      q.status != 'withdrawn' &&
+                      q.status != 'rejected' &&
+                      q.status != 'cancelled' &&
+                      q.status != 'deleted')
                   .toList();
 
               final quotes = [...rawQuotes];
@@ -161,7 +240,13 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                 stream: CustomerSupabaseService.instance.watchJobBids(job.id),
                 builder: (context, bSnap) {
                   final legacyBids = (bSnap.data ?? const [])
-                      .where((b) => b.status != 'declined')
+                      .where((b) =>
+                          !_hiddenBidIds.contains(b.id) &&
+                          b.status != 'declined' &&
+                          b.status != 'withdrawn' &&
+                          b.status != 'rejected' &&
+                          b.status != 'cancelled' &&
+                          b.status != 'deleted')
                       .toList();
                   final totalQuotesCount =
                       quotes.isNotEmpty ? quotes.length : legacyBids.length;
@@ -599,6 +684,43 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                                   ),
                                 ],
                               ),
+                              const SizedBox(height: 6),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: UstadTheme.crimson,
+                                      minimumSize: const Size(48, 40),
+                                    ),
+                                    onPressed: () =>
+                                        _confirmCancelOrDeleteQuote(
+                                      id: q.id,
+                                      isQuotation: true,
+                                      action: 'cancel',
+                                    ),
+                                    icon: const Icon(Icons.close_rounded,
+                                        size: 16),
+                                    label: const Text('Cancel quote'),
+                                  ),
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: UstadTheme.slateMuted,
+                                      minimumSize: const Size(48, 40),
+                                    ),
+                                    onPressed: () =>
+                                        _confirmCancelOrDeleteQuote(
+                                      id: q.id,
+                                      isQuotation: true,
+                                      action: 'delete',
+                                    ),
+                                    icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 16),
+                                    label: const Text('Delete'),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         );
@@ -701,6 +823,43 @@ class _LiveBiddingScreenState extends State<LiveBiddingScreen> {
                                         },
                                         child: const Text('Accept quote'),
                                       ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: UstadTheme.crimson,
+                                        minimumSize: const Size(48, 40),
+                                      ),
+                                      onPressed: () =>
+                                          _confirmCancelOrDeleteQuote(
+                                        id: bid.id,
+                                        isQuotation: false,
+                                        action: 'cancel',
+                                      ),
+                                      icon: const Icon(Icons.close_rounded,
+                                          size: 16),
+                                      label: const Text('Cancel quote'),
+                                    ),
+                                    TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: UstadTheme.slateMuted,
+                                        minimumSize: const Size(48, 40),
+                                      ),
+                                      onPressed: () =>
+                                          _confirmCancelOrDeleteQuote(
+                                        id: bid.id,
+                                        isQuotation: false,
+                                        action: 'delete',
+                                      ),
+                                      icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 16),
+                                      label: const Text('Delete'),
                                     ),
                                   ],
                                 ),

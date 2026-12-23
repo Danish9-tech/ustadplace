@@ -43,6 +43,172 @@ class ProJobsTab extends StatefulWidget {
 class _ProJobsTabState extends State<ProJobsTab> {
   final AudioPlayer _voicePlayer = AudioPlayer();
   String? _playingJobId;
+  Map<String, Map<String, dynamic>> _myQuotesByJob = const {};
+  List<Map<String, dynamic>> _quoteHistory = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMyQuotes();
+  }
+
+  Future<void> _loadMyQuotes() async {
+    final results = await Future.wait([
+      ProSupabaseService.instance.fetchMyQuotesByJob(),
+      ProSupabaseService.instance.fetchQuoteHistory(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _myQuotesByJob = results[0] as Map<String, Map<String, dynamic>>;
+      _quoteHistory = results[1] as List<Map<String, dynamic>>;
+    });
+  }
+
+  Future<void> _confirmCancelOrDeleteQuote({
+    required String quotationId,
+    required String jobId,
+    required String action,
+  }) async {
+    final isDelete = action == 'delete';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isDelete ? 'Delete quote?' : 'Cancel quote?'),
+        content: Text(
+          isDelete
+              ? 'This quote will be removed from active views and kept read-only in Job History.'
+              : 'This quote will be withdrawn and moved to Job History. It cannot be accepted or resubmitted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: ProTheme.crimson),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(isDelete ? 'Delete' : 'Cancel Quote'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final nextMap = Map<String, Map<String, dynamic>>.from(_myQuotesByJob);
+    if (nextMap[jobId] != null) {
+      nextMap[jobId] = {
+        ...nextMap[jobId]!,
+        'status': isDelete ? 'deleted' : 'withdrawn',
+      };
+    }
+    setState(() => _myQuotesByJob = nextMap);
+
+    final res = await ProSupabaseService.instance.cancelOrDeleteQuotation(
+      quotationId: quotationId,
+      action: action,
+    );
+    if (!mounted) return;
+    if (!res.ok) {
+      await _loadMyQuotes();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error ?? 'Could not update quote.')),
+      );
+      return;
+    }
+    await _loadMyQuotes();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isDelete
+              ? 'Quote deleted and saved in Job History.'
+              : 'Quote withdrawn and moved to Job History.',
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMyQuoteActions(ProJobItem job, {bool onDark = false}) {
+    final q = _myQuotesByJob[job.id];
+    if (q == null) return const SizedBox.shrink();
+    final status = (q['status'] ?? '').toString();
+    final qid = (q['id'] ?? '').toString();
+    if (status == 'pending' && qid.isNotEmpty) {
+      final total = q['total_pkr'] ??
+          ((q['labor_pkr'] as int? ?? 0) +
+              (q['parts_pkr'] as int? ?? 0) +
+              (q['additional_pkr'] as int? ?? 0));
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: onDark
+                ? Colors.white.withValues(alpha: 0.12)
+                : ProTheme.onlineSoftBg,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Your quote: PKR $total (pending)',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: onDark ? Colors.white : ProTheme.emeraldDark,
+                  ),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor:
+                      onDark ? const Color(0xFFFCA5A5) : ProTheme.crimson,
+                  minimumSize: const Size(48, 36),
+                ),
+                onPressed: () => _confirmCancelOrDeleteQuote(
+                  quotationId: qid,
+                  jobId: job.id,
+                  action: 'withdraw',
+                ),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: onDark ? Colors.white70 : ProTheme.inkMuted,
+                  minimumSize: const Size(48, 36),
+                ),
+                onPressed: () => _confirmCancelOrDeleteQuote(
+                  quotationId: qid,
+                  jobId: job.id,
+                  action: 'delete',
+                ),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (status == 'withdrawn' || status == 'cancelled' || status == 'deleted') {
+      final byRole = (q['cancelled_by_role'] ?? '').toString();
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          byRole.isNotEmpty
+              ? 'Quote ${status.toUpperCase()} by $byRole (in Job History)'
+              : 'Quote ${status.toUpperCase()} (in Job History)',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: onDark ? Colors.white70 : ProTheme.inkMuted,
+          ),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
 
   @override
   void dispose() {
@@ -654,10 +820,15 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(
                                         backgroundColor: Colors.white,
-                                        foregroundColor: Theme.of(context).colorScheme.onSurface,
+                                        foregroundColor: ProTheme.obsidian,
                                       ),
-                                      onPressed: () =>
-                                          widget.onOpenBid(featured),
+                                      onPressed: () {
+                                        widget.onOpenBid(featured);
+                                        Future.delayed(
+                                          const Duration(seconds: 2),
+                                          _loadMyQuotes,
+                                        );
+                                      },
                                       child: const Text(
                                         'Quote this job',
                                         style: TextStyle(
@@ -668,6 +839,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                   ),
                                 ],
                               ),
+                              _buildMyQuoteActions(featured, onDark: true),
                             ],
                           ),
                         );
@@ -852,20 +1024,78 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                   label: const Text('Chat'),
                                 ),
                                 const SizedBox(width: 8),
-                                Expanded(
-                                  child: FilledButton(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: ProTheme.brandTeal,
-                                    ),
-                                    onPressed: () => widget.onOpenBid(job),
-                                    child: const Text(
-                                      'Send quote',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.w800),
+                                  Expanded(
+                                    child: FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: ProTheme.brandTeal,
+                                      ),
+                                      onPressed: () {
+                                        widget.onOpenBid(job);
+                                        Future.delayed(
+                                          const Duration(seconds: 2),
+                                          _loadMyQuotes,
+                                        );
+                                      },
+                                      child: const Text(
+                                        'Send quote',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                              _buildMyQuoteActions(job),
+                            ],
+                        ),
+                      );
+                    }),
+                  ],
+                  if (_quoteHistory.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Quote History (read-only)',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ..._quoteHistory.map((q) {
+                      final status = (q['status'] ?? '').toString();
+                      final byRole = (q['cancelled_by_role'] ?? '').toString();
+                      final statusLabel = byRole.isNotEmpty &&
+                              (status == 'cancelled' ||
+                                  status == 'withdrawn' ||
+                                  status == 'deleted')
+                          ? '${status.toUpperCase()} by $byRole'
+                          : status.toUpperCase();
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: ProTheme.cardDecoration(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${q['job_title'] ?? 'Repair'} · ${q['customer_name'] ?? 'Customer'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'PKR ${q['total_pkr'] ?? 0} · $statusLabel',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: ProTheme.inkMuted,
+                              ),
                             ),
                           ],
                         ),

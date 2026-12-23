@@ -1324,6 +1324,31 @@ class ProSupabaseService extends ChangeNotifier {
     }
 
     try {
+      final existing = await db
+          .from('quotations')
+          .select('id, status')
+          .eq('job_id', jobId)
+          .eq('technician_id', uid)
+          .maybeSingle();
+      if (existing != null) {
+        final existingStatus = (existing['status'] ?? '').toString();
+        if (existingStatus == 'cancelled' ||
+            existingStatus == 'withdrawn' ||
+            existingStatus == 'deleted') {
+          return const ProAuthResult(
+            ok: false,
+            error:
+                'This quote was cancelled or deleted and cannot be resubmitted.',
+          );
+        }
+        if (existingStatus == 'accepted') {
+          return const ProAuthResult(
+            ok: false,
+            error: 'This quote has already been accepted.',
+          );
+        }
+      }
+
       await db.from('quotations').upsert(
         {
           'job_id': jobId,
@@ -1355,7 +1380,76 @@ class ProSupabaseService extends ChangeNotifier {
 
       return const ProAuthResult(ok: true);
     } catch (e) {
-      return ProAuthResult(ok: false, error: e.toString());
+      return ProAuthResult(ok: false, error: _friendlyProAuthError(e));
+    }
+  }
+
+  Future<ProAuthResult> cancelOrDeleteQuotation({
+    required String quotationId,
+    required String action, // 'withdraw' | 'cancel' | 'delete'
+    String? reason,
+  }) async {
+    final db = _client;
+    if (db == null) {
+      return const ProAuthResult(
+        ok: false,
+        error: 'Service is temporarily unavailable. Please try again later.',
+      );
+    }
+    try {
+      await db.rpc('cancel_or_delete_quotation', params: {
+        'p_quotation_id': quotationId,
+        'p_action': action,
+        if (reason != null && reason.trim().isNotEmpty)
+          'p_reason': reason.trim(),
+      });
+      return const ProAuthResult(ok: true);
+    } catch (e) {
+      debugPrint('cancelOrDeleteQuotation error: $e');
+      return const ProAuthResult(
+        ok: false,
+        error: 'Could not update this quote. Please try again.',
+      );
+    }
+  }
+
+  Future<Map<String, Map<String, dynamic>>> fetchMyQuotesByJob() async {
+    final db = _client;
+    final uid = currentUserId;
+    if (db == null || uid == null) return const {};
+    try {
+      final rows = await db
+          .from('quotations')
+          .select('id, job_id, status, total_pkr, labor_pkr, parts_pkr, additional_pkr, cancelled_by_role, deleted_at')
+          .eq('technician_id', uid);
+      final map = <String, Map<String, dynamic>>{};
+      for (final raw in rows as List) {
+        final r = Map<String, dynamic>.from(raw as Map);
+        final jid = (r['job_id'] ?? '').toString();
+        if (jid.isNotEmpty) map[jid] = r;
+      }
+      return map;
+    } catch (e) {
+      debugPrint('fetchMyQuotesByJob error: $e');
+      return const {};
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchQuoteHistory() async {
+    final db = _client;
+    if (db == null) return const [];
+    try {
+      final rows = await db.rpc('get_quote_history');
+      if (rows is List) {
+        return rows
+            .whereType<Map>()
+            .map((r) => Map<String, dynamic>.from(r))
+            .toList();
+      }
+      return const [];
+    } catch (e) {
+      debugPrint('fetchQuoteHistory error: $e');
+      return const [];
     }
   }
 
