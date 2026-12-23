@@ -187,20 +187,22 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
                         children: [
                           Text(
                             'PKR $_totalEarnings',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w900,
-                              color: ProTheme.brandInk,
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontFeatures: ProTheme.tabular,
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Text(
+                          Text(
                             'Cash collected',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: ProTheme.inkMuted,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -225,12 +227,14 @@ class _ProMoneyTabState extends State<ProMoneyTab> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Text(
+                          Text(
                             'Jobs done',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: ProTheme.inkMuted,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ],

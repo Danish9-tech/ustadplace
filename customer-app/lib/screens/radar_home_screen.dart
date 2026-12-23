@@ -705,7 +705,11 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      if (mounted && _navIndex != 0) {
+        setState(() => _navIndex = 0);
+      }
+    });
   }
 
   void _openSupportDialog() {
@@ -1036,6 +1040,11 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
       key: _scaffoldKey,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       endDrawer: _buildEndDrawer(),
+      onEndDrawerChanged: (isOpen) {
+        if (!isOpen && mounted && _navIndex != 0) {
+          setState(() => _navIndex = 0);
+        }
+      },
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

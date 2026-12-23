@@ -690,11 +690,19 @@ class _ProJobsTabState extends State<ProJobsTab> {
                       builder: (_) {
                         final km = haversineKm(
                             w.lat, w.lng, featured.lat, featured.lng);
+                        final isDark =
+                            Theme.of(context).brightness == Brightness.dark;
                         return Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.onSurface,
+                            color: ProTheme.brandInk,
                             borderRadius: BorderRadius.circular(22),
+                            border: isDark
+                                ? Border.all(
+                                    color: const Color(0xFF334155),
+                                    width: 1,
+                                  )
+                                : null,
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -807,7 +815,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: Colors.white,
                                       side: const BorderSide(
-                                          color: Colors.white24),
+                                          color: Colors.white38),
                                     ),
                                     onPressed: () => _openJobChat(featured),
                                     icon: const Icon(
@@ -1092,9 +1100,11 @@ class _ProJobsTabState extends State<ProJobsTab> {
                             const SizedBox(height: 2),
                             Text(
                               'PKR ${q['total_pkr'] ?? 0} · $statusLabel',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
-                                color: ProTheme.inkMuted,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             ),
                           ],

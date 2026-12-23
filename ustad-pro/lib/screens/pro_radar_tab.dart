@@ -232,9 +232,11 @@ class _ProRadarTabState extends State<ProRadarTab> {
                         const SizedBox(height: 4),
                         Text(
                           '${zoneLabel(job.neighborhoodId, isUrdu)} · ${job.description}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: ProTheme.inkMuted,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -242,7 +244,8 @@ class _ProRadarTabState extends State<ProRadarTab> {
                           width: double.infinity,
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: ProTheme.obsidian,
+                              backgroundColor: const Color(0xFF0F766E),
+                              foregroundColor: Colors.white,
                             ),
                             onPressed: () => widget.onOpenBid(job),
                             icon: const Icon(Icons.gavel_rounded, size: 18),
