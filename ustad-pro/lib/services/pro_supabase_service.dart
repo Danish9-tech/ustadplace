@@ -573,7 +573,7 @@ class ProSupabaseService extends ChangeNotifier {
     }
     final db = _client;
     final uid = currentUserId;
-    if (db == null || uid == null) return const Stream.empty();
+    if (db == null || uid == null) return Stream.empty();
 
     late StreamController<List<ProJobItem>> controller;
     RealtimeChannel? channel;
@@ -628,10 +628,10 @@ class ProSupabaseService extends ChangeNotifier {
   }
 
   Stream> watchIncomingNotifications() {
-    if (_demoMode) return const Stream.empty();
+    if (_demoMode) return Stream.empty();
     final db = _client;
     final uid = currentUserId;
-    if (db == null || uid == null) return const Stream.empty();
+    if (db == null || uid == null) return Stream.empty();
 
     late StreamController<Map<String, dynamic>> controller;
     RealtimeChannel? channel;
@@ -640,13 +640,13 @@ class ProSupabaseService extends ChangeNotifier {
     final startedAt = DateTime.now().toUtc().subtract(const Duration(seconds: 15));
 
     void emitRow(Map<String, dynamic> row) {
-      if (controller.isClosed) return null;
+      if (controller.isClosed) return;
       final id = (row['id'] ?? '').toString();
       if (id.isEmpty || seenIds.contains(id)) return;
       final createdAt = DateTime.tryParse((row['created_at'] ?? '').toString())?.toUtc();
       if (createdAt != null && createdAt.isBefore(startedAt)) {
         seenIds.add(id);
-        return null;
+        return;
       }
       seenIds.add(id);
       controller.add(row);
@@ -1234,7 +1234,7 @@ class ProSupabaseService extends ChangeNotifier {
       return ctrl.stream;
     }
     final db = _client;
-    if (db == null) return const Stream.empty();
+    if (db == null) return Stream.empty();
     return db
         .from('chat_messages')
         .stream(primaryKey: ['id'])
