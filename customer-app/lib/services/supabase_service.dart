@@ -1020,23 +1020,26 @@ class CustomerSupabaseService extends ChangeNotifier {
 
     final job = JobRequest.fromJson(inserted);
 
-    try {
-      final token = _client?.auth.currentSession?.accessToken;
-      await http.post(
-        Uri.parse('${AppConfig.apiBaseUrl}/api/dispatch/trigger'),
-        headers: {
-          'Content-Type': 'application/json',
-          if (token != null) 'Authorization': 'Bearer $token',
-        },
-        body: jsonEncode({
-          'jobId': job.id,
-          'trade': trade.dbValue,
-          'lat': lat,
-          'lng': lng,
-          'offerPricePkr': offerPricePkr,
-        }),
-      );
-    } catch (_) {}
+    final token = _client?.auth.currentSession?.accessToken;
+    unawaited(
+      http
+          .post(
+            Uri.parse('${AppConfig.apiBaseUrl}/api/dispatch/trigger'),
+            headers: {
+              'Content-Type': 'application/json',
+              if (token != null) 'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'jobId': job.id,
+              'trade': trade.dbValue,
+              'lat': lat,
+              'lng': lng,
+              'offerPricePkr': offerPricePkr,
+            }),
+          )
+          .timeout(const Duration(seconds: 5))
+          .catchError((_) => http.Response('', 504)),
+    );
 
     return job;
   }
