@@ -104,7 +104,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-          child: FutureBuilder?>(
+          child: FutureBuilder<Map<String, dynamic>?>(
             future: ProSupabaseService.instance.fetchCustomerProfileForWorker(
               customerId: customerId,
               jobId: job.id,

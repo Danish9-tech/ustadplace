@@ -482,7 +482,7 @@ class ProSupabaseService extends ChangeNotifier {
     String? phone,
   }) async {
     final db = _client;
-    if (db == null) return;
+    if (db == null) return null;
     final existing =
         await db.from('profiles').select('id').eq('id', uid).limit(1);
     if ((existing as List).isEmpty) {
@@ -573,20 +573,20 @@ class ProSupabaseService extends ChangeNotifier {
     }
     final db = _client;
     final uid = currentUserId;
-    if (db == null || uid == null) return const Stream.empty();
+    if (db == null || uid == null) return const Stream<Map<String, dynamic>>.empty();
 
     late StreamController<List<ProJobItem>> controller;
     RealtimeChannel? channel;
     Timer? pollTimer;
 
     Future<void> refresh() async {
-      if (controller.isClosed) return;
+      if (controller.isClosed) return null;
       try {
         final raw = await db.rpc(
           'get_open_jobs_summary',
           params: {'p_trade': tradeFilter},
         );
-        if (controller.isClosed) return;
+        if (controller.isClosed) return null;
         if (raw is List) {
           final items = raw
               .whereType()
@@ -628,19 +628,19 @@ class ProSupabaseService extends ChangeNotifier {
   }
 
   Stream> watchIncomingNotifications() {
-    if (_demoMode) return const Stream.empty();
+    if (_demoMode) return const Stream<Map<String, dynamic>>.empty();
     final db = _client;
     final uid = currentUserId;
-    if (db == null || uid == null) return const Stream.empty();
+    if (db == null || uid == null) return const Stream<Map<String, dynamic>>.empty();
 
-    late StreamController> controller;
+    late StreamController<Map<String, dynamic>> controller;
     RealtimeChannel? channel;
     Timer? pollTimer;
     final seenIds = <String>{};
     final startedAt = DateTime.now().toUtc().subtract(const Duration(seconds: 15));
 
     void emitRow(Map<String, dynamic> row) {
-      if (controller.isClosed) return;
+      if (controller.isClosed) return null;
       final id = (row['id'] ?? '').toString();
       if (id.isEmpty || seenIds.contains(id)) return;
       final createdAt = DateTime.tryParse((row['created_at'] ?? '').toString())?.toUtc();
@@ -653,7 +653,7 @@ class ProSupabaseService extends ChangeNotifier {
     }
 
     Future<void> pollLatest() async {
-      if (controller.isClosed) return;
+      if (controller.isClosed) return null;
       try {
         final rows = await db
             .from('notifications')
@@ -668,7 +668,7 @@ class ProSupabaseService extends ChangeNotifier {
       } catch (_) {}
     }
 
-    controller = StreamController>(
+    controller = StreamController<Map<String, dynamic>>(
       onListen: () {
         channel = db
             .channel('pro-notifs-$uid-${DateTime.now().millisecondsSinceEpoch}')
@@ -799,7 +799,7 @@ class ProSupabaseService extends ChangeNotifier {
     double? lng,
   }) async {
     final db = _client;
-    if (db == null) return;
+    if (db == null) return null;
     await _ensureWorkerBaseProfile(uid: uid);
     final zone = ProConfig.pilotZones.firstWhere(
       (z) => z.id == neighborhoodId,
@@ -1234,7 +1234,7 @@ class ProSupabaseService extends ChangeNotifier {
       return ctrl.stream;
     }
     final db = _client;
-    if (db == null) return const Stream.empty();
+    if (db == null) return const Stream<Map<String, dynamic>>.empty();
     return db
         .from('chat_messages')
         .stream(primaryKey: ['id'])
@@ -1404,17 +1404,17 @@ class ProSupabaseService extends ChangeNotifier {
       return null;
     }
     final db = _client;
-    if (db == null) return;
+    if (db == null) return null;
     await db
         .from('job_requests')
         .update({'worker_progress_pct': pct.clamp(0, 100)}).eq('id', jobId);
   }
 
   Future<void> sendHeartbeat() async {
-    if (_demoMode) return;
+    if (_demoMode) return null;
     final db = _client;
     final uid = currentUserId;
-    if (db == null || uid == null) return;
+    if (db == null || uid == null) return null;
     try {
       await db
           .from('worker_profiles')
@@ -1593,10 +1593,10 @@ class ProSupabaseService extends ChangeNotifier {
     required String token,
     required String platform,
   }) async {
-    if (_demoMode) return;
+    if (_demoMode) return null;
     final db = _client;
     final uid = _client?.auth.currentUser?.id;
-    if (db == null || uid == null) return;
+    if (db == null || uid == null) return null;
     await db.from('device_push_tokens').upsert(
       {
         'user_id': uid,

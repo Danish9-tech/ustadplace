@@ -4,8 +4,8 @@ class ProPushDispatchService {
   ProPushDispatchService._();
   static final ProPushDispatchService instance = ProPushDispatchService._();
 
-  final StreamController> incomingRingController =
-      StreamController>.broadcast();
+  final StreamController<Map<String, dynamic>> incomingRingController =
+      StreamController<Map<String, dynamic>>.broadcast();
 
   static Future<void> showLocalJobRing({
     required String id,
