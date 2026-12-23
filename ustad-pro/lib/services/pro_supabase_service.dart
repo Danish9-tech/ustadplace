@@ -573,7 +573,7 @@ class ProSupabaseService extends ChangeNotifier {
     }
     final db = _client;
     final uid = currentUserId;
-    if (db == null || uid == null) return Stream.empty();
+    if (db == null || uid == null) return Stream<List<ProJobItem>>.empty();
 
     late StreamController<List<ProJobItem>> controller;
     RealtimeChannel? channel;
@@ -627,11 +627,11 @@ class ProSupabaseService extends ChangeNotifier {
     return controller.stream;
   }
 
-  Stream> watchIncomingNotifications() {
-    if (_demoMode) return Stream.empty();
+  Stream<Map<String, dynamic>> watchIncomingNotifications() {
+    if (_demoMode) return Stream<Map<String, dynamic>>.empty();
     final db = _client;
     final uid = currentUserId;
-    if (db == null || uid == null) return Stream.empty();
+    if (db == null || uid == null) return Stream<Map<String, dynamic>>.empty();
 
     late StreamController<Map<String, dynamic>> controller;
     RealtimeChannel? channel;
@@ -699,7 +699,7 @@ class ProSupabaseService extends ChangeNotifier {
     return controller.stream;
   }
 
-  Future?> fetchCustomerProfileForWorker({
+  Future<Map<String, dynamic>?> fetchCustomerProfileForWorker({
     required String customerId,
     String? jobId,
   }) async {
@@ -1234,7 +1234,7 @@ class ProSupabaseService extends ChangeNotifier {
       return ctrl.stream;
     }
     final db = _client;
-    if (db == null) return Stream.empty();
+    if (db == null) return Stream<Map<String, dynamic>>.empty();
     return db
         .from('chat_messages')
         .stream(primaryKey: ['id'])
