@@ -11,7 +11,6 @@ import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
 import '../widgets/easy_pro_ui.dart';
 import 'pro_active_job_screen.dart';
-import 'pro_chat_screen.dart';
 import 'pro_jobs_tab.dart';
 import 'pro_kyc_screen.dart';
 import 'pro_money_and_wallet.dart';
@@ -286,25 +285,6 @@ class _ProShellScreenState extends State<ProShellScreen> {
       );
       await _loadDashboardData();
     } catch (_) {}
-  }
-
-  Future<void> _openJobChat(ProJobItem job) async {
-    final customerId = job.customerId ?? 'demo-customer';
-    final thread = await ProSupabaseService.instance.getOrCreateChatThread(
-      jobId: job.id,
-      customerId: customerId,
-    );
-    if (!mounted || thread == null) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ProChatScreen(
-          thread: thread,
-          peerName: job.customerName,
-          jobTitle: widget.isUrdu ? job.titleUr : job.titleEn,
-          onOpenQuote: () => _openQuickBidSheet(job),
-        ),
-      ),
-    );
   }
 
   void _openRadarMapSheet(ProWorkerProfile worker) {
