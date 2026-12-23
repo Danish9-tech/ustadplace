@@ -1401,7 +1401,7 @@ class ProSupabaseService extends ChangeNotifier {
           .map((j) => j.id == jobId ? j.copyWith(workerProgressPct: pct) : j)
           .toList();
       notifyListeners();
-      return;
+      return null;
     }
     final db = _client;
     if (db == null) return;
