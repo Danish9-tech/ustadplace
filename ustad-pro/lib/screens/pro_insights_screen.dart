@@ -155,7 +155,9 @@ class ProInsightsScreen extends StatelessWidget {
                 _MetricCard(
                   label: 'Jobs done',
                   value: '${worker.completedJobs}',
-                  note: worker.isVerified ? 'Verified' : 'Pending KYC',
+                  note: worker.kycStatus == 'verified'
+                      ? 'Verified'
+                      : 'Pending KYC',
                   accent: ProTheme.emeraldDark,
                 ),
                 const _MetricCard(
