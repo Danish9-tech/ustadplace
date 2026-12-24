@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
-import '../config/app_config.dart';
 import '../models/marketplace_models.dart';
 import '../services/file_reader.dart';
 import '../services/supabase_service.dart';
