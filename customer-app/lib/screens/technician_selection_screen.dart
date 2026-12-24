@@ -60,7 +60,7 @@ class _TechnicianSelectionScreenState extends State<TechnicianSelectionScreen> {
           jobId: widget.job.id,
           workerId: tech.technicianId,
           agreedPkr: 0,
-          startPin: widget.job.startPin,
+          startPin: widget.job.startPin ?? '',
         ),
       ),
     );

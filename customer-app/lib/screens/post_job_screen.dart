@@ -43,14 +43,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
   );
   late TradeCategory _trade;
   String _schedule = 'Right now';
-  int _offerPkr = 1200;
   bool _recording = false;
-  bool _analyzing = false;
   bool _submitting = false;
   String? _recordedAudioBase64;
   Uint8List? _recordedAudioBytes;
   final List<Uint8List> _photoBytesList = [];
-  String? _aiSummary;
 
   @override
   void initState() {
@@ -86,9 +83,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
         final bytes = await readRecordedAudioBytes(path);
         _recordedAudioBytes = bytes;
         _recordedAudioBase64 = base64Encode(bytes);
-        if (AppConfig.enableAiPriceEstimate) {
-          await _runAiEstimator();
-        }
       }
       return;
     }
@@ -99,35 +93,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
           : '${(await getTemporaryDirectory()).path}/ustad_voice.m4a';
       await _recorder.start(const RecordConfig(), path: outPath);
       setState(() => _recording = true);
-    }
-  }
-
-  Future<void> _runAiEstimator() async {
-    setState(() => _analyzing = true);
-    try {
-      final res = await CustomerSupabaseService.instance.analyzeJobWithGemini(
-        text: _descCtrl.text.trim(),
-        audioBase64: _recordedAudioBase64,
-        audioMimeType: 'audio/mp4',
-        neighborhood: widget.zoneId,
-      );
-      if (!mounted) return;
-      setState(() {
-        _trade = res.trade;
-        _offerPkr = res.suggestedPkr;
-        _aiSummary = '${res.titleEn} · Est ${res.minPkr}-${res.maxPkr} PKR';
-        if (_descCtrl.text.trim().isEmpty && res.transcript.isNotEmpty) {
-          _descCtrl.text = res.transcript;
-        }
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _analyzing = false);
     }
   }
 
