@@ -7,6 +7,9 @@ import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
 import '../widgets/easy_pro_ui.dart';
 import 'pro_chat_screen.dart';
+import 'pro_insights_screen.dart';
+import 'pro_safety_screen.dart';
+import 'pro_schedule_screen.dart';
 
 class ProJobsTab extends StatefulWidget {
   final ProWorkerProfile worker;
@@ -490,6 +493,141 @@ class _ProJobsTabState extends State<ProJobsTab> {
                     isOnline: w.isOnline,
                     isUrdu: widget.isUrdu,
                     onToggle: widget.onToggleDuty,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Daily Goal & Streak Card (inspired by Main.dc.html, strictly brand tokens)
+                  Builder(
+                    builder: (context) {
+                      const dailyTarget = 5000;
+                      final ratio = (widget.todayEarningsPkr / dailyTarget)
+                          .clamp(0.0, 1.0);
+                      final pct = (ratio * 100).round();
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: ProTheme.brandInk,
+                          borderRadius: BorderRadius.circular(20),
+                          border:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? Border.all(color: const Color(0xFF334155))
+                                  : null,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  widget.isUrdu ? 'آج کا ہدف' : 'Daily goal',
+                                  style: const TextStyle(
+                                    color: Color(0xFFCBD5E1),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  '$pct%',
+                                  style: const TextStyle(
+                                    color: Color(0xFF5EEAD4),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: ProTheme.tabular,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text(
+                                  'PKR ${widget.todayEarningsPkr}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
+                                    fontFeatures: ProTheme.tabular,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Text(
+                                  'of PKR 5,000',
+                                  style: TextStyle(
+                                    color: Color(0xFFCBD5E1),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                value: ratio,
+                                minHeight: 8,
+                                backgroundColor: const Color(0xFF334155),
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  Color(0xFF5EEAD4),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 4-Tile Quick Actions Strip (Insights | Schedule | Safety | Map)
+                  Row(
+                    children: [
+                      _QuickActionTile(
+                        icon: Icons.insights_rounded,
+                        label: widget.isUrdu ? 'کارکردگی' : 'Insights',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ProInsightsScreen(
+                              worker: w,
+                              isUrdu: widget.isUrdu,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _QuickActionTile(
+                        icon: Icons.schedule_rounded,
+                        label: widget.isUrdu ? 'دستیابی' : 'Schedule',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ProScheduleScreen(
+                              isUrdu: widget.isUrdu,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _QuickActionTile(
+                        icon: Icons.shield_outlined,
+                        label: widget.isUrdu ? 'حفاظت' : 'Safety',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ProSafetyScreen(
+                              isUrdu: widget.isUrdu,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _QuickActionTile(
+                        icon: Icons.map_outlined,
+                        label: widget.isUrdu ? 'نقشہ' : 'Map',
+                        onTap: widget.onOpenMap ?? widget.onCenterGps,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
 
@@ -1147,6 +1285,58 @@ class _ProJobsTabState extends State<ProJobsTab> {
           ),
         );
       },
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _QuickActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Expanded(
+      child: TactileScaleButton(
+        onTap: onTap,
+        child: Container(
+          height: 72,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF18181B) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? const Color(0xFF27272A) : ProTheme.borderHairline,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 22,
+                color: isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
