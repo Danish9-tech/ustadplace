@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import '../config/pro_config.dart';
 import '../models/pro_models.dart';
+import '../services/pro_prd_service.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
 import '../widgets/easy_pro_ui.dart';
@@ -65,6 +66,33 @@ class _ProJobsTabState extends State<ProJobsTab> {
       _myQuotesByJob = results[0] as Map<String, Map<String, dynamic>>;
       _quoteHistory = results[1] as List<Map<String, dynamic>>;
     });
+  }
+
+  final Set<String> _respondedJobIds = <String>{};
+
+  Future<void> _respondNoPrice(ProJobItem job, bool accept) async {
+    final res = await ProPrdService.instance.respondToRequest(
+      jobId: job.id,
+      accept: accept,
+    );
+    if (!mounted) return;
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error ?? 'Could not respond right now.')),
+      );
+      return;
+    }
+    setState(() => _respondedJobIds.add(job.id));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          accept
+              ? 'Accepted (no price required) · قبول کر لیا گیا'
+              : 'Request declined · رد کر دیا گیا',
+        ),
+      ),
+    );
+    widget.onRefresh();
   }
 
   Future<void> _confirmCancelOrDeleteQuote({
@@ -799,23 +827,48 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                         size: 16),
                                     label: const Text('Chat'),
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 8),
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                      side: const BorderSide(
+                                        color: Colors.white38,
+                                      ),
+                                      minimumSize: const Size(0, 48),
+                                    ),
+                                    onPressed: _respondedJobIds
+                                            .contains(featured.id)
+                                        ? null
+                                        : () => _respondNoPrice(featured, false),
+                                    child: Text(
+                                      widget.isUrdu ? 'رد' : 'Decline',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
                                   Expanded(
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(
-                                        backgroundColor: Colors.white,
-                                        foregroundColor: ProTheme.obsidian,
+                                        backgroundColor: const Color(0xFF0F766E),
+                                        foregroundColor: Colors.white,
+                                        minimumSize: const Size(0, 48),
                                       ),
-                                      onPressed: () {
-                                        widget.onOpenBid(featured);
-                                        Future.delayed(
-                                          const Duration(seconds: 2),
-                                          _loadMyQuotes,
-                                        );
-                                      },
-                                      child: const Text(
-                                        'Quote this job',
-                                        style: TextStyle(
+                                      onPressed: _respondedJobIds
+                                              .contains(featured.id)
+                                          ? null
+                                          : () =>
+                                              _respondNoPrice(featured, true),
+                                      child: Text(
+                                        _respondedJobIds.contains(featured.id)
+                                            ? (widget.isUrdu
+                                                ? 'جواب دیا گیا'
+                                                : 'Sent')
+                                            : (widget.isUrdu
+                                                ? 'قبول کریں'
+                                                : 'Accept'),
+                                        style: const TextStyle(
                                           fontWeight: FontWeight.w900,
                                         ),
                                       ),

@@ -10,7 +10,7 @@ import '../models/marketplace_models.dart';
 import '../services/file_reader.dart';
 import '../services/supabase_service.dart';
 import '../theme/ustad_theme.dart';
-import 'live_bidding_screen.dart';
+import 'technician_selection_screen.dart';
 
 class PostJobScreen extends StatefulWidget {
   final TradeCategory initialTrade;
@@ -297,7 +297,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         lat: widget.lat,
         lng: widget.lng,
         addressNote: _addressCtrl.text.trim(),
-        offerPricePkr: _offerPkr,
+        offerPricePkr: null,
         directWorkerId: widget.directWorkerId,
         voiceNoteUrl: voiceNoteUrl,
         photoUrls: cleanPhotoUrls,
@@ -312,7 +312,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         FocusScope.of(context).unfocus();
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-            builder: (_) => LiveBiddingScreen(job: created),
+            builder: (_) => TechnicianSelectionScreen(job: created),
           ),
         );
       } else {
@@ -414,28 +414,37 @@ class _PostJobScreenState extends State<PostJobScreen> {
                             'Describe the issue in Urdu, Roman Urdu, or English…',
                       ),
                     ),
-                    if (AppConfig.enableAiPriceEstimate) ...[
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: _analyzing ? null : _runAiEstimator,
-                        icon: const Icon(Icons.auto_awesome_rounded),
-                        label: Text(
-                          _analyzing
-                              ? 'Estimating PKR...'
-                              : 'Estimate Fair PKR with Gemini',
-                        ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
                       ),
-                      if (_aiSummary != null) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          _aiSummary!,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: UstadTheme.emeraldDark,
+                      decoration: BoxDecoration(
+                        color: UstadTheme.brandTeal.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.handshake_outlined,
+                            size: 18,
+                            color: UstadTheme.brandTeal,
                           ),
-                        ),
-                      ],
-                    ],
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'No advance price needed — agree on price after inspection.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: UstadTheme.brandTeal,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
