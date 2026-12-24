@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../config/pro_config.dart';
 import '../models/pro_models.dart';
+import '../services/pro_prd_service.dart';
 import '../services/pro_supabase_service.dart';
 import '../theme/pro_theme.dart';
 import '../widgets/easy_pro_ui.dart';
+import 'agreed_price_sheet.dart';
+import 'final_bill_screen.dart';
 import 'pro_chat_screen.dart';
 
 class ProActiveJobScreen extends StatefulWidget {
@@ -315,6 +318,86 @@ class _ProActiveJobScreenState extends State<ProActiveJobScreen> {
                     .updateJobProgress(job.id, targetPct);
                 widget.onJobChanged?.call();
               },
+            ),
+            const SizedBox(height: 12),
+
+            // PRD v1.1 Quick Actions: Agreed Price (T09) & Final Bill / Receipt (T11/T12)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      side: const BorderSide(color: ProTheme.brandTeal),
+                      foregroundColor: ProTheme.brandTeal,
+                    ),
+                    onPressed: () async {
+                      final sent = await AgreedPriceSheet.show(
+                        context,
+                        jobId: job.id,
+                      );
+                      if (sent && mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Agreed price sent for customer approval.',
+                            ),
+                          ),
+                        );
+                        widget.onJobChanged?.call();
+                      }
+                    },
+                    icon: const Icon(Icons.handshake_outlined, size: 18),
+                    label: Text(
+                      widget.isUrdu ? 'طے شدہ قیمت' : 'Agreed price',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      backgroundColor: const Color(0xFF0F766E),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () async {
+                      final ag = await ProPrdService.instance
+                          .fetchAcceptedAgreement(job.id);
+                      if (!mounted) return;
+                      if (ag == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Customer must accept an agreed price before final billing.',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      final submitted = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => FinalBillScreen(
+                            jobId: job.id,
+                            acceptedTotalPkr:
+                                (ag['total_pkr'] as num?)?.toInt() ?? 0,
+                            acceptedScope: (ag['scope'] ?? '').toString(),
+                          ),
+                        ),
+                      );
+                      if (submitted == true) {
+                        widget.onJobChanged?.call();
+                      }
+                    },
+                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                    label: Text(
+                      widget.isUrdu ? 'حتمی بل' : 'Final bill',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 14),
 

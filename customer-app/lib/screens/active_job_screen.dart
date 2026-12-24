@@ -5,7 +5,9 @@ import '../config/app_config.dart';
 import '../models/marketplace_models.dart';
 import '../services/supabase_service.dart';
 import '../theme/ustad_theme.dart';
+import 'final_receipt_screen.dart';
 import 'job_chat_screen.dart';
+import 'price_agreement_screen.dart';
 
 class ActiveJobScreen extends StatefulWidget {
   final String jobId;
@@ -290,6 +292,60 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // PRD v1.1 Quick Actions: Price Agreement (C08) & Final Receipt (C10/C11)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            side: const BorderSide(color: UstadTheme.brandTeal),
+                            foregroundColor: UstadTheme.brandTeal,
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PriceAgreementScreen(
+                                jobId: widget.jobId,
+                                technicianName: techName,
+                                tradeLabel: job?.trade.labelEn ?? 'Technician',
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.handshake_outlined, size: 18),
+                          label: const Text(
+                            'Price agreement',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            backgroundColor: UstadTheme.brandTeal,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => FinalReceiptScreen(
+                                jobId: widget.jobId,
+                                technicianName: techName,
+                              ),
+                            ),
+                          ),
+                          icon:
+                              const Icon(Icons.receipt_long_outlined, size: 18),
+                          label: const Text(
+                            'Final receipt',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
 

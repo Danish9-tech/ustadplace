@@ -7,6 +7,7 @@ import '../config/app_config.dart';
 import '../models/marketplace_models.dart';
 import '../services/supabase_service.dart';
 import '../theme/ustad_theme.dart';
+import 'receipt_history_screen.dart';
 import 'active_job_screen.dart';
 import 'live_bidding_screen.dart';
 import 'post_job_screen.dart';
@@ -974,6 +975,25 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                         color: secondaryText,
                       ),
                     ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.receipt_long_outlined,
+                        color: UstadTheme.brandTeal),
+                    title: Text('Receipt history',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600, color: primaryText)),
+                    subtitle: Text('Permanent digital cash receipts',
+                        style: TextStyle(color: secondaryText)),
+                    trailing: Icon(Icons.chevron_right_rounded,
+                        color: secondaryText),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ReceiptHistoryScreen(),
+                        ),
+                      );
+                    },
                   ),
                   SwitchListTile(
                     title: Text('Urdu interface',
