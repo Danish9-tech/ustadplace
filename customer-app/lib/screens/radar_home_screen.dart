@@ -7,6 +7,7 @@ import '../config/app_config.dart';
 import '../models/marketplace_models.dart';
 import '../services/supabase_service.dart';
 import '../theme/ustad_theme.dart';
+import 'astryx_customer_hub.dart';
 import 'receipt_history_screen.dart';
 import 'active_job_screen.dart';
 import 'live_bidding_screen.dart';
@@ -975,6 +976,33 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                         color: secondaryText,
                       ),
                     ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.auto_awesome_mosaic_outlined,
+                        color: UstadTheme.brandTeal),
+                    title: Text('Astryx Hub (New UI)',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, color: primaryText)),
+                    subtitle: Text('Frame-first services & records view',
+                        style: TextStyle(color: secondaryText)),
+                    trailing: Icon(Icons.chevron_right_rounded,
+                        color: secondaryText),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => AstryxCustomerHub(
+                            zoneId: 'johar-7',
+                            lat: 24.9180,
+                            lng: 67.1292,
+                            isDark: widget.isDark,
+                            onToggleTheme: widget.onToggleTheme,
+                            isUrdu: widget.isUrdu,
+                            onToggleLanguage: widget.onToggleLanguage,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   ListTile(
                     leading: const Icon(Icons.receipt_long_outlined,

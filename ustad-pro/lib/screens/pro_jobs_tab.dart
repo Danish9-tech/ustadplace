@@ -1,6 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import '../config/pro_config.dart';
+import '../design/astryx_pro.dart';
 import '../models/pro_models.dart';
 import '../services/pro_prd_service.dart';
 import '../services/pro_supabase_service.dart';
@@ -582,52 +583,65 @@ class _ProJobsTabState extends State<ProJobsTab> {
                   ),
                   const SizedBox(height: 12),
 
-                  // 4-Tile Quick Actions Strip (Insights | Schedule | Safety | Map)
-                  Row(
-                    children: [
-                      _QuickActionTile(
-                        icon: Icons.insights_rounded,
-                        label: widget.isUrdu ? 'کارکردگی' : 'Insights',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => ProInsightsScreen(
-                              worker: w,
-                              isUrdu: widget.isUrdu,
+                  // Meta Astryx Frame-First Tools Section (replaces boxy mini-tiles)
+                  ProAstryxSection(
+                    label: widget.isUrdu ? 'ٹولز اور حفاظت' : 'Workspace tools',
+                    child: ProAstryxListGroup(
+                      children: [
+                        ProAstryxRow(
+                          icon: Icons.insights_rounded,
+                          title: widget.isUrdu ? 'کارکردگی' : 'Performance insights',
+                          subtitle: widget.isUrdu
+                              ? 'لیول اور ریٹنگ بڑھانے کے طریقے'
+                              : 'Level progress, metrics & tips',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ProInsightsScreen(
+                                worker: w,
+                                isUrdu: widget.isUrdu,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      _QuickActionTile(
-                        icon: Icons.schedule_rounded,
-                        label: widget.isUrdu ? 'دستیابی' : 'Schedule',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => ProScheduleScreen(
-                              isUrdu: widget.isUrdu,
+                        ProAstryxRow(
+                          icon: Icons.schedule_rounded,
+                          title: widget.isUrdu ? 'دستیابی اور وقفہ' : 'Availability & break mode',
+                          subtitle: widget.isUrdu
+                              ? 'کام کے دن اور اوقات سیٹ کریں'
+                              : 'Working days, hours & pause mode',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ProScheduleScreen(
+                                isUrdu: widget.isUrdu,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      _QuickActionTile(
-                        icon: Icons.shield_outlined,
-                        label: widget.isUrdu ? 'حفاظت' : 'Safety',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => ProSafetyScreen(
-                              isUrdu: widget.isUrdu,
+                        ProAstryxRow(
+                          icon: Icons.shield_outlined,
+                          iconColor: ProTheme.emeraldDark,
+                          title: widget.isUrdu ? 'حفاظتی مرکز' : 'Safety center',
+                          subtitle: widget.isUrdu
+                              ? 'SOS الرٹ، 15 اور 1122 فوری کال'
+                              : 'SOS alert, live share & 15 / 1122',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ProSafetyScreen(
+                                isUrdu: widget.isUrdu,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      _QuickActionTile(
-                        icon: Icons.map_outlined,
-                        label: widget.isUrdu ? 'نقشہ' : 'Map',
-                        onTap: widget.onOpenMap ?? widget.onCenterGps,
-                      ),
-                    ],
+                        ProAstryxRow(
+                          icon: Icons.map_outlined,
+                          title: widget.isUrdu ? 'علاقے کا نقشہ' : 'Zone map',
+                          subtitle: widget.isUrdu
+                              ? 'اپنا لائیو مقام اور قریبی علاقے دیکھیں'
+                              : 'Live GPS position & nearby demand',
+                          onTap: widget.onOpenMap ?? widget.onCenterGps,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 14),
 
@@ -1285,58 +1299,6 @@ class _ProJobsTabState extends State<ProJobsTab> {
           ),
         );
       },
-    );
-  }
-}
-
-class _QuickActionTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _QuickActionTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Expanded(
-      child: TactileScaleButton(
-        onTap: onTap,
-        child: Container(
-          height: 72,
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF18181B) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark ? const Color(0xFF27272A) : ProTheme.borderHairline,
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 22,
-                color: isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
