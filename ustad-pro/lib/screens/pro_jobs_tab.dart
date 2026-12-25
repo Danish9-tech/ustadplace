@@ -1063,15 +1063,28 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  job.offerPricePkr != null
-                                      ? 'PKR ${job.offerPricePkr}'
-                                      : 'Open quote',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900,
-                                    color: Theme.of(context).colorScheme.onSurface,
-                                    fontFeatures: ProTheme.tabular,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: ProTheme.brandTeal
+                                        .withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    widget.isUrdu
+                                        ? 'معائنے کے بعد قیمت'
+                                        : 'No advance price',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? const Color(0xFF5EEAD4)
+                                          : const Color(0xFF0F766E),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1213,25 +1226,47 @@ class _ProJobsTabState extends State<ProJobsTab> {
                                   label: const Text('Chat'),
                                 ),
                                 const SizedBox(width: 8),
-                                  Expanded(
-                                    child: FilledButton(
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: ProTheme.brandTeal,
-                                      ),
-                                      onPressed: () {
-                                        widget.onOpenBid(job);
-                                        Future.delayed(
-                                          const Duration(seconds: 2),
-                                          _loadMyQuotes,
-                                        );
-                                      },
-                                      child: const Text(
-                                        'Send quote',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w800),
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 48),
+                                  ),
+                                  onPressed:
+                                      _respondedJobIds.contains(job.id)
+                                          ? null
+                                          : () => _respondNoPrice(job, false),
+                                  child: Text(
+                                    widget.isUrdu ? 'رد' : 'Decline',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: const Color(0xFF0F766E),
+                                      foregroundColor: Colors.white,
+                                      minimumSize: const Size(0, 48),
+                                    ),
+                                    onPressed:
+                                        _respondedJobIds.contains(job.id)
+                                            ? null
+                                            : () => _respondNoPrice(job, true),
+                                    child: Text(
+                                      _respondedJobIds.contains(job.id)
+                                          ? (widget.isUrdu
+                                              ? 'جواب دیا گیا'
+                                              : 'Sent')
+                                          : (widget.isUrdu
+                                              ? 'قبول کریں'
+                                              : 'Accept'),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
                                       ),
                                     ),
                                   ),
+                                ),
                                 ],
                               ),
                               _buildMyQuoteActions(job),

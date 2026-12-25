@@ -483,7 +483,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'My Repairs & Quotes (${activeJobs.length})',
+                      'My Repairs & Visits (${activeJobs.length})',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -924,7 +924,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                     iconColor: primaryText,
                     textColor: primaryText,
                     leading: const Icon(Icons.history_rounded),
-                    title: const Text('My repairs & quotes',
+                    title: const Text('My repairs & visits',
                         style: TextStyle(fontWeight: FontWeight.w600)),
                     trailing: Container(
                       padding: const EdgeInsets.symmetric(
@@ -1359,11 +1359,21 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                             ),
                             const SizedBox(height: 4),
                             const Text(
-                              'Post in 15 seconds. Get quotes from verified pros.',
+                              'Inspect first. Agree on price after visit, then get a receipt.',
                               style: TextStyle(
                                 color: Colors.white70,
                                 fontSize: 13,
                               ),
+                            ),
+                            const SizedBox(height: 10),
+                            const Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                _HeroTrustChip(label: '1 · Request'),
+                                _HeroTrustChip(label: '2 · Inspect & Agree'),
+                                _HeroTrustChip(label: '3 · Receipt'),
+                              ],
                             ),
                             const SizedBox(height: 14),
                             InkWell(
@@ -1870,7 +1880,7 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                                                 directWorkerId: w.id,
                                               ),
                                               child: const Text(
-                                                'Request quote',
+                                                'Request visit',
                                                 style: TextStyle(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.w800,
@@ -1929,6 +1939,34 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
             label: 'Account',
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _HeroTrustChip extends StatelessWidget {
+  final String label;
+  const _HeroTrustChip({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F766E).withValues(alpha: 0.28),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: const Color(0xFF5EEAD4).withValues(alpha: 0.40),
+          width: 1,
+        ),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Color(0xFFCCFBF1),
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
