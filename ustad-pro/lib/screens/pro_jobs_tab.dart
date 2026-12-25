@@ -73,6 +73,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
   }
 
   final Set<String> _respondedJobIds = <String>{};
+  String _jobFilter = 'all'; // all | direct | voice | photo
 
   Future<void> _respondNoPrice(ProJobItem job, bool accept) async {
     final res = await ProPrdService.instance.respondToRequest(
@@ -435,8 +436,22 @@ class _ProJobsTabState extends State<ProJobsTab> {
       stream: ProSupabaseService.instance.watchOpenJobs(tradeFilter: w.trade),
       builder: (context, snap) {
         final openJobs = snap.data ?? [];
-        final featured = openJobs.isNotEmpty ? openJobs.first : null;
-        final rest = openJobs.length > 1 ? openJobs.sublist(1) : <ProJobItem>[];
+        final filteredJobs = openJobs.where((j) {
+          switch (_jobFilter) {
+            case 'direct':
+              return j.directWorkerId == w.id;
+            case 'voice':
+              return (j.voiceNoteUrl ?? '').isNotEmpty;
+            case 'photo':
+              return j.photoUrls.isNotEmpty;
+            default:
+              return true;
+          }
+        }).toList();
+        final featured = filteredJobs.isNotEmpty ? filteredJobs.first : null;
+        final rest = filteredJobs.length > 1
+            ? filteredJobs.sublist(1)
+            : <ProJobItem>[];
 
         return Center(
           child: ConstrainedBox(
@@ -801,7 +816,7 @@ class _ProJobsTabState extends State<ProJobsTab> {
                               BorderRadius.circular(ProTheme.pillRadius),
                         ),
                         child: Text(
-                          '${openJobs.length} open',
+                          '${filteredJobs.length} open',
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -811,6 +826,41 @@ class _ProJobsTabState extends State<ProJobsTab> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final f in const [
+                          ('all', 'All'),
+                          ('direct', 'Direct'),
+                          ('voice', 'Voice note'),
+                          ('photo', 'Photos'),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(
+                                f.$2,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                              selected: _jobFilter == f.$1,
+                              selectedColor: const Color(0xFF0F766E),
+                              labelStyle: TextStyle(
+                                color: _jobFilter == f.$1
+                                    ? Colors.white
+                                    : Theme.of(context).colorScheme.onSurface,
+                              ),
+                              onSelected: (_) =>
+                                  setState(() => _jobFilter = f.$1),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
 

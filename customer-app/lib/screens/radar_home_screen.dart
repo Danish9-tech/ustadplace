@@ -1132,6 +1132,16 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                           ),
                           const Spacer(),
                           IconButton(
+                            tooltip: 'Switch theme',
+                            onPressed: widget.onToggleTheme,
+                            icon: Icon(
+                              widget.isDark
+                                  ? Icons.light_mode_outlined
+                                  : Icons.dark_mode_outlined,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
+                          IconButton(
                             tooltip: _showMapExpanded
                                 ? 'Hide map'
                                 : 'Toggle live map',
@@ -1622,14 +1632,33 @@ class _RadarHomeScreenState extends State<RadarHomeScreen> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(
-                                    _tradeIcon(t),
-                                    size: 24,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : Theme.of(context).colorScheme.primary,
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? Colors.white.withValues(alpha: 0.20)
+                                          : UstadTheme.brandTeal.withValues(
+                                              alpha: Theme.of(context)
+                                                          .brightness ==
+                                                      Brightness.dark
+                                                  ? 0.18
+                                                  : 0.11,
+                                            ),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Icon(
+                                      _tradeIcon(t),
+                                      size: 23,
+                                      color: isSelected
+                                          ? Colors.white
+                                          : (Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? const Color(0xFF5EEAD4)
+                                              : const Color(0xFF0F766E)),
+                                    ),
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 8),
                                   FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
