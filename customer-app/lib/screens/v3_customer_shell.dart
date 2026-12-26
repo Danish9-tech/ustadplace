@@ -34,7 +34,7 @@ class _V3CustomerShellState extends State<V3CustomerShell> {
   TradeCategory? _selectedTrade;
   String _zoneId = 'johar-7';
   String _zoneLabel = 'Gulistan-e-Johar Block 7';
-  List<WorkerPreview> _workers = const [];
+  List<WorkerProfile> _workers = const [];
   List<JobRequest> _myJobs = const [];
   String _customerName = 'Welcome back';
   bool _loading = true;
@@ -50,10 +50,7 @@ class _V3CustomerShellState extends State<V3CustomerShell> {
     try {
       final profile =
           await CustomerSupabaseService.instance.fetchMyCustomerProfile();
-      final workers = await CustomerSupabaseService.instance.fetchNearbyWorkers(
-        lat: 24.9180,
-        lng: 67.1292,
-      );
+      final workers = await CustomerSupabaseService.instance.fetchVerifiedWorkers();
       final jobs = await CustomerSupabaseService.instance.fetchMyJobs();
       if (!mounted) return;
       setState(() {
@@ -566,7 +563,7 @@ class _V3CustomerShellState extends State<V3CustomerShell> {
                                   ],
                                 ),
                                 Text(
-                                  '${w.trade.labelEn} · ${w.distanceKm.toStringAsFixed(1)} km',
+                                  '${w.trade.labelEn} · ${w.completedJobs} jobs done',
                                   style: TextStyle(color: muted, fontSize: 12.5),
                                 ),
                               ],

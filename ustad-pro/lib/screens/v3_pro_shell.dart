@@ -49,7 +49,7 @@ class _V3ProShellState extends State<V3ProShell> {
   Future<void> _load() async {
     setState(() => _loading = true);
     final w = await ProSupabaseService.instance.fetchMyWorkerProfile();
-    final active = await ProSupabaseService.instance.fetchMyActiveJob();
+    final active = await ProSupabaseService.instance.fetchActiveJob();
     if (!mounted) return;
     setState(() {
       _worker = w;
@@ -61,7 +61,7 @@ class _V3ProShellState extends State<V3ProShell> {
   Future<void> _toggleDuty() async {
     final w = _worker;
     if (w == null) return;
-    await ProSupabaseService.instance.setOnlineStatus(!w.isOnline);
+    await ProSupabaseService.instance.toggleDuty(isOnline: !w.isOnline);
     await _load();
   }
 
@@ -289,7 +289,7 @@ class _V3ProShellState extends State<V3ProShell> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${w.trade.labelEn} · ★ ${w.rating.toStringAsFixed(1)} · ${w.completedJobs} completed',
+                '${w.trade} · ★ ${w.rating.toStringAsFixed(1)} · ${w.completedJobs} completed',
                 style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 13),
               ),
               const SizedBox(height: 16),
@@ -451,11 +451,10 @@ class _V3ProShellState extends State<V3ProShell> {
                           ),
                           const Spacer(),
                           Text(
-                            '${j.distanceKm.toStringAsFixed(1)} km',
+                            j.neighborhoodId,
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               color: muted,
-                              fontFeatures: ProTheme.tabular,
                             ),
                           ),
                         ],
