@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'screens/pro_shell_screen.dart';
+import 'screens/v3_pro_shell.dart';
 import 'screens/pro_splash_and_auth.dart';
 import 'services/background_gps_service.dart';
 import 'services/pro_push_dispatch_service.dart';
@@ -44,7 +44,7 @@ class _UstadPlaceProAppState extends State<UstadPlaceProApp> {
             child: Directionality(
               textDirection: _isUrdu ? TextDirection.rtl : TextDirection.ltr,
               child: ProEntryGate(
-                authenticatedBuilder: (onSignedOut) => ProShellScreen(
+                authenticatedBuilder: (onSignedOut) => V3ProShell(
                   isUrdu: _isUrdu,
                   isDark: isDark,
                   onToggleLanguage: () => setState(() => _isUrdu = !_isUrdu),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'screens/customer_auth_screen.dart';
-import 'screens/radar_home_screen.dart';
+import 'screens/v3_customer_shell.dart';
 import 'services/push_service.dart';
 import 'services/supabase_service.dart';
 import 'theme/ustad_theme.dart';
@@ -44,7 +44,7 @@ class _UstadPlaceCustomerAppState extends State<UstadPlaceCustomerApp> {
               textDirection: _isUrdu ? TextDirection.rtl : TextDirection.ltr,
               child: CustomerYangoIntroGate(
                 child: svc.hasActiveSession
-                    ? RadarHomeScreen(
+                    ? V3CustomerShell(
                         isUrdu: _isUrdu,
                         isDark: isDark,
                         onToggleLanguage: () =>
