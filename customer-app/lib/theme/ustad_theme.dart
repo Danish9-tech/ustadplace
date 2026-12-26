@@ -20,12 +20,12 @@ class UstadTheme {
   static const Color slateMuted = Color(0xFF64748B);
   static const Color crimson = Color(0xFFEF4444);
   static const Color crimsonSoftBg = Color(0xFFFEF2F2);
-  static const Color surfaceBg = Color(0xFFF8FAFC);
+  static const Color surfaceBg = Color(0xFFF6F8FB);
   static const Color surfaceCard = Color(0xFFFFFFFF);
-  static const Color borderHairline = Color(0xFFE2E8F0);
+  static const Color borderHairline = Color(0xFFE5E9F0);
 
   // Geometry constants
-  static const double cardRadius = 20;
+  static const double cardRadius = 22;
   static const double buttonRadius = 14;
   static const double pillRadius = 999;
   static const double sheetRadius = 28;
@@ -159,16 +159,38 @@ class UstadTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: emerald,
+        seedColor: const Color(0xFF14B8A6),
         brightness: Brightness.dark,
-        primary: emerald,
+        primary: const Color(0xFF14B8A6),
         secondary: brandTeal,
-        surface: const Color(0xFF111827),
+        surface: const Color(0xFF131A26),
+        onSurface: const Color(0xFFF1F5F9),
+        error: crimson,
       ),
-      scaffoldBackgroundColor: const Color(0xFF09090B),
+      scaffoldBackgroundColor: const Color(0xFF0B0F17),
+      cardColor: const Color(0xFF131A26),
+      dividerColor: const Color(0xFF232D3F),
+    );
+    final textTheme = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(
+      bodyColor: const Color(0xFFF1F5F9),
+      displayColor: const Color(0xFFFFFFFF),
     );
     return base.copyWith(
-      textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme),
+      textTheme: textTheme,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF0B0F17),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+      ),
+      cardTheme: CardThemeData(
+        color: const Color(0xFF131A26),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(cardRadius),
+          side: const BorderSide(color: Color(0xFF232D3F), width: 1),
+        ),
+      ),
     );
   }
 }

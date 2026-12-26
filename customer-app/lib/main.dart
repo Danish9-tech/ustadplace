@@ -22,7 +22,7 @@ class UstadPlaceCustomerApp extends StatefulWidget {
 
 class _UstadPlaceCustomerAppState extends State<UstadPlaceCustomerApp> {
   bool _isUrdu = false;
-  ThemeMode? _themeOverride;
+  ThemeMode _themeMode = ThemeMode.light;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +32,7 @@ class _UstadPlaceCustomerAppState extends State<UstadPlaceCustomerApp> {
       debugShowCheckedModeBanner: false,
       theme: UstadTheme.daylight(),
       darkTheme: UstadTheme.darkObsidian(),
-      themeMode: _themeOverride ?? ThemeMode.system,
+      themeMode: _themeMode,
       home: Builder(
         builder: (ctx) {
           final isDark = Theme.of(ctx).brightness == Brightness.dark;
@@ -49,7 +49,7 @@ class _UstadPlaceCustomerAppState extends State<UstadPlaceCustomerApp> {
                         isDark: isDark,
                         onToggleLanguage: () =>
                             setState(() => _isUrdu = !_isUrdu),
-                        onToggleTheme: () => setState(() => _themeOverride =
+                        onToggleTheme: () => setState(() => _themeMode =
                             isDark ? ThemeMode.light : ThemeMode.dark),
                         onSignedOut: () => setState(() {}),
                       )

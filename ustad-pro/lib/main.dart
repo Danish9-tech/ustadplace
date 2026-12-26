@@ -24,7 +24,7 @@ class UstadPlaceProApp extends StatefulWidget {
 
 class _UstadPlaceProAppState extends State<UstadPlaceProApp> {
   bool _isUrdu = false;
-  ThemeMode? _themeOverride;
+  ThemeMode _themeMode = ThemeMode.light;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +33,7 @@ class _UstadPlaceProAppState extends State<UstadPlaceProApp> {
       debugShowCheckedModeBanner: false,
       theme: ProTheme.light(),
       darkTheme: ProTheme.dark(),
-      themeMode: _themeOverride ?? ThemeMode.system,
+      themeMode: _themeMode,
       home: Builder(
         builder: (ctx) {
           final isDark = Theme.of(ctx).brightness == Brightness.dark;
@@ -48,7 +48,7 @@ class _UstadPlaceProAppState extends State<UstadPlaceProApp> {
                   isUrdu: _isUrdu,
                   isDark: isDark,
                   onToggleLanguage: () => setState(() => _isUrdu = !_isUrdu),
-                  onToggleDark: () => setState(() => _themeOverride =
+                  onToggleDark: () => setState(() => _themeMode =
                       isDark ? ThemeMode.light : ThemeMode.dark),
                   onSignedOut: onSignedOut,
                 ),
